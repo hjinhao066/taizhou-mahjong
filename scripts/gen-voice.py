@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成台州麻将语音包：快捷语 p0..p13 + 吃碰杠胡自摸 + 34 张牌名 t-<code>（打牌报牌），中文用豆包语音（火山引擎 V3 HTTP），英文用 ElevenLabs。
+"""生成台州麻将语音包：快捷语 p0..p21 + 吃碰杠胡自摸 + 34 张牌名 t-<code>（打牌报牌）+ 连庄 streak-1..10 / 破庄 streak-break，中文用豆包语音（火山引擎 V3 HTTP），英文用 ElevenLabs。
 
 输出 static/voice/{zh|en}/{m1|m2|f1|f2}/{key}.mp3 和 static/voice/manifest.json。
 已存在的文件跳过，加 --force 重做。密钥从环境变量读（VOLC_TTS_API_KEY、ELEVENLABS_API_KEY），不打印、不落盘。
@@ -63,6 +63,15 @@ TILES = {
            "dr": "Red Dragon!", "dg": "Green Dragon!", "dw": "White Dragon!"},
 }
 TILE_KEYS = ["t-" + c for c in TILE_CODES]
+
+# 连庄、破庄（src/client/streak.ts 的 streakWord / brk；10 连以上都用 streak-10）
+_ZH_CN = ["", "", "二", "三", "四", "五", "六", "七", "八", "九", "十"]
+_EN_STREAK = {1: "Streak!", 2: "Double streak!", 3: "Triple streak!"}
+STREAK = {
+    "zh": {**{"streak-%d" % n: ("连庄！" if n == 1 else _ZH_CN[n] + "连庄！") for n in range(1, 11)}, "streak-break": "破庄！"},
+    "en": {**{"streak-%d" % n: _EN_STREAK.get(n, "Streak times %d!" % n) for n in range(1, 11)}, "streak-break": "Streak broken!"},
+}
+STREAK_KEYS = list(STREAK["zh"].keys())
 EN_TILE_SPEED = 1.1  # ElevenLabs voice_settings.speed（0.7–1.2），牌名要报得利索
 ZH_TILE_MIN = 0.35  # 中文牌名短于这个就按 ZH_CALL_RATE 放慢重做一次
 
@@ -187,10 +196,10 @@ def main():
     a = ap.parse_args()
 
     phrases = parse_phrases()
-    keys = ["p%d" % i for i in range(len(phrases["zh"]))] + CALL_KEYS + TILE_KEYS
+    keys = ["p%d" % i for i in range(len(phrases["zh"]))] + CALL_KEYS + TILE_KEYS + STREAK_KEYS
     want_keys = set(a.keys.split(",")) if a.keys else set(keys)
     texts = {lang: {**{"p%d" % i: t for i, t in enumerate(phrases[lang])}, **CALLS[lang],
-                    **{"t-" + c: t for c, t in TILES[lang].items()}} for lang in ("zh", "en")}
+                    **{"t-" + c: t for c, t in TILES[lang].items()}, **STREAK[lang]} for lang in ("zh", "en")}
 
     keyring = {}
     os.makedirs(RAW, exist_ok=True)
@@ -238,7 +247,7 @@ def main():
                             raw, fresh = slow_raw, True
                             os.remove(done)
                             continue
-                        min_dur = 0.3 if k in CALL_KEYS or k in TILE_KEYS else 0.6
+                        min_dur = 0.3 if k in CALL_KEYS or k in TILE_KEYS or k in STREAK_KEYS else 0.6
                         if dur < min_dur:
                             raise RuntimeError("too short %.2fs" % dur)
                         os.replace(done, out)  # 校验通过才落到 static/voice

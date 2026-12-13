@@ -93,8 +93,6 @@ test('开局弹「本局得（赖子）」、手里的得高亮；勾了不再�
   if (vp && vp.height > vp.width && vp.width < 600) await page.click('[data-act="keepPortrait"]');
   const tip = page.locator('.wildtip');
   await expect(tip).toBeVisible({ timeout: 6000 });
-  // 焦点放进提示里（键盘用户在看）：不会 2.8 秒自己收掉，下面慢慢查
-  await tip.locator('[data-wildtip-off]').focus();
   const de = await page.evaluate(() => (window as any).__mj.view.game.deKind);
   await expect(tip.locator('b')).toContainText('本局得（赖子）：');
   await expect(tip.locator('.wt-tile .t')).toHaveCount(1);
@@ -110,8 +108,8 @@ test('开局弹「本局得（赖子）」、手里的得高亮；勾了不再�
   expect(box.x + box.width).toBeLessThanOrEqual(vp!.width);
   await tip.locator('[data-wildtip-off]').check();
   expect(await page.evaluate(() => localStorage.getItem('mj-wildtip-off'))).toBe('1');
-  await tip.locator('[data-wildtip-close]').click();
-  await expect(tip).toHaveCount(0);
+  // 勾上以后 0.8 秒自己收起
+  await expect(tip).toHaveCount(0, { timeout: 1500 });
   // 下一局（新开一个房间）：不弹，得照样高亮
   await page.locator('.top [data-act="leave"]').click();
   page.once('dialog', (d) => d.accept());
@@ -148,7 +146,6 @@ test('无赖子局：提示写「本局无赖子」，白板张数照报，不�
   await expect(page.locator('.hand .t').first()).toBeVisible();
   const tip = page.locator('.wildtip');
   await expect(tip).toBeVisible({ timeout: 6000 });
-  await tip.locator('[data-wildtip-off]').focus();
   await expect(tip.locator('b')).toHaveText('本局无赖子');
   await expect(tip.locator('.wt-tile')).toHaveCount(0);
   const n = await page.evaluate(() => { const v = (window as any).__mj.view; return v.game.players[v.me].flowers.length; });
@@ -210,7 +207,7 @@ test('开局 2 秒内就结束：还没弹出来的提示不再弹', async ({ pa
   expect(most).toBe(0);
 });
 
-test('提示的交互：不挡选牌、碰杠胡横幅出来时让位、约 2.8 秒自己淡出、点一下就关；观战只报本局得', async ({ page, browser }) => {
+test('提示的交互：不挡选牌、碰杠胡横幅出来时让位、5 秒自己收起、点一下就关；观战只报本局得', async ({ page, browser }) => {
   await page.goto('/?lang=zh');
   await page.evaluate(() => localStorage.setItem('mj-name', 'Ix'));
   await page.click('[data-act="quick"]');
@@ -226,7 +223,7 @@ test('提示的交互：不挡选牌、碰杠胡横幅出来时让位、约 2.8 
   if (vp.height > vp.width && vp.width < 600) await page.click('[data-act="keepPortrait"]');
   const tip = page.locator('.wildtip');
   await expect(tip).toBeVisible({ timeout: 6000 });
-  const shownAt = Date.now();
+  const shownAt = Number(await tip.getAttribute('data-at'));
   // 观战：只报本局得是哪张，不报白板张数
   const wt = w.locator('.wildtip');
   await expect(wt).toBeVisible({ timeout: 6000 });
@@ -244,10 +241,16 @@ test('提示的交互：不挡选牌、碰杠胡横幅出来时让位、约 2.8 
   expect(await tip.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
   await page.evaluate(() => document.getElementById('fake-co')?.remove());
   await expect.poll(() => tip.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
-  // 没勾不再提示：约 2.8 秒自己淡出（2 秒时还在，4 秒内没了）
-  const left = 2000 - (Date.now() - shownAt);
+  // 要我选吃碰杠胡的按钮出来时也让位（弹窗在正中，别盖住按钮）
+  await page.evaluate(() => { const c = document.createElement('div'); c.className = 'actions claim'; c.id = 'fake-act'; document.body.appendChild(c); });
+  await expect.poll(() => tip.evaluate((e) => getComputedStyle(e).opacity)).toBe('0');
+  expect(await tip.evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+  await page.evaluate(() => document.getElementById('fake-act')?.remove());
+  await expect.poll(() => tip.evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
+  // 没勾不再提示：5 秒自己收起（4 秒时还在，6.5 秒内没了）
+  const left = 4000 - (Date.now() - shownAt);
   if (left > 0) { await page.waitForTimeout(left); expect(await tip.count()).toBe(1); }
-  await expect(tip).toHaveCount(0, { timeout: Math.max(500, 4000 - (Date.now() - shownAt)) });
+  await expect(tip).toHaveCount(0, { timeout: Math.max(500, 6500 - (Date.now() - shownAt)) });
   await w.close();
   // 点一下就关：再开一局，提示出来后点卡片正文；勾选框没被碰
   page.once('dialog', (d) => d.accept());

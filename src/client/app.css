@@ -77,7 +77,7 @@
 .rules-body h2 { font: 600 18px/1.3 var(--font); margin: 18px 0 6px; color: var(--pwin, var(--gold)); }
 .rules-body h3 { font-size: 15px; margin: 14px 0 6px; }
 .rules-body p, .rules-body ul { margin: 6px 0; }
-.rules-body .note { color: var(--ink-2, var(--muted)); font-size: 14px; }
+.rules-body .note { color: var(--panel-ink-2); font-size: 14px; }
 .rt { border-collapse: collapse; margin: 6px 0; min-width: 60%; font-size: 14px; }
 .rt th, .rt td { padding: 5px 10px; border-bottom: 1px solid var(--glass-line, rgba(255,255,255,.15)); text-align: left; }
 .rt td + td, .rt th + th { text-align: right; font-family: var(--num); }
@@ -123,8 +123,8 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .room .code { color: var(--ink-2); }
 [data-tight="1"] .room .code { display: none; }
 .pay td.who .av { --s: 28px; flex: none; }
-.sheet .muted, .sheet .xfer .muted, .pay td.cum { color: var(--panel-ink); opacity: .62; }
-.sh-pay h3, .sh-ai h3 { color: var(--panel-ink); opacity: .7; }
+.sheet .muted, .sheet .xfer .muted, .pay td.cum { color: var(--panel-ink-2); opacity: 1; }
+.sh-pay h3, .sh-ai h3 { color: var(--panel-ink-2); opacity: 1; }
 .sheet { min-width: 0; }
 .sh-pay { min-width: 0; overflow-x: auto; }
 [data-orient="portrait"] .pay th:last-child, [data-orient="portrait"] .pay td.cum { display: none; }
@@ -178,7 +178,7 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .sheet { grid-template-areas: "head head" "hand hand" "calc pay" "xfer pay" "foot foot"; grid-template-rows: auto auto auto 1fr auto; }
 .sh-calc { align-self: start; }
 .sh-xfer { grid-area: xfer; align-self: start; padding-top: 6px; }
-.sh-xfer h3 { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--panel-ink); opacity: .7; }
+.sh-xfer h3 { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--panel-ink-2); }
 [data-orient="portrait"] .sheet { grid-template-areas: "head" "hand" "calc" "pay" "xfer" "foot"; grid-template-rows: none; }
 .pay td.who > div { display: flex; align-items: center; gap: 8px; }
 
@@ -422,6 +422,10 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 
 /* 吃牌自己选（老大 12-12）：.pop 在设计稿里是 position:fixed，弹层会跑到屏幕上面看不见，这里钉回操作条上方 */
 .actions .claim-note { font: 700 calc(20px * var(--ui, 1))/1.2 var(--font); color: #FFF6E6; padding: 8px 14px; border-radius: 14px; background: rgba(10,30,18,.72); border: 1px solid rgba(242,199,107,.55); white-space: nowrap; }
+/* 「上家打出 [牌面]」：牌面和手牌同一套图，比字高一截，iPad 横屏一眼能认 */
+.actions .claim-note { display: inline-flex; align-items: center; gap: 6px; padding-top: 5px; padding-bottom: 5px; }
+.actions .claim-note .t.cn-t { --w: calc(30px * var(--ui, 1)); margin: 0; flex: none; pointer-events: none; }
+.actions .claim-note .t.cn-t::before { display: none; }
 [data-orient="portrait"] .actions .claim-note { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); }
 .chi-pick.pop { position: absolute; bottom: calc(100% + 10px); left: auto; right: 0; transform: none; align-items: center; flex-wrap: nowrap; z-index: 46; }
 [data-orient="portrait"] .chi-pick.pop { right: 50%; transform: translateX(50%); }
@@ -545,7 +549,7 @@ li.lit, span.lit { background: rgba(242, 199, 107, .22); border-radius: 4px; }
 @keyframes rule-flash { 0%, 30% { background: rgba(242, 199, 107, .7); } 100% { background: rgba(242, 199, 107, .22); } }
 @media (prefers-reduced-motion: reduce) { .rt tr.flash td, li.flash, span.flash { animation: none; } }
 .rt .rn { display: block; }
-.rt .rx { display: block; font-size: 13px; line-height: 1.4; color: var(--ink-2, var(--muted)); font-weight: 400; margin-top: 1px; max-width: 34em; }
+.rt .rx { display: block; font-size: 13px; line-height: 1.4; color: var(--panel-ink-2); font-weight: 400; margin-top: 1px; max-width: 34em; }
 /* 改名（老大 12-12）：首页游客名牌、房间里和牌桌上自己的名字都能点 */
 .home .bar .plate.gname { height: 40px; gap: 8px; padding: 0 14px; margin-right: 6px; border: 0; font: 600 15px var(--font); color: #F7F3E8; cursor: pointer; max-width: 46vw; }
 .home .bar .plate.gname .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -798,3 +802,33 @@ body:has(#app .veil) .predis { display: none; }
   .home .hero { padding-top: calc(48px + env(safe-area-inset-top)); gap: 8px; }
   .home .logo { max-height: 18vh; }
 }
+
+/* 米黄底弹窗统一取色（老大 12-13：规则页换成米黄底后，说明文字还是深绿底配的浅薄荷绿、English 按钮白字米底，看不见）。
+   正文深棕 #2B2014，说明中棕 #65533A（米黄最深处 #EAE2CF 上约 6:1），按钮米白底金边深红字（和房间页次级按钮一套） */
+:root { --panel-ink-2: #65533A; }
+.sheet .tag, .set-panel .tag { background: rgba(43, 32, 20, .1); color: var(--panel-ink-2); }
+.seat-row .dlr, .pay .dlr { background: #F2C25C; color: #5A1A0C; box-shadow: 0 0 0 1px rgba(110, 70, 10, .45); }
+.sheet .ib.lang { color: #6E1A0C; }
+.sheet .ib.lang::before { background: linear-gradient(180deg, #FFFDF6, #F8EBC6); box-shadow: inset 0 0 0 1.5px #9C6B1E, 0 1px 2px rgba(110, 70, 10, .18); }
+.sheet .ib.lang svg { color: #6E1A0C; }
+/* 规则页的表：几张表一样宽、列宽一样（项目列伸缩，数字列固定宽、右对齐），跳过来时高亮整行铺满 */
+.rules-body .rt { width: 100%; max-width: 680px; min-width: 0; table-layout: fixed; }
+.rules-body .rt th, .rules-body .rt td { border-bottom-color: var(--panel-line); vertical-align: middle; }
+.rules-body .rt th { color: var(--panel-ink-2); font-weight: 600; font-size: 13px; }
+.rules-body .rt th + th, .rules-body .rt td + td { width: 8.5em; padding-left: 4px; }
+.rules-body .rt th + th { white-space: nowrap; }
+.rules-body .rt td:first-child { overflow-wrap: anywhere; }
+@media (max-width: 440px) { .rules-body .rt th + th, .rules-body .rt td + td { width: 5.4em; } .rules-body .rt th + th { white-space: normal; } }
+.pop .muted, .set-panel .muted, .veil .muted, .sheet .room .code { color: var(--panel-ink-2); }
+.sheet, .pop, .set-panel { --gold-deep: #8A5A12; }
+.set-panel h3, .pop h3 { color: var(--gold-deep); }
+.sheet .pay small { color: #8A5A12; }
+.rules-body .rt.rt-pay th + th:not(:last-child), .rules-body .rt.rt-pay td + td:not(:last-child) { width: auto; text-align: left; font-family: inherit; }
+
+/* 首页顶栏（老大 12-13：灯笼、晚霞那张亮图上看不见）：按钮和名牌一律实心深绿底 + 金边 + 米白图标，线条 2px */
+.home .bar .ib::before { background: rgba(31, 59, 45, .92); box-shadow: inset 0 0 0 1.5px #D9AE52, 0 2px 6px rgba(0, 0, 0, .35); }
+.home .bar .ib svg { color: #FFF6DC; }
+.ib svg { stroke-width: 2; }
+.home .bar .plate, .home .bar .acct-in { background: rgba(31, 59, 45, .92); box-shadow: inset 0 0 0 1.5px #D9AE52, 0 2px 6px rgba(0, 0, 0, .35); color: #FFF6DC; }
+.home .bar .plate.acct .sc { color: #F2C25C; }
+.home .bar .plate.gname svg { opacity: 1; }

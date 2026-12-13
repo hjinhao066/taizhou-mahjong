@@ -7,8 +7,8 @@ const L = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 /** 行的第一格可以是 {id, name, how}：带锚点（结算页点番名跳过来，老大 12-12），名字下面一句大白话加小例子 */
 type Cell = string | number | { id: string; name: string; how: string };
 const cell = (c: Cell) => (typeof c === 'object' ? `<b class="rn">${c.name}</b><span class="rx">${c.how}</span>` : c);
-const table = (head: string[], rows: Cell[][]) =>
-  `<table class="rt"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => {
+const table = (head: string[], rows: Cell[][], cls = '') =>
+  `<table class="rt${cls ? ' ' + cls : ''}"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => {
     const id = typeof r[0] === 'object' ? ` id="rule-${r[0].id}"` : '';
     return `<tr${id}>${r.map((c) => `<td>${cell(c)}</td>`).join('')}</tr>`;
   }).join('')}</tbody></table>`;
@@ -133,7 +133,7 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true): string {
       [L('南 → 西', 'South → West'), '(40 − 10) ÷ 20 = 1.5 → 2', 2],
       [L('北 → 西', 'North → West'), '40 ÷ 20', 2],
       [L('北 → 南', 'North → South'), '10 ÷ 20 = 0.5 → 1', 1],
-    ])}
+    ], 'rt-pay')}
     <p>${L('净输赢：庄 +39，南 −14，西 −9，北 −16。', 'Net: Dealer +39, South −14, West −9, North −16.')}</p>
     ${R.rengDanStep ? `<h3>${L('5.6 连庄和扔弹', '5.6 Dealer streak and streak bonus')}</h3>
     <ul><li>${L('庄家胡了接着坐庄，叫连庄；闲家胡了或者流局，庄家下庄，连庄数清零。', 'If the Dealer wins, they stay Dealer (a streak). If anyone else wins or the hand is a draw, the deal passes on and the streak resets.')}</li>

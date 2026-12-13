@@ -61,8 +61,11 @@ export function flowerLine(n: number, flowerKind: number, l: Lang = lang, hu = D
 let tipKey = '';
 let hideTimer = 0;
 let showTimer = 0;
-/** 一直开着的时长：没勾「不再提示」时约 2.8 秒自己淡出；勾了以后 0.8 秒收起（看得见勾上了） */
-const HOLD = 2800, HOLD_OFF = 800;
+let tickTimer = 0;
+/** 现在开着的提示怎么收（连同挂在 document 上的监听一起摘掉） */
+let curHide: (() => void) | null = null;
+/** 一直开着的时长：没勾「不再提示」时 5 秒自己收起（老大 12-13）；勾了以后 0.8 秒收起（看得见勾上了） */
+export const HOLD = 5000, HOLD_OFF = 800;
 /**
  * 新的一局、翻了得以后调：弹提示，手里的得高亮。同一局只弹一次；勾了不再提示的不弹。
  * 无赖子局写「本局无赖子」（白板张数照报）；观战的人只看到本局得是哪张，不报张数。
@@ -89,6 +92,7 @@ export function wildTipEnd(view: any) {
   const g = view?.game;
   if (g && view.stage === 'playing' && g.phase !== 'over') return;
   clearTimeout(showTimer);
+  curHide?.();
   document.querySelectorAll('.wildtip:not(.out)').forEach((x) => { x.classList.add('out'); setTimeout(() => x.remove(), 300); });
 }
 
@@ -102,30 +106,81 @@ export function flashWilds() {
 }
 
 function showTip(g: any, tileHtml: (id: number) => string, fl = '', noWild = false) {
+  curHide?.();
   document.querySelectorAll('.wildtip').forEach((x) => x.remove());
   const t = T();
   const el = document.createElement('section');
   el.className = 'wildtip' + (noWild ? ' nw' : '');
+  el.dataset.at = String(Date.now()); // 弹出时刻（测试按它掐 5 秒）
   el.setAttribute('role', 'status');
   const title = noWild ? t.noWild : `${t.tip}${lang === 'zh' ? '：' : ': '}${tileName(g.deKind)}`;
   el.setAttribute('aria-label', title);
   el.innerHTML = `${noWild ? '' : `<div class="wt-tile">${tileHtml(g.deTile)}</div>`}
     <div class="wt-body"><b>${esc(title)}</b><span>${esc(noWild ? t.noWildMore : t.tipMore)}</span>${fl ? `<span class="wt-fl">${esc(fl)}</span>` : ''}
-    <label class="wt-off"><input type="checkbox" data-wildtip-off${wildTipOff() ? ' checked' : ''}><span>${esc(t.noMore)}</span></label></div>
-    <button type="button" class="ib wt-x" data-wildtip-close aria-label="${esc(t.close)}" title="${esc(t.close)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>`;
+    <label class="wt-off"><input type="checkbox" data-wildtip-off${wildTipOff() ? ' checked' : ''}><span>${esc(t.noMore)}</span></label>
+    <span class="wt-left" aria-hidden="true"></span></div>
+    <button type="button" class="ib wt-x" data-wildtip-close aria-label="${esc(t.close)}" title="${esc(t.close)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    <div class="wt-bar" aria-hidden="true"><i></i></div>`;
   document.body.appendChild(el);
-  const hide = () => { clearTimeout(hideTimer); el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+  const bar = el.querySelector<HTMLElement>('.wt-bar i')!;
+  const leftEl = el.querySelector<HTMLElement>('.wt-left')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t0 = Date.now();
+  const base = t0 + HOLD; // 没勾「不再提示」时的收起时刻：从弹出算 5 秒，勾了又取消也回到这个时刻
+  const cap = base + 2000; // 正按着勾选框时最多再等 2 秒
+  // 进度条这一段：从 segAt 时长度 segFrom 线性走到 end 时 0
+  let end = base, segAt = t0, segFrom = 1, pressing = false;
+  const frac = (now: number) => (end <= segAt ? 0 : Math.max(0, Math.min(1, segFrom * (end - now) / (end - segAt))));
+  const onUp = () => { pressing = false; };
+  const hide = () => {
+    if (curHide === hide) curHide = null;
+    clearTimeout(hideTimer); clearInterval(tickTimer);
+    document.removeEventListener('pointerup', onUp, true); document.removeEventListener('pointercancel', onUp, true);
+    el.classList.add('out'); setTimeout(() => el.remove(), 300);
+  };
+  // 进度条：从这一段起点的长度线性走到 0，正好在 end 走完；减少动态效果时不做动画，每 0.25 秒跳一格并写剩余秒数
+  const draw = () => {
+    const now = Date.now(), left = Math.max(0, end - now);
+    if (still) {
+      bar.style.transform = `scaleX(${frac(now)})`;
+      leftEl.textContent = WILD_LEFT[lang](Math.max(1, Math.ceil(left / 1000)));
+    } else {
+      bar.style.setProperty('--from', String(frac(now)));
+      bar.style.setProperty('--dur', `${left}ms`);
+      bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
+    }
+  };
+  // 到点就收。只有手指 / 鼠标正按在勾选框那一行上才多等一会儿（最多 2 秒）；
+  // 焦点留在勾选框里、触控板指针停在卡片上都不算（以前这两种会无限延期，iPad 上提示收不掉）
+  const check = () => {
+    if (pressing && Date.now() < cap) { hideTimer = window.setTimeout(check, 200); return; }
+    hide();
+  };
+  const arm = () => { clearTimeout(hideTimer); hideTimer = window.setTimeout(check, Math.max(0, end - Date.now())); draw(); };
+  curHide = hide;
+  if (still) tickTimer = window.setInterval(draw, 250);
+  arm();
   // 只有提示本身接收点击（不挡后面选牌）：点卡片任何地方就关，勾选框那一行除外
   el.addEventListener('click', (e) => { if (!(e.target as Element).closest('.wt-off')) hide(); });
-  // 有鼠标的设备上鼠标停在上面、或者键盘焦点在里面时先不收（触屏的 :hover 会粘住，不算）
-  const hoverOk = matchMedia('(hover: hover)').matches;
-  const arm = (ms: number) => {
-    clearTimeout(hideTimer);
-    hideTimer = window.setTimeout(() => { if (el.matches(':focus-within') || (hoverOk && el.matches(':hover'))) arm(1000); else hide(); }, ms);
-  };
-  arm(HOLD);
-  el.querySelector('[data-wildtip-off]')!.addEventListener('change', (e) => arm((e.target as HTMLInputElement).checked ? HOLD_OFF : HOLD));
+  el.querySelector('.wt-off')!.addEventListener('pointerdown', () => { pressing = true; });
+  document.addEventListener('pointerup', onUp, true);
+  document.addEventListener('pointercancel', onUp, true);
+  el.querySelector('[data-wildtip-off]')!.addEventListener('change', (e) => {
+    // 勾上：0.8 秒后收（看得见勾上了），进度条从现在的长度 0.8 秒走完；
+    // 又取消：回到原来那 5 秒（已经快到点的至少再留 0.8 秒），进度条按 5 秒里还剩多少显示
+    const now = Date.now();
+    const on = (e.target as HTMLInputElement).checked;
+    const from = on ? frac(now) : 0;
+    end = on ? now + HOLD_OFF : Math.max(base, now + HOLD_OFF);
+    segAt = now;
+    segFrom = on ? from : Math.min(1, (end - now) / HOLD);
+    arm();
+  });
 }
+const WILD_LEFT: Record<Lang, (n: number) => string> = {
+  zh: (n) => `${n} 秒后自动关闭`,
+  en: (n) => `Closes in ${n}s`,
+};
 
 // 勾选框（提示里的和设置面板里的）：用事件委托，main.ts 不用管
 document.addEventListener('change', (e) => {

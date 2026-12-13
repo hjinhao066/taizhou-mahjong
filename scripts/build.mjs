@@ -21,6 +21,12 @@ writeFileSync(out + 'app.css', css + '\n' + readFileSync(p('src/client/app.css')
 if (existsSync(p('design/tiles'))) cpSync(p('design/tiles'), out + 'tiles', { recursive: true, filter: (f) => !f.endsWith('.html') });
 if (existsSync(p('design/assets'))) cpSync(p('design/assets'), out + 'assets', { recursive: true, filter: (f) => !f.endsWith('.md') });
 if (existsSync(p('static'))) cpSync(p('static'), out, { recursive: true });
+// 有配音包（主仓库）时：代码里会放的每句配音都要有文件，缺一个就构建失败（开源仓库没有配音包，跳过）
+if (existsSync(p('static/voice'))) {
+  const { missingVoice } = await import('./check-voice.mjs');
+  const miss = missingVoice(p('static/voice'));
+  if (miss.length) { console.error(`语音缺 ${miss.length} 个文件：\n- ${miss.slice(0, 30).join('\n- ')}\n用 scripts/gen-voice.py 补。`); process.exit(1); }
+}
 
 const assets = existsSync(out + 'assets') ? readdirSync(out + 'assets').filter((f) => /\.(webp|png|svg|jpg)$/.test(f)) : [];
 const version = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);

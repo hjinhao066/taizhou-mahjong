@@ -11,7 +11,7 @@ loadtest/results/*.log
 # 测试和压测产物
 loadtest/results/
 
-# 付费 TTS 生成的配音：条款对公开再分发不明确，不进仓库（缺文件时前端退回浏览器朗读）
+# 付费 TTS 生成的配音：条款对公开再分发不明确，不进仓库（缺文件时语音不出声，不用浏览器机器音）
 static/voice/
 
 # design/：只跟踪构建要用的 assets/、tiles/、mockup/

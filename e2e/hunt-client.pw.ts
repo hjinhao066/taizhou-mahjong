@@ -79,8 +79,7 @@ test('voice: chi/peng after a skipped event batch names the claimed tile, not a 
   await page.route('**/voice/**', (r) => r.abort());
   await page.addInitScript(() => {
     const w = window as any;
-    w.__said = []; w.__hold = false; w.__held = []; w.__lastN = 0; w.__acted = '';
-    speechSynthesis.speak = (u: SpeechSynthesisUtterance) => { if (u.text.trim()) w.__said.push(u.text); };
+    w.__hold = false; w.__held = []; w.__lastN = 0; w.__acted = '';
     const topN = (m: any) => { const e = m?.game?.evs ?? []; return e.length ? e[e.length - 1].n ?? 0 : 0; };
     const Orig = WebSocket;
     class W extends Orig {
@@ -121,22 +120,28 @@ test('voice: chi/peng after a skipped event batch names the claimed tile, not a 
     };
   });
   await roomWithBots(page, 'zh');
-  await expect.poll(() => page.evaluate(() => (window as any).__said.length), { timeout: 60_000 }).toBeGreaterThan(0);
+  // 配音不再退回浏览器朗读（12-13）：看客户端要求放了哪几句（key），不看 speechSynthesis
+  const asked = () => page.evaluate(() => (window as any).__mjAudio().asked as string[]);
+  await expect.poll(async () => (await asked()).length, { timeout: 60_000 }).toBeGreaterThan(0);
   await page.evaluate(() => { (window as any).__hold = true; });
   const end = Date.now() + 200_000;
   let r = '';
   while (Date.now() < end && (r = await page.evaluate(() => (window as any).__step())) !== 'claim') await page.waitForTimeout(40);
   expect(r).toBe('claim');
-  const want = await page.locator('.river .t.last img').getAttribute('alt');
-  await page.evaluate(() => { (window as any).__said = []; });
+  const want = await page.evaluate(() => {
+    const k = (window as any).__mj.view.game.discard.tile >> 2;
+    return 't-' + (k < 9 ? 'm' + (k + 1) : k < 18 ? 's' + (k - 8) : k < 27 ? 'p' + (k - 17) : ['we', 'ws', 'ww', 'wn', 'dr', 'dg', 'dw'][k - 27]);
+  });
+  const before = (await asked()).length;
   if (await page.locator('.actions [data-act="peng"]').count()) await page.click('.actions [data-act="peng"]');
   else {
     await page.click('.actions [data-act="chi"]');
     if (await page.locator('.chi-pick [data-act="chi"]').count()) await page.click('.chi-pick [data-act="chi"]');
   }
-  await expect.poll(() => page.evaluate(() => (window as any).__said.join(' | ')), { timeout: 10_000 }).toMatch(/碰|吃/);
-  const said = await page.evaluate(() => (window as any).__said.join(' | '));
-  expect(said, `claimed ${want}`).toContain(want!);
+  await expect.poll(async () => (await asked()).slice(before).join(' | '), { timeout: 10_000 }).toMatch(/peng|chi/);
+  // 12-13 起吃碰只喊一个词（不再连念被拿走的那张 ${want}）
+  const said = (await asked()).slice(before).filter((k) => /^(chi|peng)/.test(k));
+  expect(said[0], `claimed ${want}`).toMatch(/^(chi|peng)$/);
 });
 
 test('emote picker left open when leaving does not pop up in the next room', async ({ page }) => {

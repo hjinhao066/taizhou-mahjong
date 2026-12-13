@@ -51,7 +51,10 @@ for (const lang of ['zh', 'en'] as const) {
     await roomWithBots(page, lang);
     expect(await waitMyTurn(page)).toBe(true);
     await claimState(page, 3);
-    await expect(page.locator('.claim-note')).toHaveText(lang === 'zh' ? '上家打出 三万' : 'Left player discarded 3C');
+    // 牌名换成牌面小图（12-13），图的 alt 是牌名：读屏读出来还是「上家打出 三万」
+    await expect(page.locator('.claim-note')).toHaveText(lang === 'zh' ? '上家打出' : 'Left player discarded');
+    await expect(page.locator('.claim-note .t img')).toHaveAttribute('alt', lang === 'zh' ? '三万' : '3C');
+    expect(await page.locator('.claim-note').evaluate((e) => [...e.childNodes].map((n) => n.nodeType === 3 ? n.textContent : (n as Element).querySelector('img')?.alt ?? '').join('').replace(/\s+/g, ' ').trim())).toBe(lang === 'zh' ? '上家打出 三万' : 'Left player discarded 3C');
     await page.click('.actions [data-act="chi"]');
     const pick = page.locator('.chi-pick');
     await expect(pick).toBeVisible();

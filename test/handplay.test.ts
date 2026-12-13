@@ -1,6 +1,6 @@
 // 吃碰提示、点牌选吃法、预打的判断（纯函数）
 import { describe, expect, it } from 'vitest';
-import { chiTap, claimHL, queueBan, queueDecide } from '../src/client/handplay-core';
+import { chiTap, claimHL, newSet, queueBan, queueDecide } from '../src/client/handplay-core';
 
 const id = (k: number, i = 0) => k * 4 + i;
 // 条子：一条 = 9 … 九条 = 17（引擎：万 0–8、条 9–17、筒 18–26）
@@ -72,5 +72,55 @@ describe('queueDecide', () => {
   it('得不能预选', () => {
     expect(queueBan({ game: { deKind: 28 } }, nan)).toBe('de');
     expect(queueBan({ game: { deKind: 3 } }, nan)).toBe(null);
+  });
+});
+
+// 老大 12-13：预打以后摸进来的牌能和手里的牌凑出新的刻子或顺子 → 取消预打，不自动打出
+describe('预打：摸到能成组的牌就取消', () => {
+  const W = (n: number) => n - 1; // 万：一万 = 种类 0
+  const T = (n: number) => 9 + n - 1; // 条
+  const B = (n: number) => 18 + n - 1; // 筒
+  const NAN = 28, ZHONG = 31;
+  /** 手里（不含摸的）+ 摸到 drawn；预打 q；得 deKind */
+  const v = (hand: number[], drawn: number, q: number, deKind = -1) => {
+    const h = [...hand, drawn];
+    return { code: '1', handNo: 2, stage: 'playing', me: 0, seats: [{}, {}, {}, {}], game: { phase: 'play', turn: 0, drawn, deKind, players: [{ hand: h }], legal: { discard: h.filter((x) => (x >> 2) !== deKind), hu: false, gangs: [] } } };
+  };
+  const dec = (hand: number[], drawn: number, q: number, deKind = -1) => queueDecide(v(hand, drawn, q, deKind), { id: q, key: '1:2' }, false);
+  const SET = { do: 'clear', why: 'set' };
+  it('边张：手里一万二万，摸到三万 → 取消', () => expect(dec([id(NAN), id(W(1)), id(W(2))], id(W(3)), id(NAN))).toEqual(SET));
+  it('边张：手里八条九条，摸到七条 → 取消', () => expect(dec([id(NAN), id(T(8)), id(T(9))], id(T(7)), id(NAN))).toEqual(SET));
+  it('嵌张：手里四筒六筒，摸到五筒 → 取消', () => expect(dec([id(NAN), id(B(4)), id(B(6))], id(B(5)), id(NAN))).toEqual(SET));
+  it('两头：手里四万五万，摸到三万或六万 → 取消', () => {
+    expect(dec([id(NAN), id(W(4)), id(W(5))], id(W(3)), id(NAN))).toEqual(SET);
+    expect(dec([id(NAN), id(W(4)), id(W(5))], id(W(6)), id(NAN))).toEqual(SET);
+  });
+  it('成刻：手里一对红中，摸到第三张红中 → 取消', () => expect(dec([id(NAN), id(ZHONG), id(ZHONG, 1)], id(ZHONG, 2), id(NAN))).toEqual(SET));
+  it('成刻：数牌一对七条 + 摸到七条 → 取消', () => expect(dec([id(NAN), id(T(7)), id(T(7), 1)], id(T(7), 2), id(NAN))).toEqual(SET));
+  it('和预打那张连成顺子：预打三万，手里一万，摸到二万 → 取消（老大的例子）', () => expect(dec([id(W(3)), id(W(1)), id(NAN)], id(W(2)), id(W(3)))).toEqual(SET));
+  it('和预打那张连成顺子：预打三万，手里二万，摸到一万 → 取消', () => expect(dec([id(W(3)), id(W(2)), id(NAN)], id(W(1)), id(W(3)))).toEqual(SET));
+  it('不成组照打：预打南风，手里一万五万，摸到九条 → 打南风', () => expect(dec([id(NAN), id(W(1)), id(W(5))], id(T(9)), id(NAN))).toEqual({ do: 'play', id: id(NAN) }));
+  it('不成组照打：只差一张（一万三万，摸到五万）→ 打', () => expect(dec([id(NAN), id(W(1)), id(W(3))], id(W(5)), id(NAN))).toEqual({ do: 'play', id: id(NAN) }));
+  it('跨花色、字牌不成顺：手里八万九万，摸到一条；东南摸西 → 打', () => {
+    expect(dec([id(NAN), id(W(8)), id(W(9))], id(T(1)), id(NAN))).toEqual({ do: 'play', id: id(NAN) });
+    expect(dec([id(NAN), id(27), id(28, 1)], id(29), id(NAN))).toMatchObject({ do: 'play' });
+  });
+  it('摸牌前已经有的组不算新：手里一二三万，摸到二万（没多出一组）→ 打', () => expect(dec([id(NAN), id(W(1)), id(W(2)), id(W(3))], id(W(2), 1), id(NAN))).toEqual({ do: 'play', id: id(NAN) }));
+  it('得不算凑：得是五筒，手里一张五筒（得）+ 四筒，摸到三筒 → 不算成组，打', () => {
+    expect(dec([id(NAN), id(B(5)), id(B(4))], id(B(3)), id(NAN), B(5))).toEqual({ do: 'play', id: id(NAN) });
+  });
+  it('得不算凑：手里一张得 + 一张红中，摸到红中（得不顶第三张）→ 打', () => {
+    expect(dec([id(NAN), id(B(5)), id(ZHONG)], id(ZHONG, 1), id(NAN), B(5))).toEqual({ do: 'play', id: id(NAN) });
+  });
+  it('摸到的是得：不按成组取消（得本来就不能打，照打预选那张）', () => {
+    expect(dec([id(NAN), id(B(4)), id(B(6))], id(B(5)), id(NAN), B(5))).toEqual({ do: 'play', id: id(NAN) });
+  });
+  it('成组但同时能自摸：先取消预打（胡的按钮照样出来）', () => {
+    const x = v([id(NAN), id(W(1)), id(W(2))], id(W(3)), id(NAN));
+    x.game.legal.hu = true;
+    expect(queueDecide(x, { id: id(NAN), key: '1:2' }, false)).toEqual(SET);
+  });
+  it('newSet 单独：摸牌前三张、再摸一张同样的不算新刻子（那是杠，交给能杠的规则）', () => {
+    expect(newSet([id(5), id(5, 1), id(5, 2), id(5, 3)], id(5, 3))).toBe(false);
   });
 });

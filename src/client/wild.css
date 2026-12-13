@@ -1,29 +1,49 @@
 /* 得（赖子）保护（RULES.md 1）：开局提示卡、手里的得高亮。build.mjs 接在 app.css 后面 */
-.wildtip { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top) + var(--top, 52px) + 8px); transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
-  width: min(440px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 10px 6px 10px 12px; border-radius: 14px;
-  background: var(--panel-solid, #FBF5E6); color: var(--panel-ink, #2B2014); box-shadow: 0 0 0 1px rgba(201, 151, 58, .7), 0 12px 30px rgba(0, 0, 0, .35); animation: wt-in .32s cubic-bezier(.2, .8, .3, 1.1) backwards; }
+/* 开局提示（老大 12-13 改）：屏幕正中的弹窗，牌面放大，底部一条 5 秒倒计时进度条；没有遮罩，卡片外面照常点 */
+.wildtip { position: fixed; z-index: 60; left: 50%; top: 46%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 10px; overflow: hidden;
+  width: min(360px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 20px 20px 18px; border-radius: 18px; text-align: center;
+  background: var(--panel-solid, #FBF5E6); color: var(--panel-ink, #2B2014); box-shadow: 0 0 0 1.5px rgba(201, 151, 58, .8), 0 18px 48px rgba(0, 0, 0, .45); animation: wt-in .32s cubic-bezier(.2, .8, .3, 1.1) backwards; }
 /* 入场动画用 backwards 填充：结束后不再钉住 opacity，淡出和让位才生效 */
-.wildtip.out { opacity: 0; transform: translate(-50%, -8px); transition: opacity .25s, transform .25s; }
-.wt-tile .t { --w: 40px; margin: 0; }
+.wildtip.out { opacity: 0; transform: translate(-50%, -50%) scale(.96); transition: opacity .25s, transform .25s; pointer-events: none; animation: none; }
+.wt-tile .t { --w: clamp(56px, 15vmin, 76px); margin: 0; }
 .wt-tile .t::before { display: none; }
-.wt-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.wt-body b { font: 700 16px/1.3 var(--font); }
-.wt-body > span { font-size: 13px; line-height: 1.35; color: var(--panel-ink-2, #5A4A32); }
-.wt-body > .wt-fl { font: 600 13px/1.35 var(--font); color: #9E2414; }
-.wt-off { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; color: var(--panel-ink-2, #5A4A32); cursor: pointer; }
-.wt-off input { width: 18px; height: 18px; margin: 0; accent-color: #9E2414; }
-.wt-x { flex: none; color: var(--panel-ink, #2B2014); }
+.wt-body { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.wt-body b { font: 700 20px/1.3 var(--font); }
+.wt-body > span { font-size: 14px; line-height: 1.4; color: var(--panel-ink-2, #5A4A32); }
+.wt-body > .wt-fl { font: 600 14px/1.4 var(--font); color: #9E2414; }
+.wt-off { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 10px; font-size: 14px; color: var(--panel-ink-2, #5A4A32); cursor: pointer; }
+.wt-off input { width: 20px; height: 20px; margin: 0; accent-color: #9E2414; }
+.wt-body > .wt-left { display: none; font-size: 13px; font-variant-numeric: tabular-nums; }
+.wt-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; color: var(--panel-ink, #2B2014); }
+.wt-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(43, 32, 20, .12); }
+.wt-bar i { display: block; height: 100%; background: #9E2414; transform-origin: left center; animation: wt-bar var(--dur, 5000ms) linear forwards; }
+@keyframes wt-bar { from { transform: scaleX(var(--from, 1)); } to { transform: scaleX(0); } }
+/* 横屏矮屏：左牌右字，卡片不压到手牌 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .wildtip { flex-direction: row; align-items: center; gap: 16px; width: min(480px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 14px 48px 14px 18px; text-align: left; }
+  .wt-tile .t { --w: clamp(52px, 14vmin, 60px); }
+  .wt-body { align-items: flex-start; gap: 2px; }
+  .wt-body b { font-size: 18px; }
+  .wt-body > span, .wt-body > .wt-fl { font-size: 13px; }
+  .wt-off { padding: 0; }
+}
+@media (max-height: 340px) and (orientation: landscape) {
+  .wildtip { padding-top: 10px; padding-bottom: 10px; }
+  .wt-body > span:not(.wt-fl):not(.wt-left) { display: none; }
+}
 @media (prefers-color-scheme: dark) {
-  .wildtip { background: #1B2A22; color: #F7F3E8; box-shadow: 0 0 0 1px rgba(242, 199, 107, .55), 0 12px 30px rgba(0, 0, 0, .5); }
+  .wildtip { background: #1B2A22; color: #F7F3E8; box-shadow: 0 0 0 1.5px rgba(242, 199, 107, .6), 0 18px 48px rgba(0, 0, 0, .6); }
   .wt-body > span, .wt-off { color: #CFE0D6; }
   .wt-body > .wt-fl { color: #FFD27A; }
   .wt-x { color: #F7F3E8; }
+  .wt-bar { background: rgba(247, 243, 232, .16); }
+  .wt-bar i { background: #FFD27A; }
 }
-/* 碰、杠、胡的大字横幅（和连庄特效）出来时提示让位，不叠在一起 */
-html:has(.callout:not(.k-dice)) .wildtip, html:has(.streakfx) .wildtip { opacity: 0; pointer-events: none; transition: opacity .2s; }
+/* 碰、杠、胡的大字横幅（和连庄特效）出来时提示让位，不叠在一起；要我选吃碰杠胡、暗杠自摸的按钮出来时也让位，别挡住按钮 */
+html:has(.callout:not(.k-dice)) .wildtip, html:has(.streakfx) .wildtip, html:has(.actions:not(.autobar)) .wildtip { opacity: 0; pointer-events: none; transition: opacity .2s; animation: none; }
 .wildtip { cursor: pointer; }
 .wildtip .wt-off { cursor: pointer; }
-@keyframes wt-in { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes wt-in { from { opacity: 0; transform: translate(-50%, -50%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 /* 手里的得：金光闪三下、往上跳一下 */
 .de-flash .hand .t:has(> .de) { animation: de-glow .8s ease-in-out 3; z-index: 3; }
 @keyframes de-glow { 0%, 100% { filter: none; translate: 0 0; } 45% { filter: drop-shadow(0 0 6px rgba(255, 210, 90, .95)) drop-shadow(0 0 14px rgba(255, 170, 40, .8)); translate: 0 -8px; } }
@@ -31,5 +51,7 @@ html:has(.callout:not(.k-dice)) .wildtip, html:has(.streakfx) .wildtip { opacity
 .set-check input { width: 20px; height: 20px; margin: 0; accent-color: #9E2414; }
 @media (prefers-reduced-motion: reduce) {
   .wildtip { animation: none; }
+  .wt-bar i { animation: none; transition: none; }
+  .wt-body > .wt-left { display: block; }
   .de-flash .hand .t:has(> .de) { animation: none; filter: drop-shadow(0 0 6px rgba(255, 210, 90, .95)); }
 }

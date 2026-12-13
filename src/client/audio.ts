@@ -1,6 +1,7 @@
 // 声音：一个 AudioContext 管全部（iPad/iPhone 要在第一次点屏幕时解锁，之前一律静音）。
 // - 打牌声音（音效 + 真人配音）和背景音乐两个开关，各自记在 localStorage，默认都开。
-// - 配音是付费 TTS 预先录好的 mp3（static/voice/{zh|en}/{m1|m2|f1|f2}/{key}.mp3），找不到才退回浏览器朗读。
+// - 配音是付费 TTS 预先录好的 mp3（static/voice/{zh|en}/{m1|m2|f1|f2}/{key}.mp3）。找不到就不出声：
+//   绝不退回浏览器自带的机器朗读（老大 12-13：宁可不出声，也不能放机器音）。
 // - 背景音乐是原创的五声音阶小曲，浏览器现场合成，不打包音频、不用版权曲。
 
 type Lang = 'zh' | 'en';
@@ -78,10 +79,10 @@ export function unlock() {
     s.connect(c.destination);
     s.start(0);
   } catch { /* 忽略 */ }
-  if (!unlocked && 'speechSynthesis' in window) { try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch { /* 忽略 */ } }
   const done = () => {
     if (c.state !== 'running') return;
     if (!unlocked) { unlocked = true; if (prefs.music) startMusic(); }
+    flushPending();
   };
   c.resume().then(done, () => {});
   done();
@@ -95,7 +96,7 @@ export function setSound(on: boolean) {
   syncKeepAlive();
   store('mj-sound2', on ? '1' : '0');
   if (sfxBus && ctx) sfxBus.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
-  if (!on && 'speechSynthesis' in window) speechSynthesis.cancel();
+  if (!on) { stopVoice(); pending = null; }
 }
 export function setMusic(on: boolean) {
   prefs.music = on;
@@ -204,9 +205,26 @@ function load(url: string): Promise<AudioBuffer | null> {
   }
   return p;
 }
-/** voice: m1 m2 f1 f2；key: p0..p21 / chi peng gang hu zimo / t-<牌>。录音找不到时用 fallbackText 让浏览器读 */
-export function say(lang: Lang, voice: string, key: string, fallbackText: string, female: boolean) {
-  return sayMany(lang, voice, [{ key, text: fallbackText }], female);
+/** 四个录好的声音；别的值（自定义头像、旧数据、undefined）一律当 m1，不去拉不存在的文件 */
+export const VOICES = ['m1', 'm2', 'f1', 'f2'] as const;
+export const voiceId = (v: unknown): string => (VOICES as readonly unknown[]).includes(v) ? (v as string) : 'm1';
+/** voice: m1 m2 f1 f2；key: p0..p21 / chi peng gang hu zimo / t-<牌> / streak-1..10 / streak-break。text 只给日志和测试看，不朗读 */
+export function say(lang: Lang, voice: string, key: string, text: string, _female?: boolean) {
+  return sayMany(lang, voice, [{ key, text }]);
+}
+/** 测试用：最近要求放的句子（key 用 + 连起来）和实际排进播放的句子 */
+export const voiceLog = { asked: [] as string[], played: [] as string[] };
+const logPush = (a: string[], x: string) => { a.push(x); if (a.length > 50) a.shift(); };
+/**
+ * 声音还没解锁（重载、自动更新以后还没点过屏幕）或者被系统挂起（iPad 切后台回来）时要说的那一句：
+ * 记下最近一句，点屏幕解锁、或者切回前台恢复以后补播；放了 4 秒以上就算过时，不补
+ */
+let pending: { lang: Lang; voice: string; parts: { key: string; text: string }[]; at: number } | null = null;
+const PENDING_MS = 4000;
+function flushPending() {
+  const p = pending;
+  pending = null;
+  if (p && Date.now() - p.at < PENDING_MS) void sayMany(p.lang, p.voice, p.parts, undefined, p.at);
 }
 /** 正在放的人声（一句可能是几段排好的）；新的一句开始前全部停掉，绝不叠着放 */
 let voiceSrcs: AudioBufferSourceNode[] = [];
@@ -218,10 +236,13 @@ function stopVoice() {
   for (const x of voiceSrcs) { try { x.stop(); } catch { /* 已经停了 */ } }
   voiceSrcs = [];
 }
-/** 连着念几段（比如「碰！」+「三万」），中间停一小下；有一段没录音就整句交给浏览器念 */
-export async function sayMany(lang: Lang, voice: string, parts: { key: string; text: string }[], female: boolean) {
+/** 连着念几段（比如「碰！」+「三万」），中间停一小下；没录到的那段跳过，一段都没有就不出声 */
+export async function sayMany(lang: Lang, voice: string, parts: { key: string; text: string }[], _female?: boolean, askedAt = Date.now()) {
   if (!prefs.sound || !parts.length) return;
+  voice = voiceId(voice);
+  logPush(voiceLog.asked, parts.map((p) => p.key).join('+'));
   const c = ensure();
+  if (!c) return;
   const tileOnly = parts.length === 1 && parts[0].key.startsWith('t-');
   // 快捷语正在放或者正在加载：报牌名让路，也不去顶掉它
   if (tileOnly && ((c && phraseUntil > c.currentTime) || phrasePending)) return;
@@ -230,41 +251,36 @@ export async function sayMany(lang: Lang, voice: string, parts: { key: string; t
   // 文件加载有快有慢：后发起的一句为准，先发起但晚加载完的那句作废（不去掐断新的）
   const gen = ++voiceGen;
   let bufs: (AudioBuffer | null)[] = [];
-  try { bufs = c ? await Promise.all(parts.map((p) => load(`voice/${lang}/${voice}/${p.key}.mp3`))) : []; } finally { if (isPhrase) phrasePending--; }
+  const url = (k: string) => `voice/${lang}/${voice}/${k}.mp3`;
+  try {
+    bufs = await Promise.all(parts.map((p) => load(url(p.key))));
+    // 网络抖了一下没拉到（404 以外的失败不进缓存）：再拉一次
+    if (bufs.some((b) => !b)) bufs = await Promise.all(parts.map((p, i) => bufs[i] ?? load(url(p.key))));
+  } finally { if (isPhrase) phrasePending--; }
   if (!prefs.sound || gen !== voiceGen) return;
-  if (c && unlocked && sfxBus && bufs.length && bufs.every(Boolean)) {
-    if (tileOnly && (phraseUntil > c.currentTime || phrasePending)) return;
-    stopVoice();
-    let at = c.currentTime + 0.02;
-    for (const b of bufs as AudioBuffer[]) {
-      const s = c.createBufferSource();
-      s.buffer = b;
-      const g = c.createGain();
-      g.gain.value = 1.15;
-      s.connect(g).connect(sfxBus);
-      s.start(at);
-      at += b.duration + 0.06;
-      voiceSrcs.push(s);
-    }
-    phraseUntil = parts.some((p) => /^p\d/.test(p.key)) ? at : 0;
+  const have = bufs.filter((b): b is AudioBuffer => !!b);
+  if (!have.length || !sfxBus) return;
+  if (!unlocked || c.state !== 'running') {
+    // 还没解锁或被挂起：记下这句，解锁 / 回到前台后补播（不再交给浏览器机器音）
+    pending = { lang, voice, parts, at: askedAt }; // 过时按「要求说」的时刻算，不按文件拉完的时刻
+    if (unlocked) c.resume().then(() => { if (c.state === 'running') flushPending(); }, () => {});
     return;
   }
-  browserSay(lang, parts.map((p) => p.text).join(lang === 'zh' ? '，' : ', '), female);
-}
-const MALE_VOICE = /li-mu|yu-shu|kangkang|yunxi|yunyang|daniel|alex|fred|aaron|arthur|eddy|reed|rocko|ralph|tom|male|男/i;
-function browserSay(lang: Lang, text: string, female: boolean) {
-  if (!('speechSynthesis' in window)) return;
-  try {
-    const tag = lang === 'zh' ? 'zh-CN' : 'en-US';
-    const voices = speechSynthesis.getVoices().filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(tag.toLowerCase().slice(0, lang === 'zh' ? 5 : 2)));
-    const v = voices.find((x) => MALE_VOICE.test(x.name) === !female) ?? voices[0];
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = tag;
-    if (v) u.voice = v;
-    u.pitch = v && MALE_VOICE.test(v.name) === !female ? 1 : female ? 1.2 : 0.75;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  } catch { /* 忽略 */ }
+  if (tileOnly && (phraseUntil > c.currentTime || phrasePending)) return;
+  stopVoice();
+  logPush(voiceLog.played, parts.map((p) => p.key).join('+'));
+  let at = c.currentTime + 0.02;
+  for (const b of have) {
+    const s = c.createBufferSource();
+    s.buffer = b;
+    const g = c.createGain();
+    g.gain.value = 1.15;
+    s.connect(g).connect(sfxBus);
+    s.start(at);
+    at += b.duration + 0.06;
+    voiceSrcs.push(s);
+  }
+  phraseUntil = parts.some((p) => /^p\d/.test(p.key)) ? at : 0;
 }
 /** 提前把这一桌会用到的配音拉下来，播的时候不卡 */
 export function preload(lang: Lang, voices: string[], keys: string[]) {
@@ -401,6 +417,8 @@ function stopMusic() {
 // 切到后台停音乐，回来再接着放
 document.addEventListener('visibilitychange', () => {
   if (keepAlive || !document.hidden) { if (document.hidden) keepAlive?.pause(); else if (unlocked) syncKeepAlive(); }
+  // 切回前台：被系统挂起的声音叫醒（iPad 上可能要等下一次点屏幕，unlock() 会再试），叫醒了就补播刚才那句
+  if (!document.hidden && unlocked && ctx && ctx.state !== 'running') ctx.resume().then(() => { if (ctx?.state === 'running') flushPending(); }, () => {});
   if (document.hidden) stopMusic();
   else if (prefs.music && unlocked) startMusic();
 });

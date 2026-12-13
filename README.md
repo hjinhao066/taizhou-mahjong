@@ -126,7 +126,7 @@ The daily LLM spend cap is `vars.DAILY_USD_CAP` in `wrangler.jsonc` (default USD
 - **Code**: MIT, see [LICENSE](LICENSE).
 - **Fonts**: subsets of Yuji Boku, Ma Shan Zheng and Barlow Condensed, all SIL OFL 1.1. See [design/assets/fonts/LICENSES.md](design/assets/fonts/LICENSES.md).
 - **Images**: avatars, backgrounds and emotes are AI-generated; tile faces are vectors traced from an AI-generated tile image; the logo and table ornaments are original vector art. Details in [design/assets/ASSETS.md](design/assets/ASSETS.md). These assets are provided under MIT with this repository.
-- **Voice lines**: the hosted game uses voice clips generated with paid TTS services (Chinese: Volcengine Doubao seed-tts; English: ElevenLabs). Their terms are unclear about public redistribution of generated audio, so **the voice files are not in this repository**. Without them the game falls back to the browser's built-in speech synthesis. To generate your own, set `VOLC_TTS_API_KEY` and/or `ELEVENLABS_API_KEY` and run `python3 scripts/gen-voice.py` (needs ffmpeg). Files go to `static/voice/`. Follow each provider's terms.
+- **Voice lines**: the hosted game uses voice clips generated with paid TTS services (Chinese: Volcengine Doubao seed-tts; English: ElevenLabs). Their terms are unclear about public redistribution of generated audio, so **the voice files are not in this repository**. Without them the game stays silent for voice lines (it never falls back to the browser's robotic speech synthesis). To generate your own, set `VOLC_TTS_API_KEY` and/or `ELEVENLABS_API_KEY` and run `python3 scripts/gen-voice.py` (needs ffmpeg). Files go to `static/voice/`. Follow each provider's terms.
 - This project is not affiliated with any commercial mahjong game and uses no screenshots or assets from other games.
 
 ---
@@ -208,5 +208,5 @@ npm run e2e
 - **代码**：MIT 许可，见 [LICENSE](LICENSE)。
 - **字体**：Yuji Boku、Ma Shan Zheng、Barlow Condensed 的子集，都是 SIL OFL 1.1，见 [design/assets/fonts/LICENSES.md](design/assets/fonts/LICENSES.md)。
 - **图片**：头像、背景、表情由 AI 生成；牌面是从一张 AI 生成的牌图描成的矢量；Logo 和桌布花纹是原创矢量。记录见 [design/assets/ASSETS.md](design/assets/ASSETS.md)。这些素材随本仓库按 MIT 提供。
-- **配音**：线上版的配音由付费 TTS 生成（中文：火山引擎豆包语音 seed-tts；英文：ElevenLabs）。两家条款对公开再分发生成的音频限制不明确，所以**配音文件不在仓库里**。没有配音时，游戏自动改用浏览器自带的朗读。想要真人配音，可以用你自己的账号生成：设置 `VOLC_TTS_API_KEY` 和/或 `ELEVENLABS_API_KEY` 环境变量，运行 `python3 scripts/gen-voice.py`（需要 ffmpeg），文件写到 `static/voice/`，并遵守各家条款。
+- **配音**：线上版的配音由付费 TTS 生成（中文：火山引擎豆包语音 seed-tts；英文：ElevenLabs）。两家条款对公开再分发生成的音频限制不明确，所以**配音文件不在仓库里**。没有配音时语音不出声（不会改用浏览器自带的机器朗读）。想要真人配音，可以用你自己的账号生成：设置 `VOLC_TTS_API_KEY` 和/或 `ELEVENLABS_API_KEY` 环境变量，运行 `python3 scripts/gen-voice.py`（需要 ffmpeg），文件写到 `static/voice/`，并遵守各家条款。
 - 本项目和任何商业麻将游戏没有关系；没有使用其他游戏的截图或素材。

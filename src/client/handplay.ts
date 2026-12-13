@@ -176,6 +176,7 @@ export function syncHand(v: any, watch: boolean): boolean {
     const k = q ? kindOf(q.id) : -1;
     q = null;
     if (d.why === 'same') deps?.toast(t('queueSame', { tile: tileName(k) }));
+    else if (d.why === 'set') deps?.toast(t('queueSet'));
     else if (d.why === 'ban') deps?.toast(t('queueBanNow', { tile: tileName(k) }));
   } else if (d.do === 'play') {
     const turn = cueOf(v, watch).key;

@@ -450,7 +450,9 @@ function actions(): string {
   // 提示条：谁打出（补杠）了哪张，大字一行
   const src = g.discard ?? (g.rob ? { seat: g.rob.seat, tile: g.rob.tile } : null);
   const rel = src ? (['', 'relR', 'relO', 'relL'] as const)[(src.seat - S.view.me + 4) % 4] : '';
-  const note = src && rel ? `<div class="claim-note" role="status">${esc(t(g.discard ? 'claimFrom' : 'robFrom', { who: t(rel as Key), tile: tileName(kindOf(src.tile)) }))}</div>` : '';
+  // 牌名换成牌面小图（老大 12-13：「上家打出 [六条]」）；图的 alt 是牌名，读屏照样读出「上家打出 六条」
+  const noteTx = src && rel ? t(g.discard ? 'claimFrom' : 'robFrom', { who: t(rel as Key), tile: '\u0000' }).split('\u0000') : [];
+  const note = src && rel ? `<div class="claim-note" role="status">${esc(noteTx[0] ?? '')}${T(src.tile, 'nod cn-t')}${esc(noteTx[1] ?? '')}</div>` : '';
   const parts = [
     C.chi.length ? btn('chi', 'chi', false, 'data-i="0"') : '',
     C.peng ? btn('peng', 'peng') : '',
@@ -951,7 +953,6 @@ function throwEmote(from: number, to: number, i: number) {
 
 // ---------- 吃碰杠胡：牌桌中间大字横幅、亮牌弹一下、出牌飞进牌河 ----------
 const CALL: Record<string, true> = { chi: true, peng: true, gang: true, agang: true, bgang: true };
-let lastDiscKind = -1;
 const pend: { fly?: number; pop?: number; grab?: { html: string; r: DOMRect } } = {};
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** 收到新状态：找出这局里还没播过的事件（服务器给最近 6 个，带编号） */
@@ -960,12 +961,10 @@ function noteEvents(m: any) {
   const key = m.code + ':' + m.handNo;
   const evs: any[] = g.evs ?? [];
   const top = evs.length ? evs[evs.length - 1].n ?? 0 : 0;
-  // 吃碰时念的那张牌：先按最新一张打出的牌对齐（换局、中途进来、后台回来补跳事件时都不念错）
-  const lastD = [...evs].reverse().find((e) => e.type === 'discard' && e.tile >= 0);
-  if (S.evKey !== key) { S.evKey = key; S.evSeen = top; lastDiscKind = lastD ? kindOf(lastD.tile) : -1; return; } // 中途进来的不补播
+  if (S.evKey !== key) { S.evKey = key; S.evSeen = top; return; } // 中途进来的不补播
   const fresh = evs.filter((e) => (e.n ?? 0) > S.evSeen);
   S.evSeen = Math.max(S.evSeen, top);
-  if (fresh.length > 4) { lastDiscKind = lastD ? kindOf(lastD.tile) : lastDiscKind; return; } // 切到后台很久回来，不一口气补播
+  if (fresh.length > 4) return; // 切到后台很久回来，不一口气补播
   for (const e of fresh) {
     if (e.type === 'discard') {
       pend.fly = e.seat;
@@ -973,7 +972,6 @@ function noteEvents(m: any) {
       // 每张打出去的牌都念出来：「三万」
       if (e.tile >= 0) {
         const k = kindOf(e.tile);
-        lastDiscKind = k;
         audio.say(lang, voiceOf(e.seat), 't-' + code(k), tileName(k), femaleSeat(e.seat));
       }
     }
@@ -1041,9 +1039,8 @@ function callout(type: string, seat: number, g: any) {
   setTimeout(() => el.remove(), big ? 2300 : 1600);
   if (big) audio.gong();
   if (seat >= 0 && CALL_KEY[type]) {
-    // 吃碰明杠连着念被拿走的那张：「碰！三万」
+    // 吃碰杠只喊一个词（老大 12-13）：被拿走的那张刚打出来时已经报过牌名，再念一遍很乱；接着那家打牌照常报牌名
     const parts = [{ key: CALL_KEY[type], text: word }];
-    if ((type === 'chi' || type === 'peng' || type === 'gang') && lastDiscKind >= 0) parts.push({ key: 't-' + code(lastDiscKind), text: tileName(lastDiscKind) });
     audio.sayMany(lang, voiceOf(seat), parts, femaleSeat(seat));
   }
 }
@@ -1320,7 +1317,6 @@ function connect(room: string, watch: boolean) {
   // 换房间：静音、表情选择、选中的牌、吃牌选择都是上一个房间的，清掉
   S.muted = new Set<number>(); S.emoteAt = -1; S.sel = -1; S.chiOpen = false;
   if (S.overlay === 'chat' || S.overlay === 'seats' || S.overlay === 'dice') S.overlay = '';
-  lastDiscKind = -1;
   const name = store('mj-name');
   S.avSent = '\u0000'; // 新连接：头像要重新报
   S.conn = new Conn(room, (): Record<string, string> => (watch ? { watch: '1' } : { pid, name: store('mj-name') || name }), onMsg, (st) => {
@@ -1913,7 +1909,8 @@ document.addEventListener('change', (e) => {
 // iPad/iPhone：第一次点屏幕或按键时打开声音（之前浏览器一律静音）
 // 每次都试（不是只试第一次）：按下那一刻 iPad 不认，要等手指抬起
 for (const ev of ['pointerup', 'touchend', 'keydown', 'click'] as const) document.addEventListener(ev, () => audio.unlock(), { capture: true, passive: true });
-(window as any).__mjAudio = () => ({ state: audio.state(), unlocked: audio.isUnlocked(), prefs: { ...audio.prefs } });
+(window as any).__mjAudio = () => ({ state: audio.state(), unlocked: audio.isUnlocked(), prefs: { ...audio.prefs }, asked: [...audio.voiceLog.asked], played: [...audio.voiceLog.played] });
+(window as any).__mjSay = (i: number, seat: number) => playVoice(i, seat); // 测试用：某个座位放第 i 句快捷语
 
 let raf = 0;
 addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); settleLater(); });

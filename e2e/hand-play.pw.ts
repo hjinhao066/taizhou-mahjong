@@ -104,7 +104,8 @@ test.describe('吃碰提示', () => {
     await expect(page.locator('.hand .t.cl-can')).toHaveCount(4);
     expect(await kindsOf(page, '.hand .t.cl-can')).toEqual([T(5), T(6), T(8), T(9)]);
     expect(await page.locator('.hand .t.cl-can img').first().evaluate((e) => getComputedStyle(e).animationName)).toBe('cl-breathe');
-    await expect(page.locator('.claim-note')).toHaveText('上家打出 七条');
+    await expect(page.locator('.claim-note')).toHaveText('上家打出');
+    await expect(page.locator('.claim-note .t img')).toHaveAttribute('alt', '七条');
     await expect(page.locator('.t.claim')).toHaveCount(1);
     await tapTile(page, id(T(9)));
     expect(await acts(page, 'chi')).toEqual([{ type: 'chi', tiles: CHI[2] }]);
@@ -207,10 +208,22 @@ test.describe('预打', () => {
     expect(await acts(page, 'discard')).toEqual([]);
     await expect(page.locator('.actions [data-act="hu"]')).toBeVisible();
     await expect(page.locator('.hand .t.queued')).toHaveCount(1);
-    await myTurn(page, [...HAND, id(4, 2)], id(4, 2), { gangs: [4] });
+    // 真能暗杠：手里已经三张五万、摸到第四张（一对加一张是成刻，那条按「成组取消」，见下一条）
+    await myTurn(page, [...HAND, id(4, 2), id(4, 3)], id(4, 3), { gangs: [4] });
     await page.waitForTimeout(900);
     expect(await acts(page, 'discard')).toEqual([]);
     await expect(page.locator('.hand .t.queued')).toHaveCount(1);
+  });
+
+  test('摸到能和手里的牌成组的牌（一对五万再摸五万成刻）：取消预打，不打，提示', async ({ page }) => {
+    await start(page);
+    await othersTurn(page);
+    await longPress(page, id(NAN));
+    await myTurn(page, [...HAND, id(4, 2)], id(4, 2));
+    await expect(page.locator('.toast')).toContainText('摸到能成组的牌，预打已取消');
+    await page.waitForTimeout(900);
+    expect(await acts(page, 'discard')).toEqual([]);
+    await expect(page.locator('.hand .t.queued')).toHaveCount(0);
   });
 
   test('得（赖子）不能预选', async ({ page }) => {
