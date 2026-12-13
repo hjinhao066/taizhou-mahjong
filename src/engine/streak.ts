@@ -1,6 +1,6 @@
 // 连庄和扔弹（RULES.md 5.6，老大 12-12 定：每连庄一次扔弹 +5，不做翻倍）
 // 连庄数 n：现任庄家连续胡了几把。庄家胡 n+1；闲家胡或流局，庄家下庄，n 清零。
-// 扔弹 = rengDanStep × n：这一把每家付给胡家的钱都另加扔弹（劣子封顶的 40 也加），未胡家之间互算不加。
+// 扔弹 = rengDanStep × n：这一把每家付给胡家的钱都另加扔弹（劣子封顶的那笔也加），未胡家之间互算不加。
 import type { RuleConfig } from './config';
 import type { Game, HandResult } from './game';
 import type { Transfer } from './settle';

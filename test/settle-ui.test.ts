@@ -21,7 +21,8 @@ function realItems() {
       for (const p of g.result?.players ?? []) items.push(...p.score.items);
     }
   }
-  for (const k of ['kongBloom', 'robKong', 'lastTile', 'bigHook', 'selfDrawWild', 'fourWinds', 'pure', 'mixed', 'allPungs', 'ping', 'natural']) items.push({ label: k, k, fan: 1 });
+  for (const k of ['kongBloom', 'robKong', 'lastTile', 'bigHook', 'selfDrawWild', 'fourWinds', 'pure', 'mixed', 'ping', 'natural']) items.push({ label: k, k, fan: 1 });
+  items.push({ label: 'allPungs', k: 'allPungs', hu: 2 }); // RULES v2：碰碰胡是加 2 胡，不是番
   for (const k of ['single', 'closed', 'edge', 'selfDraw']) items.push({ label: k, k, hu: 2 });
   items.push({ label: '3 张得', k: 'wilds', n: 3, hu: R.loserWild3.hu, fan: R.loserWild3.fan }, { label: '无得', k: 'wilds', n: 0, fan: 1 }, { label: '2 张得', k: 'wilds', n: 2, fan: 1 });
   items.push({ label: '4 张花满贯', k: 'manguan', n: 4 });
@@ -56,7 +57,8 @@ describe('结算页的番名、胡数项能跳到规则锚点', () => {
 
   it('混一色用老大要的大白话，带例子', () => {
     setLang('zh');
-    expect(rulesHTML(16, true)).toContain('整手牌只有一种花色（万、条、筒里的一种），再加上东南西北中发这类字牌，2 番；完全没有字牌就是清一色，4 番');
+    // RULES v2：混一色 1 番、清一色 3 番
+    expect(rulesHTML(16, true)).toContain('整手牌只有一种花色（万、条、筒里的一种），再加上东南西北中发这类字牌，1 番；完全没有字牌就是清一色，3 番');
   });
 });
 

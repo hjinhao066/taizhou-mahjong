@@ -195,8 +195,10 @@ test('局中关闭连接，两秒内用原来的房间和座位收到新状态',
 
 test('三句电脑接话均显示，不请求不存在的录音或机器朗读', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop');
+  // p22–p24 从 -33 起有真人录音（VOICED_COUNT = 25）：可以请求，但不能 404；也不能退回机器朗读
   const missing: string[] = [];
-  page.on('request', req => { if (/\/p2[234]\.mp3/.test(req.url())) missing.push(req.url()); });
+  page.on('response', res => { if (/\/p2[234]\.mp3/.test(res.url()) && !res.ok()) missing.push(`${res.status()} ${res.url()}`); });
+  page.on('requestfailed', req => { if (/\/p2[234]\.mp3/.test(req.url())) missing.push(`failed ${req.url()}`); });
   await start(page);
   const spoken = await page.evaluate(() => {
     const w = window as any;

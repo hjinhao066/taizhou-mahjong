@@ -6,10 +6,10 @@
 //
 // 打法：每次决定先按牌型和局势选「求胡」或「做大」（中途会转向），人设只是偏好，
 // 再加一点按本局骰子算出的随机性（偶尔赌一把大的）。
-import { isTenpai, legal, type Action, type Game, type Legal } from './game';
+import { isTenpai, kindAs, legal, type Action, type Game, type Legal } from './game';
 import type { MeldType } from './score';
 import { need, needPlan, ukeire, type PlanKind } from './ai-eval';
-import { GREEN, KINDS, RED, isSuit, isTerminalOrHonor, kindOf, seatWind } from './tiles';
+import { GREEN, KINDS, RED, WHITE, isSuit, isTerminalOrHonor, kindOf, seatWind } from './tiles';
 
 // ---------- 公开视图 ----------
 export interface PubMeld { type: MeldType; kind: number } // 别人的暗杠 kind = -1（看不到）
@@ -17,6 +17,8 @@ export interface SeatPub { melds: PubMeld[]; discards: number[]; flowers: number
 export interface View {
   seat: number; dealer: number; handSize: number;
   deKind: number; flowerKind: number;
+  /** 13 张版白板当哪种牌（RULES.md 6），-1 没有；whiteIsFlower=false 时白板不当花 */
+  whiteAs?: number; whiteIsFlower?: boolean;
   /** 自己的手牌（实体牌号） */
   hand: number[];
   /** 每家公开的东西（自己那家的暗杠 kind 是知道的） */
@@ -48,9 +50,9 @@ function tenpaiOf(g: Game, s: number): boolean {
   // 先用快的「差几张」筛：差的不是 1 张就肯定没听（只有差 1 张时才用引擎的 isTenpai 精确判，含「只听花」这种）
   const c = new Array(KINDS).fill(0);
   let W = 0;
-  for (const t of g.p[s].hand) { const k = kindOf(t); if (k === g.deKind) W++; else c[k]++; }
+  for (const t of g.p[s].hand) { const k = kindOf(t); if (k === g.deKind) W++; else c[kindAs(g, t)]++; }
   if (need(c, W, (g.rules.handSize === 13 ? 4 : 5) - g.p[s].melds.length) !== 1) return false;
-  const key = g.deKind + ':' + g.flowerKind + ':' + g.p[s].hand.map(kindOf).sort((a, b) => a - b).join(',');
+  const key = g.deKind + ':' + g.flowerKind + ':' + (g.whiteAs ?? -1) + ':' + g.p[s].hand.map(kindOf).sort((a, b) => a - b).join(',');
   let t = tenpaiMemo.get(key);
   if (t === undefined) {
     t = isTenpai(g, s);
@@ -63,25 +65,28 @@ function tenpaiOf(g: Game, s: number): boolean {
 export function buildView(g: Game, seat: number): View {
   const visible = new Array(KINDS).fill(0);
   const me = g.p[seat];
-  for (const t of me.hand) visible[kindOf(t)]++;
-  if (g.deTile >= 0) visible[kindOf(g.deTile)]++;
+  // 13 张版白板顶替：白板记在它当的那种牌上，得记在白板那格（反正没有牌当白板用），进张、剩几张都按这个算
+  const wa = g.whiteAs ?? -1;
+  const vk = (t: number) => (kindOf(t) === g.deKind && wa >= 0 ? WHITE : kindAs(g, t));
+  for (const t of me.hand) visible[vk(t)]++;
+  if (g.deTile >= 0) visible[vk(g.deTile)]++;
   const pub: SeatPub[] = g.p.map((p, s) => {
-    for (const t of p.discards) visible[kindOf(t)]++;
-    for (const t of p.flowers) visible[kindOf(t)]++;
+    for (const t of p.discards) visible[vk(t)]++;
+    for (const t of p.flowers) visible[vk(t)]++;
     const melds: PubMeld[] = p.melds.map((m) => {
       const hidden = m.type === 'agang' && s !== seat;
-      if (!hidden) for (const t of m.tiles) visible[kindOf(t)]++;
+      if (!hidden) for (const t of m.tiles) visible[vk(t)]++;
       return { type: m.type, kind: hidden ? -1 : m.kind };
     });
     // 名牌上的「听」：和房间里 tenpaiNow 同一个口径（手里 3n+1 张时算）
     const tenpai = s !== seat && p.hand.length % 3 === 1 && tenpaiOf(g, s);
-    return { melds, discards: p.discards.map(kindOf), flowers: p.flowers.length, tenpai };
+    return { melds, discards: p.discards.map((t) => kindAs(g, t)), flowers: p.flowers.length, tenpai };
   });
   if (g.rob) visible[g.rob.kind]++;
-  const claimKind = g.phase === 'claim' && g.discard ? kindOf(g.discard.tile) : g.phase === 'robkong' && g.rob ? g.rob.kind : -1;
+  const claimKind = g.phase === 'claim' && g.discard ? kindAs(g, g.discard.tile) : g.phase === 'robkong' && g.rob ? g.rob.kind : -1;
   return {
     seat, dealer: g.dealer, handSize: g.rules.handSize,
-    deKind: g.deKind, flowerKind: g.flowerKind,
+    deKind: g.deKind, flowerKind: g.flowerKind, whiteAs: wa, whiteIsFlower: g.rules.whiteIsFlower !== false,
     hand: me.hand.slice(), pub, visible,
     wallLeft: Math.max(0, g.wall.length - g.rules.reserveTiles),
     taken: 136 - g.wall.length,
@@ -143,13 +148,18 @@ const groupsTotal = (v: View) => (v.handSize === 13 ? 4 : 5);
 /** 能出番的字牌：中、发、自家门风；去掉当花的（白板或红中）和当得的 */
 export function valueKinds(v: View): number[] {
   const sw = seatWind(v.seat, v.dealer);
-  return [RED, GREEN, sw].filter((k) => k !== v.flowerKind && k !== v.deKind);
+  // 13 张版白板不当花：没有顶替时白板和中发一样有番；有顶替时白板当得那张，得记在白板格（见 buildView）
+  return [RED, GREEN, sw, ...(v.whiteIsFlower === false ? [WHITE] : [])].filter((k) => k !== v.flowerKind && k !== wildSlot(v));
 }
+/** 视图里得记在哪一格：白板顶替时记在白板格，否则就是得本身 */
+const wildSlot = (v: View) => ((v.whiteAs ?? -1) >= 0 ? WHITE : v.deKind);
+/** 手里这张牌当哪种牌（13 张版白板当得那张） */
+const asV = (v: View, t: number) => { const k = kindOf(t); return k === WHITE && (v.whiteAs ?? -1) >= 0 ? v.whiteAs! : k; };
 
 function handState(v: View): State {
   const c = new Array(KINDS).fill(0);
   let W = 0;
-  for (const t of v.hand) { const k = kindOf(t); if (k === v.deKind) W++; else c[k]++; }
+  for (const t of v.hand) { const k = kindOf(t); if (k === v.deKind) W++; else c[asV(v, t)]++; }
   return { c, W, melds: v.pub[v.seat].melds };
 }
 
@@ -184,12 +194,12 @@ function valueTerm(ctx: Ctx, st: State): number {
 interface Plan { kind: PlanKind; fan: number }
 function plansFor(ctx: Ctx, st: State): Plan[] {
   const out: Plan[] = [{ kind: 'fast', fan: 0 }];
-  if (!st.melds.some((m) => m.type === 'chi')) out.push({ kind: 'pp', fan: 2 });
+  if (!st.melds.some((m) => m.type === 'chi')) out.push({ kind: 'pp', fan: 0.3 }); // v2：碰碰胡只加 2 胡
   const s = ctx.suit;
   const known = st.melds.filter((m) => m.kind >= 0);
   if (s >= 0 && known.every((m) => !isSuit(m.kind) || Math.floor(m.kind / 9) === s)) {
-    out.push({ kind: 'mix', fan: 2 });
-    if (known.every((m) => isSuit(m.kind))) out.push({ kind: 'pure', fan: 4 });
+    out.push({ kind: 'mix', fan: 1 }); // v2：混一色 1 番
+    if (known.every((m) => isSuit(m.kind))) out.push({ kind: 'pure', fan: 3 }); // v2：清一色 3 番
   }
   return out;
 }
@@ -206,7 +216,7 @@ function evalState(ctx: Ctx, st: State, plans?: Plan[], needs?: number[], ukeFor
     const n = needs ? needs[i] : needPlan(st.c, st.W, m, p.kind, ctx.suit);
     if (p.kind === 'fast') needFast = n;
     if (ukeFor && !ukeFor[i]) continue;
-    const u = ukeire(st.c, st.W, m, p.kind, ctx.suit, ctx.unseen, ctx.v.deKind, ctx.v.flowerKind, n);
+    const u = ukeire(st.c, st.W, m, p.kind, ctx.suit, ctx.unseen, wildSlot(ctx.v), ctx.v.flowerKind, n);
     const s = ctx.alpha * (base + p.fan) - ctx.lambda * n + AI_PARAMS.mu * Math.log2(1 + u);
     if (s > best) best = s;
   }
@@ -321,8 +331,8 @@ function bestOf(ps: DiscardPick[]): DiscardPick {
 function discardKinds(v: View, banKind = -1): number[] {
   const ks = new Set<number>();
   for (const t of v.L.discard.length ? v.L.discard : v.hand) {
-    const k = kindOf(t);
-    if (k !== v.deKind && k !== banKind) ks.add(k);
+    const k = asV(v, t);
+    if (kindOf(t) !== v.deKind && k !== banKind) ks.add(k);
   }
   return [...ks].sort((a, b) => a - b);
 }
@@ -355,7 +365,7 @@ export function think(v: View, pref: StylePref = DEFAULT_STYLE): Thought {
     }
     if (gangK >= 0 && (!pick || gangS >= pick.raw)) return { action: { type: 'gang', kind: gangK }, big: ctx.big };
     if (pick) {
-      const tile = (L.discard.length ? L.discard : v.hand).find((t) => kindOf(t) === pick!.k)!;
+      const tile = (L.discard.length ? L.discard : v.hand).find((t) => kindOf(t) !== v.deKind && asV(v, t) === pick!.k)!;
       return { action: { type: 'discard', tile }, big: ctx.big };
     }
     // 能打的全是得：只好打得
@@ -388,7 +398,7 @@ export function think(v: View, pref: StylePref = DEFAULT_STYLE): Thought {
     }
     if (o.gang) tryMeld({ type: 'gang', kind: k }, minus(st.c, k, 3), { type: 'mgang', kind: k }, -1, 0);
     for (const pair of o.chi) {
-      const ks = pair.map(kindOf);
+      const ks = pair.map((t) => asV(v, t));
       let c = minus(st.c, ks[0], 1);
       c = minus(c, ks[1], 1);
       const lo = Math.min(k, ...ks);

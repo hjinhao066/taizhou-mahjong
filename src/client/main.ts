@@ -17,7 +17,8 @@ import { fitDismissed, dismissFit, lostTopNow, safeInsets } from './fit';
 import { initStats } from './stats';
 import { holdReload, initPwa, refreshBtn, refreshSetting, refreshNow } from './pwa';
 import { closeQr, qrButton, qrPanel, toggleQr } from './share';
-import { flowerTip, isWildBan, wildBanText, wildIntro, wildTipEnd, wildTipSetting } from './wild';
+import { flowerTip, isWildBan, whiteAsLabel, wildBanText, wildIntro, wildTipEnd, wildTipSetting } from './wild';
+import { rulesLink } from './deeplink';
 import { labelHtml, labelsOn, legendDue, legendOff, legendShown, setLabels, setLegendOff, tileFull } from './tilelabel';
 import { clearStreakFx, headerRengDan, histStreak, initStreakFx, plateStreak, settleStreakHead, statBestStreak, streakFx } from './streak';
 import { editWish, sendWish, syncWish, wishForm } from './wish';
@@ -319,17 +320,20 @@ function T(id: number, cls = '', label?: string, inner = ''): string {
   const k = kindOf(id);
   const g = S.view?.game;
   const de = g && k === g.deKind && !cls.includes('nod');
+  // 13 张版白板顶替得原来那张（RULES.md 6）：角上小字写它当哪张，读屏读「白板当五万」
+  const wa = g && k === 33 && (g.whiteAs ?? -1) >= 0 ? g.whiteAs : -1;
   // 牌面统一用一套图，英文角标由 labelHtml 叠上去（能开关）；英文悬停 / 长按看全名（12-13）
   const src = `${tileBase}${code(k)}.svg`;
   const full = lang === 'en' ? ` data-name="${esc(tileFull(k))}" title="${esc(tileFull(k))}"` : '';
-  return `<span class="t ${cls}" data-id="${id}"${full}${label ? ` role="button" tabindex="0" aria-label="${esc(label)}"` : ''}><img src="${src}" alt="${esc(tileName(k))}" draggable="false">${labelHtml(k)}${de ? '<i class="de" aria-hidden="true"></i>' : ''}${inner}</span>`;
+  return `<span class="t ${cls}" data-id="${id}"${full}${label ? ` role="button" tabindex="0" aria-label="${esc(label)}"` : ''}><img src="${src}" alt="${esc(wa >= 0 ? whiteAsLabel(wa) : tileName(k))}" draggable="false">${labelHtml(k)}${de ? '<i class="de" aria-hidden="true"></i>' : ''}${wa >= 0 ? `<i class="wa" aria-hidden="true">${esc(tileName(wa))}</i>` : ''}${inner}</span>`;
 }
 const B = (cls = '') => `<span class="t bk ${cls}" aria-hidden="true"><img src="${tileBase}back.svg" alt="" draggable="false"></span>`;
 /** 这局（打牌中按这局本身，没开局按房间设置）是不是无赖子版（RULES.md 7） */
 const noWilds = () => (S.view?.game ? S.view.game.wilds === false : S.view?.wilds === false);
 const sortTiles = (ids: number[], deKind: number) => ids.slice().sort((a, b) => {
   const ka = kindOf(a), kb = kindOf(b);
-  const wa = ka === deKind ? -1 : ka, wb = kb === deKind ? -1 : kb;
+  const was = S.view?.game?.whiteAs ?? -1, key = (k: number) => (k === deKind ? -1 : k === 33 && was >= 0 ? was + 0.5 : k); // 白板顶替时排在它当的那张旁边
+  const wa = key(ka), wb = key(kb);
   return wa - wb || a - b;
 });
 
@@ -504,7 +508,7 @@ function pubChip(s: number): string {
 /** 亮出的花：一张花牌 + 张数 */
 function flowersOf(s: number): string {
   const g = S.view.game;
-  if (!g) return '';
+  if (!g || g.flowerKind < 0) return ''; // 13 张版没有花
   const n = g.players[s].flowers.length;
   const k = g.flowerKind;
   // 老大 12-13：小白板牌面 + 数字，0 张淡化；悬停 / 长按看「已亮白板 1 张（+4 胡 +1 番）」
@@ -839,7 +843,7 @@ function diceSheet(): string {
     esc(t('diceOpen', { wind: cw, n, s: s2, t: n + s2 })),
     esc(t(S.view.tiles === 13 ? 'diceDeal13' : 'diceDeal')),
     g.deTile >= 0 ? `${esc(t('diceDe'))} ${T(g.deTile, 'nod')}` : esc(t('diceNoWilds')),
-    esc(t('diceFlower', { flower: tileName(flowerK) })),
+    flowerK >= 0 ? esc(t('diceFlower', { flower: tileName(flowerK) })) : (g.whiteAs ?? -1) >= 0 ? esc(whiteAsLabel(g.whiteAs)) : esc(t('diceNoFlower')),
   ];
   return `<div class="veil"><section class="sheet dicebox" role="dialog" aria-label="${esc(t('diceTitle'))}">
     <div class="sh-head"><h2>${esc(t('diceTitle'))}</h2></div>
@@ -2563,6 +2567,7 @@ document.title = t('title');
   else {
     // 斗地主页面点「登录」过来的：直接打开登录框
     if (q.get('acct') === '1') { S.overlay = 'acct'; S.acctTab = 'login'; history.replaceState(null, '', '/'); }
+    else { const rl = rulesLink(location.search, location.hash); if (rl) { S.overlay = 'rules'; if (rl === 'score') wantRule('score'); } } // 规则深链接 /?rules=score、#rules-score
     render();
     // 游客首次打开时 me 接口通常返回空账号，首屏无需再重绘一次。
     void refreshMe().then(() => { if (S.screen === 'home' && S.user) render(); });

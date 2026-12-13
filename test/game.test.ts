@@ -154,8 +154,8 @@ describe('补花、满贯、流局、抢杠', () => {
     act(g, 0, { type: 'discard', tile: tileOf(g, 0, '1s') });
     if (g.phase === 'claim') for (const s of waitingOn(g)) act(g, s, { type: 'pass' });
     expect(g.result?.how).toBe('manguan');
-    expect(g.result!.players![1].score.points).toBe(R.cap);
-    expect(g.result!.money[1]).toBe(120);
+    expect(g.result!.players![1].score.points).toBe(R.capPoints);
+    expect(g.result!.money[1]).toBe(120); // 封顶 400 → 三家各付劣子 400 ÷ 10 = 40
   });
   it('牌墙剩 16 张流局，庄家下庄', () => {
     const g = table(['19s 19p 1234z 56z 147s 25m 3m', '689m 77m 2356s 346p 1z 1p', '123s 456s 789s 1m 3m 5m 5z 6z 7p', '1z 2z 3z 4z 5z 6z 11m 99m 23p 88p'], { turn: 0, wallLeft: 16 });
@@ -186,8 +186,8 @@ describe.each([[16, true, 3000], [16, false, 1500], [13, true, 1500], [13, false
     let wins = 0, draws = 0, mg = 0;
     for (let seed = 1; seed <= N; seed++) {
       const g = newGame(seed % 4, mulberry32(seed), rulesFor(V, undefined, W));
-      // 无赖子局永远不翻得，白板当花
-      if (!W) { expect(g.deKind).toBe(-1); expect(g.deTile).toBe(-1); expect(g.flowerKind).toBe(WHITE); }
+      // 无赖子局永远不翻得，白板当花（RULES v2：13 张无赖子版白板是普通字牌，没有花）
+      if (!W) { expect(g.deKind).toBe(-1); expect(g.deTile).toBe(-1); expect(g.flowerKind).toBe(V === 16 ? WHITE : -1); }
       if (seed < 50 && g.phase !== 'over') expect(g.p.map((p) => p.hand.length)).toEqual([0, 1, 2, 3].map((s) => (s === seed % 4 ? V + 1 : V)));
       let steps = 0;
       while (g.phase !== 'over') {

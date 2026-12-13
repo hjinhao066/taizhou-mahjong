@@ -1,7 +1,10 @@
 // 算分：胡数、番数、牌点（RULES.md 5.1–5.3）
-import type { RuleConfig } from './config';
+import { DEFAULT_RULES, capOf, type RuleConfig } from './config';
 import { Group, enumerateDecomps } from './hu';
-import { countsOf, isDragon, isSuit, isTerminalOrHonor, isWind, kindName, suitOf, EAST, NORTH } from './tiles';
+import { countsOf, isDragon, isSuit, isTerminalOrHonor, isWind, kindName, suitOf, EAST, NORTH, WHITE } from './tiles';
+
+/** 中、发；13 张版（白板不当花）白板也算，和中发一样（RULES.md 5.2、6） */
+const dragonFor = (k: number, cfg: RuleConfig) => isDragon(k) || (k === WHITE && cfg.whiteIsFlower === false);
 
 export type MeldType = 'chi' | 'peng' | 'mgang' | 'agang' | 'bgang';
 export interface MeldLite { type: MeldType; kind: number }
@@ -25,11 +28,14 @@ export interface WinInput {
   /** 胡的那张：kind；是得时为 'wild'；未知（庄家起手天胡）为 null */
   winTile: number | 'wild' | null;
   selfDraw: boolean; robKong: boolean; kongBloom: boolean; lastTile: boolean;
+  /** 13 张版白板顶替的那种牌（-1 没有）。handKinds、melds 里白板已经按这种牌写；用来判清一色例外（RULES.md 6） */
+  whiteAs?: number;
 }
 
 export function roundPoints(raw: number, cfg: RuleConfig): { points: number; liezi: boolean } {
   const r = Math.ceil(raw / cfg.roundTo) * cfg.roundTo;
-  if (r >= cfg.cap) return { points: cfg.cap, liezi: true };
+  const cap = capOf(cfg);
+  if (r >= cap) return { points: cap, liezi: true };
   return { points: r, liezi: false };
 }
 
@@ -47,7 +53,7 @@ function meldHu(m: MeldLite, cfg: RuleConfig): number {
 /** 刻、杠带的番（门风、中发） */
 function pungFan(kind: number, seatWind: number, cfg: RuleConfig): ScoreItem[] {
   if (kind === seatWind) return [{ label: '门风', why: 'seatWind', fan: cfg.fan.seatWindPung }];
-  if (isDragon(kind)) return [{ label: '中发', why: 'dragon', fan: cfg.fan.dragonPung }];
+  if (dragonFor(kind, cfg)) return [{ label: '中发', why: 'dragon', fan: cfg.fan.dragonPung }];
   return [];
 }
 
@@ -71,7 +77,7 @@ function sumItems(items: ScoreItem[]) {
 /** 胡家：在所有拆法、所有「胡的那张落在哪组」里挑牌点最高的 */
 export function scoreWinner(inp: WinInput, cfg: RuleConfig): Score {
   const c = countsOf(inp.handKinds);
-  const decomps = enumerateDecomps(c, inp.wilds, [inp.flowerKind], [inp.deKind, inp.seatWind]);
+  const decomps = enumerateDecomps(c, inp.wilds, (inp.whiteAs ?? -1) >= 0 ? [inp.flowerKind, WHITE] : [inp.flowerKind], [inp.deKind, inp.seatWind]);
   let best: Score | null = null;
   for (const groups of decomps) {
     // 胡的那张可能落在哪组的哪个位置（同一顺子里两张得，新摸的得可以是任一个得位，dir1 P0-01）
@@ -137,7 +143,7 @@ function scoreOne(inp: WinInput, groups: Group[], wi: number, winSlot: number, c
     } else {
       if (isWind(g.k)) windSet.add(g.k);
       if (g.k === inp.seatWind) items.push({ label: `将 ${kindName(g.k)}（门风）`, k: 'pair', t: g.k, why: 'seatWind', hu: cfg.hu.pairSeatWind });
-      else if (isDragon(g.k)) items.push({ label: `将 ${kindName(g.k)}`, k: 'pair', t: g.k, why: 'dragon', hu: cfg.hu.pairDragon });
+      else if (dragonFor(g.k, cfg)) items.push({ label: `将 ${kindName(g.k)}`, k: 'pair', t: g.k, why: 'dragon', hu: cfg.hu.pairDragon });
     }
   }
   // 白板（花）
@@ -161,10 +167,13 @@ function scoreOne(inp: WinInput, groups: Group[], wi: number, winSlot: number, c
   const suits = new Set<number>();
   let honors = false;
   for (const k of allKinds) { if (isSuit(k)) suits.add(suitOf(k)); else honors = true; }
-  if (suits.size === 1 && !honors) items.push({ label: '清一色', k: 'pure', fan: cfg.fan.pureSuit });
-  else if (suits.size === 1 && honors) items.push({ label: '混一色', k: 'mixed', fan: cfg.fan.mixedSuit });
+  // 13 张版清一色例外（RULES.md 6）：白板（顶替那种牌，不是得）做了将、刻、杠就只算混一色；在顺子里照算清一色
+  const wa = inp.whiteAs ?? -1;
+  const whiteSet = wa >= 0 && (inp.melds.some((m) => m.type !== 'chi' && m.kind === wa) || groups.some((g) => g.t !== 'chow' && g.slots.some((k, si) => k === wa && !g.wild[si])));
+  if (suits.size === 1 && !honors && !whiteSet) items.push({ label: '清一色', k: 'pure', fan: cfg.fan.pureSuit });
+  else if (suits.size === 1) items.push({ label: '混一色', k: 'mixed', fan: cfg.fan.mixedSuit });
   const pairCount = groups.filter((g) => g.t === 'pair').length;
-  if (chowCount === 0) items.push({ label: '碰碰胡', k: 'allPungs', fan: cfg.fan.allPungs });
+  if (chowCount === 0) items.push({ label: '碰碰胡', k: 'allPungs', hu: cfg.hu.allPungs ?? DEFAULT_RULES.hu.allPungs }); // v2：加胡不加番；上线时正在打的旧存档规则里没有这项
   if (pungCount === 0 && pairCount === 1 && waitKind === 'open') items.push({ label: '平胡', k: 'ping', fan: cfg.fan.pingHu });
   // 得（无赖子版：得相关的番一律不算，「无得」按 noWildsFan，RULES.md 7）
   if (cfg.wilds !== false) {
@@ -190,7 +199,7 @@ function scoreOne(inp: WinInput, groups: Group[], wi: number, winSlot: number, c
 
 /** 满贯：亮出 4 张花直接胡，按封顶 */
 export function scoreManguan(flowers: number, cfg: RuleConfig): Score {
-  return { hu: 0, fan: 0, items: [{ label: `${flowers} 张花满贯`, k: 'manguan', n: flowers }], raw: cfg.cap, points: cfg.cap, liezi: true };
+  return { hu: 0, fan: 0, items: [{ label: `${flowers} 张花满贯`, k: 'manguan', n: flowers }], raw: capOf(cfg), points: capOf(cfg), liezi: true };
 }
 
 export interface LoserInput {
@@ -219,7 +228,7 @@ export function scoreLoser(inp: LoserInput, cfg: RuleConfig): Score {
     for (let k = 0; k < c.length && !pairDone; k++) {
       if (c[k] !== 2) continue;
       if (k === inp.seatWind) { items.push({ label: `将 ${kindName(k)}（门风）`, k: 'pair', t: k, why: 'seatWind', hu: cfg.hu.pairSeatWind }); pairDone = true; }
-      else if (isDragon(k)) { items.push({ label: `将 ${kindName(k)}`, k: 'pair', t: k, why: 'dragon', hu: cfg.hu.pairDragon }); pairDone = true; }
+      else if (dragonFor(k, cfg)) { items.push({ label: `将 ${kindName(k)}`, k: 'pair', t: k, why: 'dragon', hu: cfg.hu.pairDragon }); pairDone = true; }
     }
   }
   if (inp.flowers > 0) items.push({ label: `花 ×${inp.flowers}`, k: 'flower', n: inp.flowers, hu: cfg.hu.flower * inp.flowers, fan: cfg.fan.flower * inp.flowers });

@@ -19,13 +19,15 @@ describe('无赖子版', () => {
     expect(N16.noWildsFan).toBe(0);
   });
 
-  it('永远不翻得：没有赖子，白板当花，红中是普通牌', () => {
+  it('永远不翻得：没有赖子，白板当花（13 张版是普通字牌），红中是普通牌', () => {
     for (let seed = 1; seed <= 300; seed++) {
       const g = newGame(seed % 4, mulberry32(seed), seed % 2 ? N16 : N13);
       expect(g.deKind).toBe(-1);
       expect(g.deTile).toBe(-1);
-      expect(g.flowerKind).toBe(WHITE);
+      // RULES v2：13 张无赖子版白板是普通字牌，没有花
+      expect(g.flowerKind).toBe(seed % 2 ? WHITE : -1);
       for (const p of g.p) for (const t of p.flowers) expect(kindOf(t)).toBe(WHITE);
+      if (!(seed % 2)) for (const p of g.p) expect(p.flowers.length).toBe(0);
     }
     // 同一副牌：有得局会翻尾牌，无赖子局那张还留在牌墙里
     const a = newGame(0, mulberry32(7)), b = newGame(0, mulberry32(7), N16);
@@ -33,14 +35,16 @@ describe('无赖子版', () => {
     expect(b.wall.length).toBe(a.wall.length + 1 - (b.p.reduce((x, p) => x + p.flowers.length, 0) - a.p.reduce((x, p) => x + p.flowers.length, 0)));
   });
 
-  it('翻到的牌在有得局是白板时红中当花；无赖子局红中留在手里', () => {
+  it('13 张版得是白板时红中也不当花（RULES v2，13 张版没有花）；无赖子局红中留在手里', () => {
     const hands = ['123m 456m 789m 3s 99p 5z 5z', '234p 567p 789s 11z 45s', '2z 3z 4z 2z 3z 4z 77p 88p 13p 6z', '678s 678s 234m 11p 6z 6z'];
     const g = buildGame({ rules: N13, hands, de: '7z' });
     expect(g.p[0].hand.filter((t) => kindOf(t) === RED).length).toBe(2);
     expect(g.p[0].flowers.length).toBe(0);
     const w = buildGame({ rules: rulesFor(13), hands, de: '7z' });
-    expect(w.flowerKind).toBe(RED);
-    expect(w.p[0].flowers.length).toBe(2);
+    // RULES v2：13 张版没有花，红中不再顶上当花，留在手里
+    expect(w.flowerKind).toBe(-1);
+    expect(w.p[0].flowers.length).toBe(0);
+    expect(w.p[0].hand.filter((t) => kindOf(t) === RED).length).toBe(2);
   });
 
   it('无赖子胡牌：算分里没有任何跟得有关的项（平胡 20，有得局同一手是 40）', () => {

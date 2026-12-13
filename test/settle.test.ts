@@ -14,7 +14,7 @@ describe('RULES 5.4 结算', () => {
     const { transfers, money } = settle(pts, 1, 0, R);
     const pointFlow = [0, 0, 0, 0];
     for (const t of transfers) {
-      const p = t.liezi ? R.cap : t.half ? t.base / 2 : t.base;
+      const p = t.liezi ? R.capPoints! : t.half ? t.base / 2 : t.base;
       pointFlow[t.from] -= p; pointFlow[t.to] += p;
     }
     expect(pointFlow).toEqual([-60, 60, 10, -10]);
@@ -23,7 +23,7 @@ describe('RULES 5.4 结算', () => {
     expect(money.reduce((a, b) => a + b)).toBe(0);
   });
 
-  it('例 1：庄家自摸 130，南 10、西 40、北 0 → 庄 +39 南 −14 西 −9 北 −16', () => {
+  it('例 1：庄家自摸 32 胡 2 番 = 128 → 130，南 10、西 40、北 0 → 庄 +39 南 −14 西 −9 北 −16', () => {
     const de = K('7m');
     const win = scoreWinner({
       seatWind: EAST, deKind: de, flowerKind: WHITE,
@@ -33,16 +33,18 @@ describe('RULES 5.4 结算', () => {
     }, R);
     expect(win.hu).toBe(32);
     expect(win.fan).toBe(2);
-    expect(win.points).toBe(130);
+    expect(win.points).toBe(130); // 没到 400 封顶，进位 130
+    expect(win.liezi).toBe(false);
     const south = scoreLoser({ seatWind: SOUTH, melds: [{ type: 'peng', kind: K('1z') }], flowers: 0, handKinds: k('555p 1357m 269s 13p 4z') }, R);
     const west = scoreLoser({ seatWind: WEST, melds: [{ type: 'peng', kind: K('6z') }, { type: 'agang', kind: K('2m') }], flowers: 0, handKinds: k('13579m 2468s 1p') }, R);
     const north = scoreLoser({ seatWind: NORTH, melds: [], flowers: 0, handKinds: k('13579m 2468s 13579p 12z') }, R);
     expect([south.points, west.points, north.points]).toEqual([10, 40, 0]);
     const { money } = settle([win.points, south.points, west.points, north.points], 0, 0, R);
+    // 三家各付 130 ÷ 10 = 13；闲家互算 南→西 30 ÷ 20 → 2、北→西 40 ÷ 20 = 2、北→南 10 ÷ 20 → 1
     expect(money).toEqual([39, -14, -9, -16]);
   });
 
-  it('例 2：南家点炮胡 210，庄 10、西 20、北 0 → 南 +43 庄 −21 西 −9 北 −13', () => {
+  it('例 2：南家点炮胡 26 胡 2 番 = 104 → 110，庄 10、西 20、北 0 → 南 +23 庄 −11 西 −4 北 −8', () => {
     const de = K('5m');
     const win = scoreWinner({
       seatWind: SOUTH, deKind: de, flowerKind: WHITE,
@@ -51,14 +53,16 @@ describe('RULES 5.4 结算', () => {
       selfDraw: false, robKong: false, kongBloom: false, lastTile: false,
     }, R);
     expect(win.hu).toBe(26);
-    expect(win.fan).toBe(3);
-    expect(win.points).toBe(210);
+    expect(win.fan).toBe(2); // RULES v2：混一色 1 番（原 2 番）+ 1 番
+    expect(win.points).toBe(110); // 没到 400 封顶，进位 110
+    expect(win.liezi).toBe(false);
     const east = scoreLoser({ seatWind: EAST, melds: [{ type: 'peng', kind: K('9p') }], flowers: 0, handKinds: k('1357m 2468s 1357p 4z') }, R);
     const west = scoreLoser({ seatWind: WEST, melds: [], flowers: 0, handKinds: k('333z 1357m 2468s 135p') }, R);
     const north = scoreLoser({ seatWind: NORTH, melds: [], flowers: 0, handKinds: k('13579m 2468s 13579p 12z') }, R);
     expect([east.points, west.points, north.points]).toEqual([10, 20, 0]);
     const { money } = settle([east.points, win.points, west.points, north.points], 1, 0, R);
-    expect(money).toEqual([-21, 43, -9, -13]);
+    // 庄→南 110 ÷ 10 = 11，西、北→南 110 ÷ 20 → 6；庄→西 1、北→庄 1、北→西 20 ÷ 20 = 1
+    expect(money).toEqual([-11, 23, -4, -8]);
   });
 
   it('胡家劣子：三家各付 40，闲家也不减半', () => {

@@ -37,9 +37,9 @@ describe('番数和胡数', () => {
     // 111 222 333 也可以拆成三个顺子，搜最高分应选碰碰胡
     expect(names).toContain('碰碰胡');
   });
-  it('混一色 2 番', () => {
+  it('混一色 1 番', () => {
     const s = scoreWinner(base({ handKinds: k('123s 456s 789s 111z 55s 333z'.replace('333z', '22s 2s')), winTile: K('9s') }), R);
-    expect(s.items.find((i) => i.label === '混一色')?.fan).toBe(2);
+    expect(s.items.find((i) => i.label === '混一色')?.fan).toBe(1); // RULES v2：混一色 2 → 1 番
   });
   it('平胡：全顺子、两面听才算；嵌档不算', () => {
     const ping = scoreWinner(base({ handKinds: k('123m 456m 789s 234p 567p 88s'), winTile: K('4m'), selfDraw: false }), R);
@@ -73,7 +73,7 @@ describe('番数和胡数', () => {
   it('四风会齐直接劣子；四张单风不能胡', () => {
     const s = scoreWinner(base({ handKinds: k('111z 222z 333z 44z 123m 456m'), winTile: K('4z'), selfDraw: true }), R);
     expect(s.items.map((i) => i.label)).toContain('四风会齐');
-    expect(s.points).toBe(400);
+    expect(s.points).toBe(400); // 封顶 400（RULES v2 定回 400）
     expect(s.liezi).toBe(true);
     expect(can('1234z 123m 456m 789m 11p')).toBe(false);
   });

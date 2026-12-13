@@ -13,7 +13,7 @@ function winResult(points: number[], winner: number, dealer: number, cfg = DEFAU
   const st = settle(points, winner, dealer, cfg);
   return {
     type: 'win', winner, how: 'zimo', from: null, winTile: -1,
-    players: points.map((p) => ({ score: { hu: 0, fan: 0, items: [], raw: p, points: p, liezi: p >= cfg.cap }, hand: [], melds: [], flowers: [] })),
+    players: points.map((p) => ({ score: { hu: 0, fan: 0, items: [], raw: p, points: p, liezi: p >= cfg.capPoints! }, hand: [], melds: [], flowers: [] })),
     transfers: st.transfers, money: st.money, nextDealer: winner === dealer ? dealer : (dealer + 1) % 4,
   };
 }
@@ -43,15 +43,16 @@ describe('扔弹 = rengDanStep × n', () => {
 });
 
 describe('RULES 5.6 例子：东家连庄 3 把，第 4 把 n = 3、扔弹 15', () => {
-  // 牌点照 5.4 例 2（南家胡 210，庄 10，西 20，北 0）
+  // 牌点照 5.4 例 2（RULES v2：南家 104 → 110，没到 400 封顶；庄 10，西 20，北 0）
   it('南家胡：庄家付全额 + 15，西、北各付半额 + 15；东家下庄 n 清零', () => {
-    const pts = [10, 210, 20, 0];
+    const pts = [10, 110, 20, 0];
     const base = winResult(pts, 1, 0);
     const r = clone(base);
     const note = applyStreak(r, 0, 3, DEFAULT_RULES);
-    expect(winPaid(r, 0)).toBe(21 + 15);
-    expect(winPaid(r, 2)).toBe(11 + 15);
-    expect(winPaid(r, 3)).toBe(11 + 15);
+    // 庄家 110 ÷ 10 = 11，西、北 110 ÷ 20 = 5.5 → 6；再加扔弹 15
+    expect(winPaid(r, 0)).toBe(11 + 15);
+    expect(winPaid(r, 2)).toBe(6 + 15);
+    expect(winPaid(r, 3)).toBe(6 + 15);
     // 未胡家之间不加
     expect(r.transfers.filter((t: any) => t.kind === 'diff')).toEqual(base.transfers.filter((t: any) => t.kind === 'diff'));
     expect(r.money).toEqual([base.money[0] - 15, base.money[1] + 45, base.money[2] - 15, base.money[3] - 15]);
@@ -61,7 +62,7 @@ describe('RULES 5.6 例子：东家连庄 3 把，第 4 把 n = 3、扔弹 15', 
     expect(nextStreak(3, r, 0)).toBe(0);
   });
   it('庄家又胡：三家各付全额 + 15，n 变成 4，下一把扔弹 20', () => {
-    const pts = [130, 10, 40, 0];
+    const pts = [130, 10, 40, 0]; // 例 1：128 → 130
     const base = winResult(pts, 0, 0);
     const r = clone(base);
     const note = applyStreak(r, 0, 3, DEFAULT_RULES);
@@ -71,6 +72,7 @@ describe('RULES 5.6 例子：东家连庄 3 把，第 4 把 n = 3、扔弹 15', 
     expect(rengDanOf(note.after, DEFAULT_RULES)).toBe(20);
   });
   it('劣子封顶的 40 也加扔弹', () => {
+    // 封顶 400 → 劣子 400 ÷ 10 = 40；n = 2 扔弹 10
     const r = winResult([0, 400, 10, 0], 1, 0);
     applyStreak(r, 0, 2, DEFAULT_RULES);
     for (const s of [0, 2, 3]) expect(winPaid(r, s)).toBe(40 + 10);

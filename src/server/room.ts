@@ -1,6 +1,6 @@
 // 房间：座位、电脑玩家（规则机器人或大模型）、计时托管、断线重连、局间准备、累计分、观战、快捷语音表情。
 // 和运行环境无关，DO 和测试都用它。
-import { DEFAULT_RULES, DEFAULT_TIMING, PACES, VARIANTS, rulesFor, type Pace, type RuleConfig, type TimingConfig, type Variant } from '../engine/config';
+import { DEFAULT_RULES, DEFAULT_TIMING, capOf, divOf, PACES, VARIANTS, rulesFor, type Pace, type RuleConfig, type TimingConfig, type Variant } from '../engine/config';
 import { decide } from '../engine/ai';
 import { CHAT_COOLDOWN_MS, EMOTES, MEMORY_FIRST, PHRASES, QUICK_COUNT } from '../engine/chat';
 import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat, type Utter } from './banter';
@@ -641,8 +641,9 @@ export class Room {
         if (human(r.from)) this.sayLater(this.pickBot(r.winner), 'dealtIn', 0.8, hold);
         else if (bot(r.from)) this.sayLater(r.from, 'iDealt', 0.7, hold);
       }
-      // 真人输了大分：安慰或者嘲讽
-      r.money.forEach((m, i) => { if (human(i) && m <= -40) this.sayLater(this.pickBot(r.winner ?? -1), this.banter.rnd() < 0.6 ? 'console' : 'dealtIn', 0.8, hold); });
+      // 真人输了大分（至少一个劣子的钱，默认 400 ÷ 10 = 40，方案 B 是 100）：安慰或者嘲讽
+      const big = Math.ceil(capOf(this.rules) / divOf(this.rules));
+      r.money.forEach((m, i) => { if (human(i) && m <= -big) this.sayLater(this.pickBot(r.winner ?? -1), this.banter.rnd() < 0.6 ? 'console' : 'dealtIn', 0.8, hold); });
     }
     // 没说够 2 句的补上（算上已经排着的）
     const now = this.io.now();
@@ -1154,7 +1155,7 @@ export class Room {
   private publicPoints(): number[] {
     const g = this.d.game;
     if (!g) return [0, 0, 0, 0];
-    const R = { ...this.rules, loserCountsConcealed: false };
+    const R = { ...g.rules, loserCountsConcealed: false };
     return [0, 1, 2, 3].map((s) => {
       const p = g.p[s];
       const melds = p.melds.filter((m) => m.type !== 'agang' && m.type !== 'chi').map((m) => ({ type: m.type, kind: m.kind }));
@@ -1225,7 +1226,7 @@ export class Room {
         seq: g.seq, phase: g.phase, turn: g.turn, dealer: g.dealer,
         wallLeft: Math.max(0, g.wall.length - g.rules.reserveTiles),
         wallTotal: g.wall.length, headTaken: g.headTaken, tailTaken: g.tailTaken, dice: g.dice,
-        deKind: g.deKind, deTile: g.deTile, flowerKind: g.flowerKind, wilds: g.rules.wilds !== false,
+        deKind: g.deKind, deTile: g.deTile, flowerKind: g.flowerKind, whiteAs: g.whiteAs ?? -1, wilds: g.rules.wilds !== false,
         discard: g.discard, rob: g.rob ? { seat: g.rob.seat, tile: g.rob.tile } : null,
         players: g.p.map((p, s) => ({
           handCount: p.hand.length,

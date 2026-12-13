@@ -109,6 +109,8 @@ test('整局打到结算：胡数番数、牌点、两两付款、四家合计 0
 test('13 张版：房主在房间里选 13 张，顶栏显示，起手 13/14 张，规则页说 4 组，整局打到结算', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', '一局完整打完比较慢，只在桌面跑');
   await page.goto('/?lang=zh');
+  // RULES v2 第 6 节上线（WHITE_SUB_13 打开）：首页卡片第 3 条后面补 13 张版的说法
+  await expect(page.locator('.howto .howto-note')).toContainText('13 张版');
   await page.click('[data-act="quick"]');
   await expect(page.locator('.seat-list')).toBeVisible();
   await fastIfRemote(page);
@@ -122,6 +124,10 @@ test('13 张版：房主在房间里选 13 张，顶栏显示，起手 13/14 张
   expect([13, 14]).toContain(n);
   await page.click('[data-act="rules"]');
   await expect(page.locator('.rules-body')).toContainText('4 组（顺子、刻子或杠）加 1 对将，胡的时候 14 张');
+  // 13 张房间：白板不当花，顶替得原来那张牌；谁都没亮白板
+  await expect(page.locator('.rules-body')).toContainText('白板不当花');
+  await expect(page.locator('.rules-body')).not.toContainText('白板是花');
+  expect(await page.evaluate(() => (window as any).__mj.view.game.players.map((p: any) => (p.flowers ?? []).length))).toEqual([0, 0, 0, 0]);
   await page.click('[data-act="closeOverlay"]');
   for (;;) {
     const mine = await waitMyTurn(page, true, 180_000);

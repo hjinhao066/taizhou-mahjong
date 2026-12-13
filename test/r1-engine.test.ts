@@ -12,13 +12,15 @@ const base = (o: Partial<WinInput>): WinInput => ({
 });
 
 describe('dir1 P0-01 自摸第二张得', () => {
-  it('同一顺子两张得：新摸的得可以落在任一个得位，取平胡最高分（200 点，不是 120）', () => {
+  it('同一顺子两张得：新摸的得可以落在任一个得位，取平胡最高分（原始 192 → 200 点，不是 120）', () => {
     const s = scoreWinner(base({
       deKind: K('4m'),
       melds: ['1s', '4s', '1p', '4p'].map((x) => ({ type: 'chi' as const, kind: K(x) })),
       handKinds: k('2m 77p'), wilds: 2, winTile: 'wild', selfDraw: true,
     }), R);
     expect(s.items.map((i) => i.k)).toContain('ping');
+    // 12 胡 × 2⁴ = 192，进位 200，没到 400 封顶（落错得位只有 120 以下）
+    expect(s.raw).toBe(192);
     expect(s.points).toBe(200);
   });
 });
@@ -27,7 +29,7 @@ import { act, legal, newGame, waitingOn, type Game } from '../src/engine/game';
 import { buildGame } from './helpers';
 
 describe('dir1 P0-02 庄家起手补花后胡', () => {
-  it('按最后补到的那张算胡法：补到四筒凑成二三四筒，平胡 130 点（不是 70）', () => {
+  it('按最后补到的那张算胡法：补到四筒凑成二三四筒，平胡 128 → 130 点（不是 70）', () => {
     const g = buildGame({
       hands: ['123m 456m 789s 23p 567p 88p 7z', ...Array(3).fill('147m 147s 147p 123456z 8s')],
       de: '9p', tail: '4p',
@@ -36,6 +38,8 @@ describe('dir1 P0-02 庄家起手补花后胡', () => {
     expect(legal(g, 0).hu).toBe(true);
     expect(act(g, 0, { type: 'hu' })).toBeNull();
     expect(g.result!.players![0].score.items.map((i) => i.k)).toContain('ping');
+    // 16 胡 × 2³ = 128 → 130，没到 400 封顶；三家各付 130 ÷ 10 = 13
+    expect(g.result!.players![0].score.raw).toBe(128);
     expect(g.result!.players![0].score.points).toBe(130);
     expect(g.result!.money).toEqual([39, -13, -13, -13]);
   });

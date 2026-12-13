@@ -37,7 +37,7 @@ function play(g: Game) {
 }
 
 describe('结算式子和 settle 逐笔一样', () => {
-  it('例 1：庄家自摸 130；南 → 西 (40 − 10) ÷ 20 = 1.5 → 2；北 → 南 10 ÷ 20 = 0.5 → 1', () => {
+  it('例 1：庄家自摸 128 → 130；南 → 西 (40 − 10) ÷ 20 = 1.5 → 2；北 → 南 10 ÷ 20 = 0.5 → 1', () => {
     const win = scoreWinner({
       seatWind: EAST, deKind: K('7m'), flowerKind: WHITE,
       melds: [{ type: 'peng', kind: K('5z') }, { type: 'peng', kind: K('3s') }], flowers: 1,
@@ -56,14 +56,15 @@ describe('结算式子和 settle 逐笔一样', () => {
     const { transfers, money } = settle(points, 0, 0, R);
     checkAll(points, transfers, money);
     const f = (from: number, to: number) => xferMath(transfers.find((x) => x.from === from && x.to === to)!, points, R);
-    expect(f(1, 0)).toMatchObject({ kind: 'win', toPts: 130, div: 10, exact: 13, core: 13, money: 13 });
+    expect(f(1, 0)).toMatchObject({ kind: 'win', liezi: false, toPts: 130, div: 10, exact: 13, core: 13, money: 13 });
     expect(f(1, 2)).toMatchObject({ kind: 'diff', toPts: 40, fromPts: 10, base: 30, div: 20, exact: 1.5, core: 2 });
     expect(f(3, 2)).toMatchObject({ toPts: 40, fromPts: 0, base: 40, div: 20, exact: 2, core: 2 });
     expect(f(3, 1)).toMatchObject({ toPts: 10, fromPts: 0, base: 10, div: 20, exact: 0.5, core: 1 });
     expect(num(f(3, 1).exact)).toBe('0.5');
+    expect(num(0.5)).toBe('0.5');
   });
 
-  it('例 2：南家胡 210；西 → 南 210 ÷ 20 = 10.5 → 11；庄 → 西 (20 − 10) ÷ 10 = 1（有庄家）', () => {
+  it('例 2：南家胡 104 → 110；庄 → 南 110 ÷ 10 = 11，西 → 南 110 ÷ 20 = 5.5 → 6；庄 → 西 (20 − 10) ÷ 10 = 1（有庄家）', () => {
     const win = scoreWinner({
       seatWind: SOUTH, deKind: K('5m'), flowerKind: WHITE,
       melds: [{ type: 'peng', kind: K('2z') }, { type: 'peng', kind: K('7s') }], flowers: 0,
@@ -78,31 +79,37 @@ describe('结算式子和 settle 逐笔一样', () => {
     const { transfers, money } = settle(points, 1, 0, R);
     checkAll(points, transfers, money);
     const f = (from: number, to: number) => xferMath(transfers.find((x) => x.from === from && x.to === to)!, points, R);
-    expect(f(0, 1)).toMatchObject({ toPts: 210, div: 10, exact: 21, core: 21 });
-    expect(f(2, 1)).toMatchObject({ toPts: 210, div: 20, exact: 10.5, core: 11 });
+    expect(f(0, 1)).toMatchObject({ liezi: false, toPts: 110, div: 10, exact: 11, core: 11, money: 11 });
+    expect(f(2, 1)).toMatchObject({ liezi: false, toPts: 110, div: 20, exact: 5.5, core: 6, money: 6 });
     expect(f(0, 2)).toMatchObject({ kind: 'diff', toPts: 20, fromPts: 10, base: 10, div: 10, core: 1 });
     expect(f(3, 0)).toMatchObject({ toPts: 10, fromPts: 0, div: 10, core: 1 });
     expect(f(3, 2)).toMatchObject({ toPts: 20, fromPts: 0, div: 20, core: 1 });
-    expect(money).toEqual([-21, 43, -9, -13]);
+    expect(money).toEqual([-11, 23, -4, -8]);
+    // 闲家付闲家胡家照样减半
+    const p50 = [10, 50, 20, 0];
+    const s50 = settle(p50, 1, 0, R);
+    checkAll(p50, s50.transfers, s50.money);
+    const x21 = xferMath(s50.transfers.find((x) => x.from === 2 && x.to === 1)!, p50, R);
+    expect(x21).toMatchObject({ toPts: 50, div: 20, exact: 2.5, core: 3 });
   });
 
-  it('劣子：胡家劣子三家各 40；未胡家劣子收 40，两个劣子互不付', () => {
+  it('劣子：胡家劣子三家各 40；未胡家劣子收 40，两个劣子互不付（封顶 400）', () => {
     const points = [400, 400, 30, 400];
     const { transfers, money } = settle(points, 0, 0, R);
     checkAll(points, transfers, money);
     for (const x of transfers) expect(xferMath(x, points, R)).toMatchObject({ liezi: true, core: 40 });
-    const p2 = [100, 400, 400, 20];
+    const p2 = [50, 400, 400, 20];
     const s2 = settle(p2, 0, 1, R);
     checkAll(p2, s2.transfers, s2.money);
     expect(s2.transfers.some((x) => x.from === 1 && x.to === 2 || x.from === 2 && x.to === 1)).toBe(false);
   });
 
   it('扔弹（连庄）：付胡家每笔另加扔弹；胡家牌点 0 时只付扔弹', () => {
-    const points = [130, 10, 40, 0];
+    const points = [60, 10, 40, 0]; // 南付 60 ÷ 10 = 6 + 扔弹 15
     const { transfers } = settle(points, 0, 0, R);
     const x = { ...transfers.find((t) => t.from === 1 && t.kind === 'win')!, rengDan: 15 };
     x.money += 15;
-    expect(xferMath(x, points, R)).toMatchObject({ core: 13, rengDan: 15, money: 28 });
+    expect(xferMath(x, points, R)).toMatchObject({ core: 6, rengDan: 15, money: 21 });
     const only: Transfer & { rengDan: number } = { from: 2, to: 0, base: 0, half: false, liezi: false, money: 15, kind: 'win', rengDan: 15 };
     expect(xferMath(only, [0, 0, 0, 0], R)).toMatchObject({ core: 0, money: 15 });
   });
@@ -114,6 +121,16 @@ describe('结算式子和 settle 逐笔一样', () => {
       const { div: _d, toPts: _t, fromPts: _f, ...old } = x;
       expect(xferMath(old, points, R)).toEqual(xferMath(x, points, R));
     }
+  });
+
+  it('按别的除数（方案 B，pointDivisor = 1）存下的结果：照它自己存的 div 写式子，× 1、× ½，跟当时付的一样', () => {
+    const points = [130, 10, 40, 0];
+    const was = settle(points, 0, 0, { ...R, pointDivisor: 1 });
+    expect(was.money).toEqual([390, -140, -95, -155]);
+    checkAll(points, was.transfers, was.money); // 用现在的默认规则（pointDivisor = 10）读这份结果
+    expect(xferMath(was.transfers[0], points, R)).toMatchObject({ liezi: false, div: 1, core: 130 });
+    const p4 = [400, 10, 40, 0], cap = settle(p4, 0, 0, { ...R, pointDivisor: 1 });
+    expect(xferMath(cap.transfers[0], p4, R)).toMatchObject({ liezi: true, div: 1, core: 400, money: 400 });
   });
 
   // 13 张版、无赖子版各挑一局真打出来的胡牌，再扫一批种子：四种组合每一笔都对
@@ -143,7 +160,7 @@ describe('结算式子和 settle 逐笔一样', () => {
       }
       expect(wins).toBeGreaterThan(20);
       expect(diffs).toBeGreaterThan(5);
-      expect(halves).toBeGreaterThan(0); // 真碰到过要进位的 .5
+      expect(halves).toBeGreaterThan(0); // 真碰到过两个闲家之间减半成 5 的单数倍（15、25）
     });
   }
 });

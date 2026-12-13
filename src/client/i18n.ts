@@ -87,6 +87,7 @@ const zh = {
   diceNoWilds: '无赖子局：不翻得（赖子），白板当花',
   wildsOpt: '得（赖子）', wilds_on: '有', wilds_off: '无', noWildsTag: '无赖子',
   diceFlower: '{flower}当花，按东南西北补花',
+  diceNoFlower: '13 张版没有花',
   skip: '跳过',
   // 结算
   settleTitle: '本局结算',
@@ -313,6 +314,7 @@ const en: Record<Key, string> = {
   diceNoWilds: 'No-wilds hand: no Wild is flipped; White Dragons are flowers',
   wildsOpt: 'Wilds (De)', wilds_on: 'On', wilds_off: 'Off', noWildsTag: 'No wilds',
   diceFlower: '{flower} is the flower; flowers are replaced in East, South, West, North order',
+  diceNoFlower: 'No flowers in the 13-tile version',
   skip: 'Skip',
   settleTitle: 'Hand result',
   draw: 'Draw',

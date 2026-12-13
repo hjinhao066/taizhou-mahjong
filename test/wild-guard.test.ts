@@ -140,10 +140,12 @@ describe('开局提示里的花数（RULES §1，12-12）', () => {
     expect(g.flowerKind).toBe(31);
     expect(g.p[0].flowers.length).toBe(1);
   });
-  it('13 张版同样：起手 2 张白板就是 2', () => {
+  it('13 张版没有花：起手 2 张白板留在手里，花数 0（RULES v2，白板顶替得原来那张）', () => {
     const h13 = ['147m 258s 369p 1z 99m 77z', '123m 456m 78m 123p 9s 9p', '258m 369s 147p 1z 2m 5s 8p', '369m 147s 258p 1z 6m 4s 6p'];
     const g = buildGame({ hands: h13, de: '9m', rules: rulesFor(13), tail: '5z 6z' });
-    expect(g.p[0].flowers.length).toBe(2);
+    expect(g.flowerKind).toBe(-1);
+    expect(g.p.map((p) => p.flowers.length)).toEqual([0, 0, 0, 0]);
+    expect(g.p[0].hand.filter((t) => kindOf(t) === 33).length).toBe(2);
     expect(g.p[0].hand.length).toBe(14);
   });
 });

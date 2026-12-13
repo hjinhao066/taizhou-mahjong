@@ -45,6 +45,8 @@ export function isWildBan(g: any, id: number): boolean {
   return !!g && g.deKind >= 0 && id >> 2 === g.deKind && !g.legal?.discard?.includes(id);
 }
 export const wildBanText = () => T().ban;
+/** 13 张版白板顶替（RULES.md 6）：「白板当五万」/ "White as 5C" */
+export const whiteAsLabel = (k: number, l: Lang = lang) => (l === 'zh' ? `白板当${tileName(k)}` : `White as ${tileName(k)}`);
 
 /**
  * 起手亮了几张花（RULES.md 1，老大 12-12）：「你亮了 N 张白板，每张 4 胡加 1 番（牌点翻一倍）」，没有就「你没有白板」。
@@ -136,8 +138,10 @@ function showTip(g: any, tileHtml: (id: number) => string, fl = '', noWild = fal
   el.className = 'wildtip' + (noWild ? ' nw' : '');
   el.dataset.at = String(Date.now()); // 弹出时刻（测试按它掐 5 秒）
   el.setAttribute('role', 'status');
+  // 13 张版：标题写「本局得：X」，下面白板那行（配白板牌面）写「白板当 X 用」，不在标题里重复；读屏两句都念
+  const wa = g.whiteAs ?? -1;
   const title = noWild ? t.noWild : `${t.tip}${lang === 'zh' ? '：' : ': '}${tileName(g.deKind)}`;
-  el.setAttribute('aria-label', title);
+  el.setAttribute('aria-label', wa >= 0 && !noWild ? `${title}${lang === 'zh' ? '，' : '; '}${whiteAsLine(wa)}` : title);
   el.innerHTML = `${noWild ? '' : `<div class="wt-tile">${tileHtml(g.deTile)}</div>`}
     <div class="wt-body"><b>${esc(title)}</b><span>${esc(noWild ? t.noWildMore : t.tipMore)}</span>${fl ? `<span class="wt-fl">${tileHtml(flKind * 4)}<span>${esc(fl)}</span></span>` : ''}
     <label class="wt-off"><input type="checkbox" data-wildtip-off${wildTipOff() ? ' checked' : ''}><span>${esc(t.noMore)}<small>${esc(t.noMoreHint)}</small></span></label>

@@ -93,7 +93,7 @@ function craft(me: number, meWind: number, winnerWind: number, how: 'zimo' | 'di
   };
 }
 
-/** RULES 例 2：南家点炮胡 210（混一色、南风刻），庄家东点炮；我坐南 */
+/** RULES 例 2：南家点炮胡 110（RULES v2：混一色 1 番 + 南风刻 1 番 = 2 番，26 胡 × 4 = 104 → 110），庄家东点炮；我坐南 */
 const ex2 = (me: number) => craft(me, SOUTH, SOUTH, 'discard', EAST, K('5m'), [
   { wind: SOUTH, win: { deKind: K('5m'), flowerKind: WHITE, melds: [{ type: 'peng', kind: K('2z') }, { type: 'peng', kind: K('7s') }], flowers: 0, handKinds: k('111s 24s 567s 99s'), wilds: 1, winTile: K('9s'), selfDraw: false, robKong: false, kongBloom: false, lastTile: false } },
   { wind: EAST, lose: { melds: [{ type: 'peng', kind: K('9p') }], flowers: 0, handKinds: k('1357m 2468s 1357p 4z') } },
@@ -203,7 +203,7 @@ for (const lang of ['zh', 'en'] as const) {
     // 2. 胡家明细：番名能点
     const fan = page.locator('.sh-calc .kvr.go[data-v="fan-mixed"]');
     await expect(fan).toContainText(zh ? '混一色' : 'Half flush');
-    await expect(page.locator('.st-grid > .sh-calc .fx')).toContainText(zh ? '26 胡 × 23 = 208 → 210' : '26 Hu × 23 = 208 → 210');
+    await expect(page.locator('.st-grid > .sh-calc .fx')).toContainText(zh ? '26 胡 × 22 = 104 → 110' : '26 Hu × 22 = 104 → 110');
 
     // 3. 每一笔的式子（和引擎算出来的一样）
     const pairs = async () => {
@@ -215,20 +215,20 @@ for (const lang of ['zh', 'en'] as const) {
     // 先付胡家、后互算
     expect(got.slice(0, 3).every((x) => x.includes(zh ? '胡家' : 'Winner'))).toBe(true);
     expect(got.slice().sort()).toEqual(withMoney(zh ? [
-      '胡家牌点 210 ÷ 10 = 21',
-      '胡家牌点 210 ÷ 20（两家都是闲家）= 10.5 → 11',
-      '胡家牌点 210 ÷ 20（两家都是闲家）= 10.5 → 11',
+      '胡家牌点 110 ÷ 10 = 11',
+      '胡家牌点 110 ÷ 20（两家都是闲家）= 5.5 → 6',
+      '胡家牌点 110 ÷ 20（两家都是闲家）= 5.5 → 6',
       '西 20 − 东 10 = 10，÷ 10（有庄家）= 1',
       '东 10 − 北 0 = 10，÷ 10（有庄家）= 1',
       '西 20 − 北 0 = 20，÷ 20（两家都是闲家）= 1',
     ] : [
-      "Winner's points 210 ÷ 10 = 21",
-      "Winner's points 210 ÷ 20 (both non-dealers) = 10.5 → 11",
-      "Winner's points 210 ÷ 20 (both non-dealers) = 10.5 → 11",
+      "Winner's points 110 ÷ 10 = 11",
+      "Winner's points 110 ÷ 20 (both non-dealers) = 5.5 → 6",
+      "Winner's points 110 ÷ 20 (both non-dealers) = 5.5 → 6",
       'West 20 − East 10 = 10, ÷ 10 (Dealer involved) = 1',
       'East 10 − North 0 = 10, ÷ 10 (Dealer involved) = 1',
       'West 20 − North 0 = 20, ÷ 20 (both non-dealers) = 1',
-    ], ['21', '11', '11', '1', '1', '1']));
+    ], ['11', '6', '6', '1', '1', '1']));
 
     // 4. 每家明细：窄屏点名字展开，宽屏直接全开
     await fitViewport(page, 740, 360);
@@ -259,7 +259,7 @@ for (const lang of ['zh', 'en'] as const) {
     const row = page.locator('#rule-fan-mixed');
     await expect(row).toBeVisible();
     await expect(row).toHaveClass(/lit/);
-    await expect(row).toContainText(zh ? '整手牌只有一种花色（万、条、筒里的一种），再加上东南西北中发这类字牌，2 番；完全没有字牌就是清一色，4 番' : 'full flush, 4 Fan');
+    await expect(row).toContainText(zh ? '整手牌只有一种花色（万、条、筒里的一种），再加上东南西北中发这类字牌，1 番；完全没有字牌就是清一色，3 番' : 'full flush, 3 Fan');
     const inSheet = await row.evaluate((el) => {
       const s = el.closest('.sheet')!.getBoundingClientRect(), r = el.getBoundingClientRect();
       return r.top >= s.top && r.bottom <= s.bottom;

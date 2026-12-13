@@ -1,5 +1,5 @@
 // 把局面写成给大模型看的文字，加一份带编号的合法动作清单
-import { legal, type Action, type Game, type Meld } from '../../engine/game';
+import { kindAs, legal, type Action, type Game, type Meld } from '../../engine/game';
 import { PHRASES } from '../../engine/chat';
 import { kindName, kindOf, seatWind } from '../../engine/tiles';
 import { PERSONA_PROMPTS, SYSTEM_PROMPT } from './prompts.gen';
@@ -8,6 +8,8 @@ import { PERSONA_PROMPTS, SYSTEM_PROMPT } from './prompts.gen';
 export function systemPrompt(tiles?: 13 | 16, wilds = true): string {
   let p = SYSTEM_PROMPT;
   if (tiles === 13) {
+    // 13 张版白板不当花（RULES.md 6，v2）
+    p = p.replace(/- 白板是花：[^\n]*\n/, wilds ? '- 白板不是花：没有花牌。白板固定当作得原来那张牌（不是万能牌），比如得是五万，白板就当五万用，能吃碰杠做将；得正好是白板时，剩下的白板都是得。\n' : '- 白板不是花，是普通字牌，和红中、发财一样（刻杠 1 番、将 2 胡）。\n');
     p = p
       .replace('起手 16 张，庄家 17 张。', '这桌打 13 张版：起手 13 张，庄家 14 张。')
       .replace('胡牌：5 组（顺子、刻子、杠）加 1 对将。', '胡牌：4 组（顺子、刻子、杠）加 1 对将。');
@@ -15,7 +17,7 @@ export function systemPrompt(tiles?: 13 | 16, wilds = true): string {
   if (!wilds) {
     p = p
       .replace('翻出的得是白板时，改由红中当花。', '')
-      .replace(/- 得（赖子）：[^\n]*\n/, '- 这桌是无赖子版：没有得（赖子），每张牌只当它自己用；白板固定当花，红中是普通牌。\n')
+      .replace(/- 得（赖子）：[^\n]*\n/, '- 这桌是无赖子版：没有得（赖子），每张牌只当它自己用；' + (tiles === 13 ? '白板是普通字牌。' : '白板固定当花，红中是普通牌。') + '\n')
       .replace('手里无得 1、2 张得 1、3 张得 2；得还原每张 1；', '')
       .replace('杠上开花、抢杠、海底捞月、大吊车、自摸得各 1', '杠上开花、抢杠、海底捞月、大吊车各 1')
       .replace(/- 得是宝：[^\n]*\n/, '');
@@ -67,8 +69,8 @@ export function describe(g: Game, seat: number, choices: Choice[]): string {
   const lines: string[] = [];
   const rel = (s: number) => (s === seat ? '你' : ['', '下家', '对家', '上家'][(s - seat + 4) % 4]);
   lines.push(`你是${SEAT_NAME[(seat - g.dealer + 4) % 4]}家（门风${kindName(seatWind(seat, g.dealer))}）。庄家：${rel(g.dealer)}。`);
-  lines.push(`${g.deKind < 0 ? '这桌无赖子，没有得。' : `得：${kindName(g.deKind)}（手里的${kindName(g.deKind)}都是万能牌）。`}花：${kindName(g.flowerKind)}。牌墙还能摸 ${Math.max(0, g.wall.length - g.rules.reserveTiles)} 张。`);
-  const hand = me.hand.slice().sort((a, b) => a - b).map((t) => kindName(kindOf(t)) + (kindOf(t) === g.deKind ? '[得]' : ''));
+  lines.push(`${g.deKind < 0 ? '这桌无赖子，没有得。' : `得：${kindName(g.deKind)}（手里的${kindName(g.deKind)}都是万能牌）。`}${g.flowerKind >= 0 ? `花：${kindName(g.flowerKind)}。` : (g.whiteAs ?? -1) >= 0 ? `白板当${kindName(g.whiteAs)}用（不是万能牌）。` : '没有花。'}牌墙还能摸 ${Math.max(0, g.wall.length - g.rules.reserveTiles)} 张。`);
+  const hand = me.hand.slice().sort((a, b) => a - b).map((t) => kindName(kindOf(t)) + (kindOf(t) === g.deKind ? '[得]' : kindAs(g, t) !== kindOf(t) ? `[当${kindName(kindAs(g, t))}]` : ''));
   lines.push(`你的手牌（${hand.length} 张）：${hand.join(' ')}`);
   if (g.turn === seat && g.drawn >= 0) lines.push(`你刚摸到：${kindName(kindOf(g.drawn))}`);
   if (me.melds.length) lines.push(`你亮出的：${me.melds.map(meldText).join('；')}`);

@@ -22,7 +22,7 @@ export function tingMarks(v: any): Map<number, number[]> {
   const m = mine(v);
   if (!m || m.g.phase !== 'play' || m.g.turn !== v.me || !m.g.legal || m.hand.length % 3 !== 2) return new Map();
   const key = `${v.handNo}|${m.g.deKind}|${m.g.flowerKind}|${m.hand.join(',')}|${m.g.legal.discard.join(',')}`;
-  if (key !== markKey) { markKey = key; marks = discardWaits(m.hand, m.g.legal.discard, m.g.deKind, m.g.flowerKind); }
+  if (key !== markKey) { markKey = key; marks = discardWaits(m.hand, m.g.legal.discard, m.g.deKind, m.g.flowerKind, m.g.whiteAs ?? -1); }
   return marks;
 }
 
@@ -45,7 +45,7 @@ export function tingBar(v: any, sel: number, T: (id: number, cls?: string) => st
   if (hand.length % 3 === 1) {
     const seen = seenTiles(g, v.me);
     const key = `${v.handNo}|${g.deKind}|${g.flowerKind}|${hand.join(',')}|${seen.length}|${seen.join(',')}`;
-    if (key !== waitKey) { waitKey = key; waits = waitsWithLeft(hand, g.deKind, g.flowerKind, seen); }
+    if (key !== waitKey) { waitKey = key; waits = waitsWithLeft(hand, g.deKind, g.flowerKind, seen, g.whiteAs ?? -1); }
     list = waits;
     label = t('tingWait');
   } else if (sel >= 0 && hand.includes(sel)) {

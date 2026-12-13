@@ -79,9 +79,9 @@ describe('房间里的连庄数', () => {
     const win = res.transfers.filter((x: any) => x.kind === 'win');
     expect(win.map((x: any) => x.from).sort()).toEqual([0, 2, 3]);
     for (const x of win) expect(x.rengDan).toBe(15);
-    // 庄家付全额（÷10），西北付半额（÷20），再各加 15
+    // 庄家付全额（÷10），西北付半额（÷20，劣子不减半），再各加 15
     const pts = res.players[1].score.points;
-    const full = Math.ceil(pts / 10), half = Math.ceil(pts / 20);
+    const full = Math.ceil(pts / 10), half = res.players[1].score.liezi ? full : Math.ceil(pts / 20);
     expect(win.find((x: any) => x.from === 0).money).toBe(full + 15);
     expect(win.find((x: any) => x.from === 2).money).toBe(half + 15);
     expect(win.find((x: any) => x.from === 3).money).toBe(half + 15);
@@ -99,8 +99,8 @@ describe('房间里的连庄数', () => {
     dealerZimo(t.r);
     const res = t.r.d.game!.result! as any;
     const pts = res.players[0].score.points;
-    const full = Math.ceil(pts / 10);
-    for (const s of [1, 2, 3]) expect(res.transfers.find((x: any) => x.kind === 'win' && x.from === s).money).toBe(Math.min(full, 40) === 40 && res.players[0].score.liezi ? 40 + 15 : full + 15);
+    const full = Math.ceil(pts / 10); // ÷ 10，劣子 400 ÷ 10 = 40
+    for (const s of [1, 2, 3]) expect(res.transfers.find((x: any) => x.kind === 'win' && x.from === s).money).toBe(full + 15);
     expect(t.r.d.streak).toBe(4);
     next(t);
     expect((t.r.view(0) as any).rengDan).toBe(20);

@@ -62,5 +62,8 @@ html:has(.callout:not(.k-dice)) .wildtip, html:has(.streakfx) .wildtip, html:has
   .wt-body > .wt-left { display: block; }
   .de-flash .hand .t:has(> .de) { animation: none; filter: drop-shadow(0 0 6px rgba(255, 210, 90, .95)); }
 }
+
+/* 13 张版白板顶替得原来那张（RULES.md 6）：左下角小字写它当哪张 */
+.t .wa { position: absolute; left: 4%; bottom: 4%; font: 700 clamp(7px, 1.6vmin, 11px)/1.25 system-ui, sans-serif; font-style: normal; color: #fff; background: rgba(120, 40, 20, .82); padding: 0 .25em; border-radius: 3px; pointer-events: none; white-space: nowrap; }
 /* 开局时立刻进设置或离桌，延迟出现的提示不能抢走按钮。 */
 html:has(.set-panel, .home) .wildtip { display: none; }

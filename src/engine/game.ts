@@ -35,7 +35,7 @@ export interface PlayerResult {
 }
 
 /** 拆法里的每个位置换成手里真实的牌；胡的那张放在算分时它落的位置 */
-function groupTiles(hand: number[], deKind: number, groups: Group[], winAt: [number, number] | undefined, winTile: number): ResultGroup[] | undefined {
+function groupTiles(hand: number[], deKind: number, groups: Group[], winAt: [number, number] | undefined, winTile: number, asK: (t: number) => number = kindOf): ResultGroup[] | undefined {
   const pool = hand.slice();
   const take = (pred: (t: number) => boolean) => { const i = pool.findIndex(pred); return i < 0 ? -1 : pool.splice(i, 1)[0]; };
   const out: ResultGroup[] = groups.map((g) => ({ kind: g.t === 'chow' ? 'chi' : g.t, tiles: g.slots.map(() => -1), wild: [] }));
@@ -47,7 +47,7 @@ function groupTiles(hand: number[], deKind: number, groups: Group[], winAt: [num
     const g = groups[gi];
     for (let si = 0; si < g.slots.length; si++) {
       if (out[gi].tiles[si] < 0) {
-        out[gi].tiles[si] = g.wild[si] ? take((t) => kindOf(t) === deKind) : take((t) => kindOf(t) === g.slots[si] && kindOf(t) !== deKind);
+        out[gi].tiles[si] = g.wild[si] ? take((t) => kindOf(t) === deKind) : take((t) => asK(t) === g.slots[si] && kindOf(t) !== deKind);
       }
       if (g.wild[si]) out[gi].wild.push({ idx: si, as: g.slots[si] });
     }
@@ -69,6 +69,8 @@ export interface Game {
   dealer: number;
   wall: number[]; // 头是 0，尾是末尾
   deKind: number; deTile: number; flowerKind: number;
+  /** 13 张版白板当哪种牌（得原来那张，RULES.md 6）；-1 = 没有顶替（16 张版、无赖子、得是白板）。旧存档没有这个字段 */
+  whiteAs: number;
   p: PState[];
   turn: number;
   phase: Phase;
@@ -99,7 +101,7 @@ function ev(g: Game, e: GameEvent) {
 export function newGame(dealer: number, rnd: () => number, rules: RuleConfig = DEFAULT_RULES, presetWall?: number[]): Game {
   const wall = presetWall ? presetWall.slice() : shuffle(Array.from({ length: 136 }, (_, i) => i), rnd);
   const g: Game = {
-    rules, dealer, wall, deKind: -1, deTile: -1, flowerKind: WHITE,
+    rules, dealer, wall, deKind: -1, deTile: -1, flowerKind: rules.whiteIsFlower === false ? -1 : WHITE, whiteAs: -1,
     p: [0, 1, 2, 3].map(() => ({ hand: [], melds: [], flowers: [], discards: [], noHu: false, noPeng: [], chiBan: -1 })),
     turn: dealer, phase: 'play', seq: 0, drawn: -1, afterKong: false, lastTile: false, firstTurn: true,
     discard: null, claims: [null, null, null, null], responses: [null, null, null, null], rob: null, result: null, events: [],
@@ -125,7 +127,8 @@ export function newGame(dealer: number, rnd: () => number, rules: RuleConfig = D
   if (rules.wilds !== false) { // 旧存档的规则没有这个字段，当「有」
     g.deTile = tailDraw(g);
     g.deKind = kindOf(g.deTile);
-    g.flowerKind = g.deKind === WHITE ? RED : WHITE;
+    if (rules.whiteIsFlower !== false) g.flowerKind = g.deKind === WHITE ? RED : WHITE; // 13 张版没有花
+    g.whiteAs = whiteAsFor(rules, g.deKind);
   }
   // 起手补花：东南西北依次
   let dealerLast = -1; // 庄家最后补进的那张（起手补花后自摸，按它算胡法，dir1 P0-02）
@@ -164,16 +167,25 @@ export function rollDice(dealer: number, rnd: () => number) {
   return { d1, countSeat, d2, openStack: n + d2[0] + d2[1] };
 }
 const isWildTile = (g: Game, t: number) => kindOf(t) === g.deKind;
+/** 13 张版白板顶替得原来那张牌（RULES.md 6，v2）：白板当哪种牌；16 张版、无赖子、得正好是白板都是 -1 */
+export function whiteAsFor(rules: RuleConfig, deKind: number): number {
+  return rules.whiteIsFlower === false && rules.wilds !== false && deKind >= 0 && deKind !== WHITE ? deKind : -1;
+}
+/** 这张牌当哪种牌用：13 张版的白板当得原来那张，其余按牌面（得是不是得照样按牌面认） */
+export function kindAs(g: Pick<Game, 'whiteAs'>, t: number): number {
+  const k = kindOf(t);
+  return k === WHITE && (g.whiteAs ?? -1) >= 0 ? g.whiteAs : k;
+}
+/** 手里能当 kind 用的真牌（不含得）有几张：13 张版白板算它顶替的那种 */
 function realCount(g: Game, seat: number, kind: number): number {
-  if (kind === g.deKind) return 0;
-  return g.p[seat].hand.filter((t) => kindOf(t) === kind).length;
+  return g.p[seat].hand.filter((t) => !isWildTile(g, t) && kindAs(g, t) === kind).length;
 }
 function handCounts(g: Game, seat: number): { c: number[]; w: number } {
   const c = new Array(KINDS).fill(0);
   let w = 0;
   for (const t of g.p[seat].hand) {
     if (isWildTile(g, t)) w++;
-    else c[kindOf(t)]++;
+    else c[kindAs(g, t)]++;
   }
   return { c, w };
 }
@@ -186,7 +198,7 @@ export function canHuWith(g: Game, seat: number, extraKind: number | null): bool
 export function isTenpai(g: Game, seat: number): boolean {
   const { c, w } = handCounts(g, seat);
   for (let k = 0; k < KINDS; k++) {
-    if (k === g.flowerKind) continue;
+    if (k === g.flowerKind || (k === WHITE && (g.whiteAs ?? -1) >= 0)) continue; // 白板顶替时没有「当白板用」的牌
     c[k]++;
     const ok = canHuCounts(c, w);
     c[k]--;
@@ -201,7 +213,7 @@ function removeTiles(arr: number[], tiles: number[]) {
   }
 }
 function takeReal(g: Game, seat: number, kind: number, n: number): number[] {
-  const got = g.p[seat].hand.filter((t) => kindOf(t) === kind).slice(0, n);
+  const got = g.p[seat].hand.filter((t) => !isWildTile(g, t) && kindAs(g, t) === kind).slice(0, n);
   removeTiles(g.p[seat].hand, got);
   return got;
 }
@@ -215,7 +227,7 @@ export function legal(g: Game, seat: number): Legal {
   const L: Legal = { discard: [], hu: false, gangs: [], claim: null, responded: false };
   if (g.phase === 'play' && g.turn === seat) {
     const pl = g.p[seat];
-    let ds = pl.hand.filter((t) => kindOf(t) !== pl.chiBan);
+    let ds = pl.hand.filter((t) => kindAs(g, t) !== pl.chiBan);
     if (!ds.length) ds = pl.hand.slice();
     // 得（赖子）默认不能打；能打的牌全是得时才放行（RULES.md 1）
     if (!g.rules.canDiscardWild && g.deKind >= 0) { const nw = ds.filter((t) => kindOf(t) !== g.deKind); if (nw.length) ds = nw; }
@@ -290,12 +302,12 @@ function doDiscard(g: Game, seat: number, tile: number): string | null {
   ev(g, { type: 'discard', seat, tile });
   // 牌墙已到流局线（摸最后一张的人没自摸）：直接流局，不再给别人点炮、吃碰（RULES 第 4 节，dir1 P0-03）
   if (g.wall.length <= g.rules.reserveTiles) { endDraw(g); return null; }
-  const kind = kindOf(tile);
+  const kind = kindAs(g, tile);
   g.discard = { tile, seat };
   g.claims = [null, null, null, null];
   g.responses = [null, null, null, null];
   let any = false;
-  if (kind !== g.deKind) {
+  if (!isWildTile(g, tile)) {
     for (let s = 0; s < 4; s++) {
       if (s === seat) continue;
       const o = g.p[s];
@@ -319,13 +331,13 @@ function chiOptions(g: Game, seat: number, kind: number): number[][] {
   if (!isSuit(kind)) return [];
   const r = kind % 9;
   const out: number[][] = [];
-  const pick = (k: number) => g.p[seat].hand.find((t) => kindOf(t) === k && k !== g.deKind);
+  const pick = (k: number) => g.p[seat].hand.find((t) => !isWildTile(g, t) && kindAs(g, t) === k);
   for (const [a, b] of [[-2, -1], [-1, 1], [1, 2]]) {
     if (r + a < 0 || r + b > 8) continue;
     const ta = pick(kind + a), tb = pick(kind + b);
     if (ta === undefined || tb === undefined) continue;
     // 叫吃不打：吃完手里除了吃进的那种牌就没别的可打，这种吃法不给（dir1 P1-05）
-    if (!g.p[seat].hand.some((t) => t !== ta && t !== tb && kindOf(t) !== kind)) continue;
+    if (!g.p[seat].hand.some((t) => t !== ta && t !== tb && kindAs(g, t) !== kind)) continue;
     out.push([ta, tb]);
   }
   return out;
@@ -363,11 +375,11 @@ function resolveClaims(g: Game) {
     const o = g.claims[s], r = g.responses[s];
     if (!o || !r || s === best) continue;
     if (o.hu && r.type !== 'hu') g.p[s].noHu = true;
-    if (o.peng && r.type !== 'peng' && r.type !== 'gang' && r.type !== 'hu' && g.discard) g.p[s].noPeng.push(kindOf(g.discard.tile));
+    if (o.peng && r.type !== 'peng' && r.type !== 'gang' && r.type !== 'hu' && g.discard) g.p[s].noPeng.push(kindAs(g, g.discard.tile));
   }
   if (best >= 0 && g.claims[best]!.hu && g.responses[best]!.type !== 'hu') g.p[best].noHu = true;
   // 能碰却选了吃：也算放过一次碰（RULES §3 过碰不碰）
-  if (best >= 0 && g.claims[best]!.peng && g.responses[best]!.type === 'chi' && g.discard) g.p[best].noPeng.push(kindOf(g.discard.tile));
+  if (best >= 0 && g.claims[best]!.peng && g.responses[best]!.type === 'chi' && g.discard) g.p[best].noPeng.push(kindAs(g, g.discard.tile));
   g.claims = [null, null, null, null];
   const resp = best >= 0 ? g.responses[best]! : null;
   g.responses = [null, null, null, null];
@@ -385,7 +397,7 @@ function resolveClaims(g: Game) {
   const d = g.discard!;
   g.discard = null;
   if (!resp || resp.type === 'pass') { advance(g, next(d.seat)); return; }
-  const kind = kindOf(d.tile);
+  const kind = kindAs(g, d.tile);
   if (resp.type === 'hu') { win(g, best, d.tile, 'discard', d.seat); return; }
   removeTiles(g.p[d.seat].discards, [d.tile]);
   const pl = g.p[best];
@@ -402,7 +414,7 @@ function resolveClaims(g: Game) {
     draw(g, best, true, true);
   } else if (resp.type === 'chi') {
     removeTiles(pl.hand, resp.tiles);
-    const kinds = [...resp.tiles.map(kindOf), kind].sort((a, b) => a - b);
+    const kinds = [...resp.tiles.map((t) => kindAs(g, t)), kind].sort((a, b) => a - b);
     pl.melds.push({ type: 'chi', kind: kinds[0], tiles: [...resp.tiles, d.tile], from: d.seat, claimed: d.tile });
     pl.chiBan = kind;
     ev(g, { type: 'chi', seat: best, kind: kinds[0] });
@@ -509,13 +521,13 @@ function win(g: Game, seat: number, tile: number, how: WinHow, from: number | nu
       if (how !== 'zimo' && how !== 'manguan' && tile >= 0) hand.push(tile);
       if (how === 'manguan') score = scoreManguan(pl.flowers.length, R);
       else {
-        const kinds = hand.filter((t) => kindOf(t) !== g.deKind).map(kindOf);
+        const kinds = hand.filter((t) => kindOf(t) !== g.deKind).map((t) => kindAs(g, t));
         const wilds = hand.length - kinds.length;
         score = scoreWinner({
           seatWind: sw, deKind: g.deKind, flowerKind: g.flowerKind,
           melds: meldLite(s), flowers: pl.flowers.length,
-          handKinds: kinds, wilds,
-          winTile: tile < 0 ? null : kindOf(tile) === g.deKind ? 'wild' : kindOf(tile),
+          handKinds: kinds, wilds, whiteAs: g.whiteAs ?? -1,
+          winTile: tile < 0 ? null : kindOf(tile) === g.deKind ? 'wild' : kindAs(g, tile),
           selfDraw: how === 'zimo', robKong: how === 'rob',
           kongBloom: how === 'zimo' && g.afterKong, lastTile: how === 'zimo' && g.lastTile,
         }, R);
@@ -523,13 +535,13 @@ function win(g: Game, seat: number, tile: number, how: WinHow, from: number | nu
     } else {
       score = scoreLoser({
         seatWind: sw, melds: meldLite(s), flowers: pl.flowers.length,
-        handKinds: hand.filter((t) => kindOf(t) !== g.deKind).map(kindOf),
+        handKinds: hand.filter((t) => kindOf(t) !== g.deKind).map((t) => kindAs(g, t)),
         wilds: hand.filter((t) => kindOf(t) === g.deKind).length,
       }, R);
     }
     let groups: ResultGroup[] | undefined;
     if (score.groups) {
-      groups = groupTiles(hand, g.deKind, score.groups, score.winAt, tile);
+      groups = groupTiles(hand, g.deKind, score.groups, score.winAt, tile, (t) => kindAs(g, t));
       const { groups: _g, winAt: _w, ...rest } = score;
       score = rest;
     }

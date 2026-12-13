@@ -1,6 +1,6 @@
 // 胡牌结算页（老大 12-12 重做）：一眼看懂怎么胡的、每家的牌点怎么来、每笔钱怎么算；
 // 「下一局」钉在底栏，中间明细在框里滚。main.ts 只留调用（S、牌面、头像等通过 init 传进来）。
-import { DEFAULT_RULES } from '../engine/config';
+import { DEFAULT_RULES, capOf } from '../engine/config';
 import { num, xferMath } from '../engine/explain';
 import { itemText, lang, seatName, t, tileName, windShort, windWord, type Item, type Key } from './i18n';
 import { reviewSection } from './hand-review';
@@ -80,14 +80,14 @@ export function anchorOf(it: Item, col: 'hu' | 'fan'): string {
   if (col === 'fan') {
     if (k.startsWith('meld:') || k.startsWith('pung:')) return it.why === 'seatWind' ? 'fan-seatwind' : it.why === 'dragon' ? 'fan-dragon' : '';
     const F: Record<string, string> = {
-      flower: 'fan-flower', pure: 'fan-pure', mixed: 'fan-mixed', allPungs: 'fan-allpungs', ping: 'fan-ping', natural: 'fan-natural',
+      flower: 'fan-flower', pure: 'fan-pure', mixed: 'fan-mixed', ping: 'fan-ping', natural: 'fan-natural',
       kongBloom: 'fan-kongbloom', robKong: 'fan-robkong', lastTile: 'fan-lasttile', bigHook: 'fan-bighook', selfDrawWild: 'fan-selfdrawwild', fourWinds: 'fan-fourwinds',
     };
     return F[k] ?? '';
   }
   const H: Record<string, string> = {
     'meld:peng': 'hu-pung', 'pung:exposed': 'hu-pung', 'pung:concealed': 'hu-cpung', 'meld:mgang': 'hu-kong', 'meld:bgang': 'hu-kong', 'meld:agang': 'hu-ckong',
-    flower: 'hu-flower', single: 'hu-single', closed: 'hu-closed', edge: 'hu-edge', selfDraw: 'hu-selfdraw', base: 'hu-base',
+    flower: 'hu-flower', single: 'hu-single', closed: 'hu-closed', edge: 'hu-edge', selfDraw: 'hu-selfdraw', allPungs: 'hu-allpungs', base: 'hu-base',
   };
   if (k === 'pair') return it.why === 'seatWind' ? 'hu-pair-seat' : 'hu-pair-dragon';
   return H[k] ?? '';
@@ -158,19 +158,21 @@ function xferText(x: any, points: number[], who: (s: number) => string): string 
   const halfWhy = x.half ? L('（两家都是闲家）', ' (both non-dealers)') : '';
   // 中文括号后面直接接「=」，其余前后留空格
   const eq = (why: string) => (why && lang === 'zh' ? '= ' : ' = ');
+  // RULES.md 5.4：默认 ÷ 10、÷ 20；方案 B（pointDivisor = 1，牌点直接当分）写「× 1」「× ½」；旧结果照它当时存的除数写
+  const op = (d: number) => (d === 1 ? '× 1' : d === 2 ? '× ½' : `÷ ${d}`);
   let s: string;
   if (m.kind === 'win' && m.base === 0 && !m.liezi) s = '';
   else if (m.liezi) {
-    const cap = DEFAULT_RULES.cap, d = DEFAULT_RULES.moneyDivisor;
+    const cap = capOf(DEFAULT_RULES), c = m.div === 1 ? `${m.core}` : `${cap} ÷ ${m.div} = ${m.core}`;
     s = m.kind === 'win'
-      ? L(`胡家劣子 ${cap} ÷ ${d} = ${m.core}，不减半`, `Winner capped: ${cap} ÷ ${d} = ${m.core}, never halved`)
-      : L(`${who(x.to)} 劣子 ${cap} ÷ ${d} = ${m.core}，不减半`, `${who(x.to)} capped: ${cap} ÷ ${d} = ${m.core}, never halved`);
+      ? L(`胡家劣子 ${c}，不减半`, `Winner capped: ${c}, never halved`)
+      : L(`${who(x.to)} 劣子 ${c}，不减半`, `${who(x.to)} capped: ${c}, never halved`);
   } else if (m.kind === 'win') {
-    s = L(`胡家牌点 ${m.toPts} ÷ ${m.div}${halfWhy}${eq(halfWhy)}${round(m.exact, m.core)}`, `Winner's points ${m.toPts} ÷ ${m.div}${halfWhy} = ${round(m.exact, m.core)}`);
+    s = L(`胡家牌点 ${m.toPts} ${op(m.div)}${halfWhy}${eq(halfWhy)}${round(m.exact, m.core)}`, `Winner's points ${m.toPts} ${op(m.div)}${halfWhy} = ${round(m.exact, m.core)}`);
   } else {
     const why = x.half ? L('（两家都是闲家）', ' (both non-dealers)') : L('（有庄家）', ' (Dealer involved)');
-    s = L(`${who(x.to)} ${m.toPts} − ${who(x.from)} ${m.fromPts} = ${m.base}，÷ ${m.div}${why}${eq(why)}${round(m.exact, m.core)}`,
-      `${who(x.to)} ${m.toPts} − ${who(x.from)} ${m.fromPts} = ${m.base}, ÷ ${m.div}${why} = ${round(m.exact, m.core)}`);
+    s = L(`${who(x.to)} ${m.toPts} − ${who(x.from)} ${m.fromPts} = ${m.base}，${op(m.div)}${why}${eq(why)}${round(m.exact, m.core)}`,
+      `${who(x.to)} ${m.toPts} − ${who(x.from)} ${m.fromPts} = ${m.base}, ${op(m.div)}${why} = ${round(m.exact, m.core)}`);
   }
   if (m.rengDan) {
     const rd = L(`扔弹 ${m.rengDan}`, `streak bonus ${m.rengDan}`);
