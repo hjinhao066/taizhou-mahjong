@@ -18,7 +18,8 @@ function localShell(): string | undefined {
 }
 const executablePath = process.env.PW_CHROME || localShell();
 const remote = process.env.E2E_URL;
-const PORT = 8788;
+// 几个 worktree 同时跑 e2e 时各用各的端口（reuseExistingServer 会连上别人的服务）
+const PORT = Number(process.env.E2E_PORT) || 8788;
 
 export default defineConfig({
   testDir: 'e2e',

@@ -80,7 +80,7 @@ test('整局打到结算：胡数番数、牌点、两两付款、四家合计 0
   await expect(page.locator('.sheet .pay')).toBeVisible();
   const money = await page.evaluate(() => (window as any).__mj.view.game.result.money as number[]);
   expect(money.reduce((x, y) => x + y, 0)).toBe(0);
-  await expect(page.locator('.pay tbody tr:not(.nr)')).toHaveCount(4);
+  await expect(page.locator('.pay tbody tr.st-row')).toHaveCount(4);
   await expect(page.locator('.sh-ai')).toHaveCount(0); // 全是不花钱的规则电脑：不显示用量
   await page.screenshot({ path: info.outputPath('settle.png'), fullPage: true });
   await page.click('[data-act="next"]');

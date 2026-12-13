@@ -1,0 +1,264 @@
+// 胡牌结算页（老大 12-12 重做）：一眼看懂怎么胡的、每家的牌点怎么来、每笔钱怎么算；
+// 「下一局」钉在底栏，中间明细在框里滚。main.ts 只留调用（S、牌面、头像等通过 init 传进来）。
+import { DEFAULT_RULES } from '../engine/config';
+import { num, xferMath } from '../engine/explain';
+import { itemText, lang, seatName, t, tileName, windShort, windWord, type Item, type Key } from './i18n';
+
+const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const kindOf = (id: number) => id >> 2;
+const fmt = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toLocaleString('en-US');
+const L = (zh: string, en: string) => (lang === 'zh' ? zh : en);
+
+export interface SettleCtx {
+  S: any;
+  me: () => number;
+  windOf: (s: number) => number;
+  nameOfSeat: (s: number) => string;
+  avatar: (s: number) => string;
+  T: (id: number, cls?: string) => string;
+  sortTiles: (ids: number[], deKind: number) => number[];
+  ib: (icon: string, label: string, act: string, extra?: string) => string;
+  svg: (k: string) => string;
+  langBtn: () => string;
+  aiPanel: () => string;
+  /** 标题行后面的附加标记（连庄、扔弹，mahjong-streak-pwa 合进来后传 settleStreakHead） */
+  headExtra?: (r: any, nameOf: (s: number) => string) => string;
+}
+let C: SettleCtx;
+export function initSettle(c: SettleCtx) { C = c; }
+
+// ---------- 展开状态、滚动位置、跳规则 ----------
+/** 手机上每家默认收起，点名字展开；换一局清空 */
+const opened = new Set<number>();
+let openedKey = '';
+/** 点番名要跳到的规则锚点（重画后滚过去、高亮） */
+let jumpTo = '';
+let litRule = '';
+const wide = () => innerWidth >= 1024 && innerHeight >= 700;
+
+export function toggleSeat(s: number) { if (opened.has(s)) opened.delete(s); else opened.add(s); }
+export function wantRule(id: string) { jumpTo = id; litRule = id; }
+export function clearRuleLight() { litRule = ''; jumpTo = ''; }
+
+/** 重画前记下结算明细、规则的滚动位置，重画后还原（每条状态都整页重画，不还原会跳回顶上）；顺带处理跳规则 */
+/** 结算明细的位置跨过「打开规则再关掉」也要记着（规则盖在上面时结算页不在页面里）；按局分开 */
+const settleTop = new Map<string, number>();
+export function keepScroll(): () => void {
+  const saved = new Map<string, number>();
+  for (const el of document.querySelectorAll<HTMLElement>('[data-keep-scroll]')) {
+    const k = el.dataset.keepScroll!;
+    saved.set(k, el.scrollTop);
+    if (k.startsWith('settle:')) { settleTop.clear(); settleTop.set(k, el.scrollTop); }
+  }
+  return () => {
+    for (const el of document.querySelectorAll<HTMLElement>('[data-keep-scroll]')) {
+      const k = el.dataset.keepScroll!;
+      const top = saved.get(k) ?? settleTop.get(k);
+      if (top !== undefined) el.scrollTop = top;
+    }
+    if (litRule) {
+      const row = document.getElementById('rule-' + litRule);
+      if (!row) return;
+      row.classList.add('lit');
+      if (jumpTo) {
+        jumpTo = '';
+        row.classList.add('flash');
+        row.scrollIntoView({ block: 'center' });
+      }
+    }
+  };
+}
+
+// ---------- 算分项 → 规则锚点 ----------
+export function anchorOf(it: Item, col: 'hu' | 'fan'): string {
+  const k = it.k ?? '';
+  if (k === 'wilds') return it.hu ? 'loser-wild3' : col === 'fan' ? (it.n ? (it.n >= 3 ? 'fan-wilds3' : 'fan-wilds2') : 'fan-wilds0') : '';
+  if (k === 'manguan') return 'win-manguan';
+  if (col === 'fan') {
+    if (k.startsWith('meld:') || k.startsWith('pung:')) return it.why === 'seatWind' ? 'fan-seatwind' : it.why === 'dragon' ? 'fan-dragon' : '';
+    const F: Record<string, string> = {
+      flower: 'fan-flower', pure: 'fan-pure', mixed: 'fan-mixed', allPungs: 'fan-allpungs', ping: 'fan-ping', natural: 'fan-natural',
+      kongBloom: 'fan-kongbloom', robKong: 'fan-robkong', lastTile: 'fan-lasttile', bigHook: 'fan-bighook', selfDrawWild: 'fan-selfdrawwild', fourWinds: 'fan-fourwinds',
+    };
+    return F[k] ?? '';
+  }
+  const H: Record<string, string> = {
+    'meld:peng': 'hu-pung', 'pung:exposed': 'hu-pung', 'pung:concealed': 'hu-cpung', 'meld:mgang': 'hu-kong', 'meld:bgang': 'hu-kong', 'meld:agang': 'hu-ckong',
+    flower: 'hu-flower', single: 'hu-single', closed: 'hu-closed', edge: 'hu-edge', selfDraw: 'hu-selfdraw', base: 'hu-base',
+  };
+  if (k === 'pair') return it.why === 'seatWind' ? 'hu-pair-seat' : 'hu-pair-dragon';
+  return H[k] ?? '';
+}
+
+/** 一家的牌点明细：胡数一列、番数一列（每项能点，跳到规则），下面一行式子。胡家、未胡家同一个格式 */
+/** seat：哪家的明细（按钮的 data-i 带上它和第几项，重画后键盘焦点回到同一个按钮） */
+function scoreBlock(sc: any, how: string | null, seat: number): string {
+  const items: Item[] = sc?.items ?? [];
+  if (how === 'manguan') {
+    return `<div class="fx">${esc(itemText(items[0]))} → <span class="cap">${esc(t('capped'))} ${sc.points}</span></div>`;
+  }
+  if (!items.length) return `<p class="st-none">${esc(L('没有刻、杠、将、花', 'No pungs, kongs, pairs or flowers'))} → 0</p>`;
+  const row = (i: Item, col: 'hu' | 'fan', n0: number) => {
+    const a = anchorOf(i, col);
+    const n = col === 'hu' ? i.hu! : i.fan!;
+    const inner = `<span>${esc(itemText(i))}</span><b>${n}</b>`;
+    return a ? `<button type="button" class="kvr go" data-act="ruleAt" data-v="${a}" data-i="${seat}-${col}-${n0}" title="${esc(L('看规则', 'See the rule'))}">${inner}</button>` : `<div class="kvr">${inner}</div>`;
+  };
+  const hu = items.filter((i) => i.hu).map((i, n0) => row(i, 'hu', n0)).join('');
+  const fan = items.filter((i) => i.fan).map((i, n0) => row(i, 'fan', n0)).join('');
+  const up = sc.liezi ? `<span class="cap">${esc(t('capped'))} ${sc.points}</span>` : sc.points !== sc.raw ? `<span class="cap">${sc.points}</span>` : '';
+  const fx = `${sc.hu} ${esc(L('胡', 'Hu'))} × 2<sup>${sc.fan}</sup> = ${sc.raw}${up ? ` → ${up}` : ''}`;
+  return `<div class="calc-cols"><div><h3>${esc(t('huPts'))} <b>${sc.hu}</b></h3><div class="kv">${hu}</div></div>
+    <div><h3>${esc(t('fanPts'))} <b>${sc.fan}</b></h3><div class="kv">${fan}</div></div></div>
+    <div class="fx">${fx}</div>`;
+}
+
+// ---------- 胡家的牌 ----------
+function winTileHtml(html: string) {
+  return html.replace(/<\/span>$/, `<i class="hu-mark" aria-hidden="true">${esc(L('胡', 'Win'))}</i></span>`);
+}
+function handHtml(r: any, P: any, deKind: number): string {
+  const { T } = C;
+  const tileOf = (id: number) => (id === r.winTile ? winTileHtml(T(id, 'win')) : T(id));
+  const lab = (tiles: string, label: string, cls = '') => `<div class="grp lab${cls}"><span class="gt">${tiles}</span><small class="gl">${esc(label)}</small></div>`;
+  const groups: any[] | undefined = P.groups;
+  const melds = (P.melds ?? []).map((m: any) => lab(m.tiles.map((id: number) => T(id)).join(''), t(('g_' + m.type) as Key), ' st-meld')).join('');
+  const fl = P.flowers?.length ? lab(P.flowers.map((id: number) => T(id)).join(''), t('g_flowers', { n: P.flowers.length }), ' st-fl') : '';
+  if (groups?.length) {
+    // 按算分用的拆法摆：亮出的组 → 顺子、刻子 → 将 → 花；得放在它顶替的位置标「当 X」；胡的那张金框、上移、角上「胡」
+    const order = (k: string) => (k === 'pair' ? 1 : 0);
+    const hand = groups.slice().sort((a, b) => order(a.kind) - order(b.kind)).map((x) => {
+      const wildAt = new Map<number, number>((x.wild ?? []).map((w: any) => [w.idx, w.as]));
+      const tiles = x.tiles.map((id: number, i: number) => {
+        let h = tileOf(id);
+        if (wildAt.has(i)) {
+          const as = wildAt.get(i)!;
+          const note = as === kindOf(id) ? t('g_self') : t('g_as', { t: tileName(as) });
+          h = h.replace(/<\/span>$/, `<i class="as">${esc(note)}</i></span>`);
+        }
+        return h;
+      }).join('');
+      return lab(tiles, t(x.kind === 'pair' ? 'g_pair' : x.kind === 'pung' ? 'g_pung' : 'g_chow'));
+    }).join('');
+    return `<div class="sh-hand grouped">${melds}${hand}${fl}</div>`;
+  }
+  // 旧结果没有拆法：亮出的组、手里的牌、胡的那张分开摆
+  const ids: number[] = (P.hand ?? []).filter((id: number) => id !== r.winTile);
+  const grp = (h: string) => `<div class="grp">${h}</div>`;
+  return `<div class="sh-hand">${(P.melds ?? []).map((m: any) => grp(m.tiles.map((id: number) => T(id)).join(''))).join('')}${ids.length ? grp(C.sortTiles(ids, deKind).map((id) => T(id)).join('')) : ''}${r.winTile >= 0 && P.hand?.length ? grp(tileOf(r.winTile)) : ''}${fl}</div>`;
+}
+
+// ---------- 每一笔钱的式子 ----------
+function xferText(x: any, points: number[], who: (s: number) => string): string {
+  const m = xferMath(x, points, DEFAULT_RULES);
+  const round = (e: number, c: number) => (e === c ? num(e) : `${num(e)} → ${c}`);
+  const halfWhy = x.half ? L('（两家都是闲家）', ' (both non-dealers)') : '';
+  // 中文括号后面直接接「=」，其余前后留空格
+  const eq = (why: string) => (why && lang === 'zh' ? '= ' : ' = ');
+  let s: string;
+  if (m.kind === 'win' && m.base === 0 && !m.liezi) s = '';
+  else if (m.liezi) {
+    const cap = DEFAULT_RULES.cap, d = DEFAULT_RULES.moneyDivisor;
+    s = m.kind === 'win'
+      ? L(`胡家劣子 ${cap} ÷ ${d} = ${m.core}，不减半`, `Winner capped: ${cap} ÷ ${d} = ${m.core}, never halved`)
+      : L(`${who(x.to)} 劣子 ${cap} ÷ ${d} = ${m.core}，不减半`, `${who(x.to)} capped: ${cap} ÷ ${d} = ${m.core}, never halved`);
+  } else if (m.kind === 'win') {
+    s = L(`胡家牌点 ${m.toPts} ÷ ${m.div}${halfWhy}${eq(halfWhy)}${round(m.exact, m.core)}`, `Winner's points ${m.toPts} ÷ ${m.div}${halfWhy} = ${round(m.exact, m.core)}`);
+  } else {
+    const why = x.half ? L('（两家都是闲家）', ' (both non-dealers)') : L('（有庄家）', ' (Dealer involved)');
+    s = L(`${who(x.to)} ${m.toPts} − ${who(x.from)} ${m.fromPts} = ${m.base}，÷ ${m.div}${why}${eq(why)}${round(m.exact, m.core)}`,
+      `${who(x.to)} ${m.toPts} − ${who(x.from)} ${m.fromPts} = ${m.base}, ÷ ${m.div}${why} = ${round(m.exact, m.core)}`);
+  }
+  if (m.rengDan) {
+    const rd = L(`扔弹 ${m.rengDan}`, `streak bonus ${m.rengDan}`);
+    s = s ? `${s}${L('，', ', ')}+ ${rd} = ${m.money}` : rd;
+  }
+  return s;
+}
+
+// ---------- 整页 ----------
+export function settleSheet(): string {
+  const { S, windOf, nameOfSeat } = C;
+  const v = S.view;
+  const g = v.game;
+  const r = g?.result;
+  if (!r) return '';
+  // 换一局：展开状态清空
+  const key = `${v.code}:${v.handNo}`;
+  if (key !== openedKey) { opened.clear(); openedKey = key; }
+  const W = wide();
+  // 这局实际打的人（结算时有人顶替电脑进来，名字、「你」、输赢仍按打这局的人算；dir3 C02）
+  const myRow = S.watch ? -1 : v.playedMe ?? v.me;
+  const nameOf = (s: number) => (v.played?.[s] ? seatName(v.played[s].name) : nameOfSeat(s));
+  const youTag = (s: number) => (s === myRow ? ` <b class="youtag">${esc(t('you'))}</b>` : '');
+  const dlrTag = (s: number) => (s === g.dealer ? ` <b class="dlrtag">${esc(t('dealer'))}</b>` : '');
+  const seatLbl = (s: number) => `${windWord(windOf(s))} · ${esc(nameOf(s))}${youTag(s)}${dlrTag(s)}`;
+  const whoShort = (s: number) => (lang === 'zh' ? windShort(windOf(s)) : windWord(windOf(s)));
+  const points: number[] = [0, 1, 2, 3].map((s) => r.players?.[s]?.score.points ?? 0);
+
+  let head: string, top = '';
+  if (r.type === 'draw' || r.winner === null) {
+    head = `<h2>${esc(t('draw'))}</h2><span class="who">${esc(t('drawNote', { n: g.wallTotal ?? 16 }))}</span>`;
+  } else {
+    const w = r.winner;
+    const P = r.players[w];
+    const how = t(('how_' + r.how) as Key);
+    const from = r.how === 'discard' && r.from !== null ? ` · ${esc(t('dealtIn', { who: windWord(windOf(r.from)) + ' ' + nameOf(r.from) }))}` : '';
+    head = `<h2>${esc(how)}</h2><span class="who">${seatLbl(w)}${from}</span>${C.headExtra ? C.headExtra(r, nameOf) : ''}`;
+    top = `${handHtml(r, P, g.deKind)}<div class="sh-calc">${scoreBlock(P.score, r.how, w)}</div>`;
+    // 胡家的牌占整行；下面左边胡家算分、每笔钱的式子，右边每家一行
+  }
+
+  // 每家一行：名字（手机上点开看牌点明细）、牌点、付胡家、互算、本局、累计
+  const isReady = (s: number) => { const x = v.seats[s]; return !!x && (!!v.ready?.[s] || x.bot || !x.online); };
+  const who = (s: number) => (v.played?.[s]?.moved ? esc(nameOfSeat(s)) + ' ' : '');
+  const readyTag = (s: number) => (v.stage !== 'result' || !v.seats[s] ? '' : isReady(s)
+    ? `<b class="rdytag on">${who(s)}✓ ${esc(t('readyTag'))}</b>` : `<b class="rdytag">${who(s)}${esc(t('waitTag'))}</b>`);
+  // 名字下面第二行：你、庄家、胡、下一局准备了没有；房主还能请电脑离座（不加宽表格）
+  const rdyLine = (s: number, x: any, swapped: boolean) => {
+    const rm = v.host && v.stage === 'result' && x?.bot && !swapped ? `<button type="button" class="rmbot" data-act="removeBot" data-seat="${s}" aria-label="${esc(t('removeAI'))}" title="${esc(t('removeAI'))}">${C.svg('close')}</button>` : '';
+    const tags = `${s === r.winner ? `<b class="wtag">${esc(t('winnerTag'))}</b>` : ''}${youTag(s)}${dlrTag(s)}`;
+    const tag = readyTag(s);
+    return tags || tag || rm ? `<span class="rdyline">${tags}${tag}${rm}</span>` : '';
+  };
+  const order = [0, 1, 2, 3].map((i) => ((r.winner ?? C.me()) + i) % 4);
+  const sum = (s: number, kind: string) => r.transfers.filter((x: any) => x.kind === kind && (x.from === s || x.to === s)).reduce((a: number, x: any) => a + (x.to === s ? x.money : -x.money), 0);
+  const rows = order.map((s) => {
+    const P = r.players?.[s];
+    const pts = P ? P.score.points : 0;
+    const tw = sum(s, 'win'), mu = sum(s, 'diff');
+    const x = v.seats[s];
+    const swapped = !!v.played?.[s]?.moved; // 服务器按 pid 判断换没换人，改名不算（复审 2）
+    const av = swapped ? `<span class="av av-txt" aria-hidden="true">${esc(Array.from(nameOf(s))[0] ?? '')}</span>` : C.avatar(s);
+    const lbl = `${esc(lang === 'zh' ? windShort(windOf(s)) : windWord(windOf(s)))} · ${esc(nameOf(s))}`;
+    // 胡家的明细在上面；未胡家的在这一行下面
+    const hasDetail = !!P && s !== r.winner;
+    const open = hasDetail && (W || opened.has(s));
+    const name = hasDetail && !W
+      ? `<button type="button" class="st-tog" data-act="stToggle" data-v="${s}" aria-expanded="${open}" aria-controls="st-dt-${s}" title="${esc(L('牌点怎么来的', 'How these points add up'))}">${av}<span class="st-nm">${lbl}</span><i class="chev" aria-hidden="true">${C.svg('next')}</i></button>`
+      : `<span class="st-tog st-static">${av}<span class="st-nm">${lbl}</span></span>`;
+    const detail = open ? `<tr class="dt" id="st-dt-${s}"><td colspan="6"><div class="st-detail">${scoreBlock(P.score, null, s)}</div></td></tr>` : '';
+    return `<tr class="st-row${s === myRow ? ' mine' : ''}${s === r.winner ? ' wr' : ''}${open ? ' open' : ''}" data-seat="${s}"><td class="who"><div>${name}${rdyLine(s, x, swapped)}</div></td>
+      <td>${pts}${P?.score.liezi ? ` <small>${esc(t('capped'))}</small>` : ''}</td>
+      <td class="${tw > 0 ? 'pos' : tw < 0 ? 'neg' : ''}">${tw ? fmt(tw) : '—'}</td>
+      <td class="${mu > 0 ? 'pos' : mu < 0 ? 'neg' : ''}">${mu ? fmt(mu) : '—'}</td>
+      <td class="tot ${r.money[s] > 0 ? 'pos' : r.money[s] < 0 ? 'neg' : ''}">${fmt(r.money[s])}</td>
+      <td class="cum">${x && !swapped ? fmt(x.score) : '—'}</td></tr>${detail}`;
+  }).join('');
+  const table = `<table class="pay"><thead><tr><th>${esc(t('colSeat'))}</th><th>${esc(t('colPoints'))}</th><th>${esc(t('colToWinner'))}</th><th>${esc(t('colMutual'))}</th><th>${esc(t('colTotal'))}</th><th>${esc(t('colScore'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+  // 每一笔：谁付谁、式子、钱（先付胡家，再未胡家之间）
+  const xs = r.transfers.slice().sort((a: any, b: any) => (a.kind === b.kind ? 0 : a.kind === 'win' ? -1 : 1));
+  const xfer = xs.length ? `<div class="st-xfer"><h3>${esc(t('payTitle'))}</h3><ul class="xfer">${xs.map((x: any) =>
+    `<li><span class="pr">${esc(whoShort(x.from))} → ${esc(whoShort(x.to))}</span><span class="math">${esc(xferText(x, points, whoShort))}</span><b>${x.money}</b></li>`).join('')}</ul></div>` : '';
+
+  const big = myRow >= 0 ? `<span class="big ${r.money[myRow] >= 0 ? 'pos' : 'neg'}">${fmt(r.money[myRow])}</span>` : '';
+  const ready = v.ready?.[v.me];
+  const waiting = [0, 1, 2, 3].filter((s) => v.seats[s] && !isReady(s));
+  // 「座位」人人都能开：换座、选座在这里（老大 12-12）；房主另外能请电脑离座
+  const foot = S.watch ? '' : `<button type="button" class="btn ghost sm" data-act="seats">${C.svg('seats')}${esc(t('seats'))}</button>
+    ${ready ? `<span class="muted wait">${esc(waiting.length ? t('waitFor', { names: waiting.map(nameOf).join(lang === 'zh' ? '、' : ', ') }) : t('ready'))}</span>` : `<button type="button" class="btn primary" data-act="next">${esc(t('next'))}</button>`}`;
+  return `<div class="veil"><section class="sheet settle" role="dialog" aria-label="${esc(t('settleTitle'))}">
+    <div class="sh-head">${head}${big}</div>
+    <div class="st-body" data-keep-scroll="settle:${esc(key)}"><div class="st-grid${top ? '' : ' draw'}">${top}<div class="sh-pay">${table}</div>${xfer}${C.aiPanel()}</div></div>
+    <div class="sh-foot"><span class="foot-l">${S.watch ? C.ib('exit', t('leaveWatch'), 'leave') : C.ib('exit', t('leave'), 'leave')}${C.langBtn()}</span>${foot}</div></section></div>`;
+}

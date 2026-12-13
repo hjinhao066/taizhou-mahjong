@@ -11,6 +11,10 @@ export interface Transfer {
   liezi: boolean;
   money: number;
   kind: 'win' | 'diff';
+  /** 结算页写式子用（老大 12-12，只加字段不改算法）：这一笔除以几（10 或 20，劣子按 10） */
+  div?: number;
+  /** 收钱那家、付钱那家的牌点（互算的差额 = toPts − fromPts；付胡家的那笔 toPts 就是胡家牌点） */
+  toPts?: number; fromPts?: number;
 }
 
 export function settle(points: number[], winner: number | null, dealer: number, cfg: RuleConfig): { transfers: Transfer[]; money: number[] } {
@@ -24,7 +28,7 @@ export function settle(points: number[], winner: number | null, dealer: number, 
     const liezi = isCap(base) || (kind === 'diff' && (isCap(points[to]) || isCap(points[from])));
     const m = liezi ? capMoney : Math.ceil(base / (cfg.moneyDivisor * (half ? 2 : 1)));
     if (m <= 0) return;
-    transfers.push({ from, to, base, half: half && !liezi, liezi, money: m, kind });
+    transfers.push({ from, to, base, half: half && !liezi, liezi, money: m, kind, div: cfg.moneyDivisor * (half && !liezi ? 2 : 1), toPts: points[to], fromPts: points[from] });
     money[from] -= m;
     money[to] += m;
   };

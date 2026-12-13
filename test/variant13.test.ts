@@ -56,7 +56,7 @@ describe('13 张版', () => {
     expect(g.claims[1]?.hu ?? false).toBe(false);
   });
 
-  it('规则电脑能把 13 张版整局打完', () => {
+  it('规则电脑能把 13 张版整局打完', { timeout: 60000 }, () => { // 新电脑每步要算牌，机器忙时 200 局会超过默认 5 秒
     for (let seed = 1; seed <= 200; seed++) {
       const g = newGame(seed % 4, mulberry32(seed), R13);
       for (let i = 0; g.phase !== 'over'; i++) {

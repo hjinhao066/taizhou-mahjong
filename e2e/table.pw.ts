@@ -42,7 +42,7 @@ async function playToEnd(pages: Page[]) {
 test('准备状态全桌可见：A 点下一局，B 马上看到 A 已准备、还在等谁', async ({ page, browser }) => {
   const { p2, ctx } = await twoHumans(page, browser);
   await playToEnd([page, p2]);
-  const rowOf = (p: Page, name: string) => p.locator('.pay tbody tr:not(.nr)', { hasText: name });
+  const rowOf = (p: Page, name: string) => p.locator('.pay tbody tr.st-row', { hasText: name });
   await expect(rowOf(p2, 'Host').locator('.rdytag')).toHaveText('Waiting');
   await expect(rowOf(p2, 'Guest').locator('.rdytag')).toHaveText('Waiting');
   await page.click('[data-act="next"]');
@@ -50,7 +50,7 @@ test('准备状态全桌可见：A 点下一局，B 马上看到 A 已准备、�
   await expect(rowOf(page, 'Host').locator('.rdytag.on')).toHaveText(/已准备/);
   await expect(page.locator('.sh-foot')).toContainText('还在等：Guest');
   // 电脑一直算准备好
-  await expect(p2.locator('.pay tbody tr:not(.nr) .rdytag.on')).toHaveCount(3);
+  await expect(p2.locator('.pay tbody tr.st-row .rdytag.on')).toHaveCount(3);
   await ctx.close();
 });
 
@@ -76,7 +76,7 @@ test('局中进来：先观战、提示这局打完入座；结算时自动顶�
   await expect(c.p.locator('.netbar.queue')).toHaveCount(0);
   const mine = await c.p.evaluate(() => { const v = (window as any).__mj.view; return { score: v.seats[v.me].score, bot: v.seats[v.me].bot, playedMe: v.playedMe }; });
   expect(mine).toEqual({ score: 0, bot: false, playedMe: -1 });
-  await expect(page.locator('.pay tbody tr:not(.nr)', { hasText: 'Cici' })).toHaveCount(1); // 只在准备标签里出现一次
+  await expect(page.locator('.pay tbody tr.st-row', { hasText: 'Cici' })).toHaveCount(1); // 只在准备标签里出现一次
   await expect(page.locator('.pay .youtag')).toHaveCount(1);
   await expect(c.p.locator('.pay .youtag')).toHaveCount(0); // 新人不是上一局的付款人
   await ctx.close(); await c.ctx.close();

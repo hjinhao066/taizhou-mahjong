@@ -52,7 +52,9 @@ describe('dir1 P0-03 牌墙到流局线', () => {
       for (let i = 0; i < 3000 && g.phase !== 'over'; i++) {
         const s = waitingOn(g)[0];
         if (g.phase === 'play' && g.turn === s && g.wall.length === g.rules.reserveTiles && !legal(g, s).hu) break;
-        act(g, s, decide(g, s)!);
+        // 只要摸到流局线：用「不胡、不要牌、打第一张」的笨打法，几乎每局都能走到（电脑太会胡就凑不够局数）
+        const L = legal(g, s);
+        act(g, s, g.phase === 'play' ? { type: 'discard', tile: L.discard[0] } : { type: 'pass' });
       }
       if (g.phase !== 'play' || g.wall.length !== g.rules.reserveTiles) continue;
       checked++;

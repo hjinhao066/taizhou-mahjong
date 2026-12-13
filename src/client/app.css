@@ -451,6 +451,104 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .set-panel .pop-head { position: sticky; top: 0; z-index: 5; background: var(--panel-solid, #FBF5E6); }
 .veil { cursor: default; }
 
+/* ---------- 结算页（老大 12-12 重做）：标题、底栏钉住，中间明细在框里滚 ---------- */
+.sheet.settle { display: flex; flex-direction: column; overflow: hidden; padding: 12px 18px 10px; max-height: 100%; }
+.sheet.settle .sh-head { flex: none; min-width: 0; }
+.sheet.settle .sh-head .who { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* 竖屏：第一行胡法和自己的输赢，第二行谁胡、谁点炮 */
+[data-orient="portrait"] .sheet.settle .sh-head { column-gap: 10px; row-gap: 2px; }
+[data-orient="portrait"] .sheet.settle .sh-head h2 { font-size: 30px; }
+[data-orient="portrait"] .sheet.settle .sh-head .big { order: 1; font-size: 28px; }
+[data-orient="portrait"] .sheet.settle .sh-head .who { order: 2; flex: 1 0 100%; font-size: 14px; white-space: normal; }
+[data-orient="portrait"] .sheet.settle .sh-head .sk-head { order: 3; }
+.st-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+/* 布局放在里面这层（高度不受限）：外层只管滚。网格自己限高会把行压扁、上下叠在一起 */
+.st-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto auto 1fr auto;
+  grid-template-areas: "hand hand" "calc pay" "xfer pay" "ai ai"; column-gap: 22px; align-items: start; }
+.st-grid > .sh-hand { grid-area: hand; }
+.st-grid > .sh-calc { grid-area: calc; min-width: 0; }
+/* 原来的 .sh-pay 是横向滚动容器，这里不要；横向放不下交给 .st-body */
+.st-grid > .sh-pay { grid-area: pay; min-width: 0; overflow: visible; }
+.st-grid > .st-xfer { grid-area: xfer; min-width: 0; }
+.st-grid > .sh-ai { grid-area: ai; }
+.st-grid.draw { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "pay" "xfer" "ai"; }
+.sheet.settle .sh-foot { flex: none; border-top: 1px solid var(--panel-line); margin-top: 6px; padding-top: 8px; }
+.sheet.settle .sh-foot .foot-l { display: flex; gap: 2px; margin-right: auto; }
+.sheet.settle .sh-foot .foot-l .ib svg { color: var(--panel-ink); }
+.sheet.settle .sh-foot .wait { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* 窄的横屏（手机横着）：左栏放不下一行式子，付款明细占整行 */
+/* 窄屏（手机横竖、iPad 竖着）：一栏从上往下：牌 → 胡家算分 → 每家 → 每笔钱，表格和式子都占整行 */
+@media (max-width: 999px) { .st-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "hand" "calc" "pay" "xfer" "ai"; } }
+.pay .wtag { color: var(--pwin); font-weight: 700; }
+[data-orient="portrait"] .st-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "hand" "calc" "pay" "xfer" "ai"; }
+.st-xfer h3 { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--panel-ink-2); }
+
+/* 胡家的牌：组和组之间留空隙；胡的那张金框、上移、角上「胡」 */
+.st-grid > .sh-hand { padding-top: 14px; flex-wrap: wrap; row-gap: 8px; border-bottom: 1px solid var(--panel-line); }
+.st-grid > .sh-hand.grouped { gap: 14px; }
+.sh-hand .t.win { transform: translateY(-6px); z-index: 1; position: relative; }
+.sh-hand .t.win img { box-shadow: 0 0 0 2.5px #F7D57A, 0 0 0 4px #B37A1E, 0 0 16px 4px rgba(247, 213, 122, .8); border-radius: 4px; }
+.sh-hand .t .hu-mark { position: absolute; top: -9px; left: -8px; z-index: 3; min-width: 19px; height: 19px; padding: 0 3px; border-radius: 10px;
+  background: #B5311C; color: #FFF6E6; font: 700 11px/19px var(--font); font-style: normal; text-align: center; box-shadow: 0 0 0 1.5px #F7D57A, 0 1px 3px rgba(0,0,0,.35); pointer-events: none; }
+:lang(en) .sh-hand .t .hu-mark { font-size: 10px; letter-spacing: .02em; }
+.sh-hand .grp.lab.st-meld .gl, .sh-hand .grp.lab.st-fl .gl { color: var(--panel-ink-2); }
+
+/* 算分明细：每项一行，番名能点（跳到规则那一条） */
+.st-grid > .sh-calc { padding-top: 8px; }
+.sheet.settle .kv { display: block; font-size: 14px; line-height: 1.35; }
+.kvr { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 28px; padding: 3px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.kvr b { font: 700 15px/1 var(--num); flex: none; }
+.kvr.go { cursor: pointer; }
+.kvr.go span { text-decoration: underline dotted 1.5px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--panel-ink-2) 70%, transparent); }
+.kvr.go:hover span, .kvr.go:focus-visible span { color: var(--pwin); text-decoration-style: solid; }
+.kvr.go:focus-visible { outline: 2px solid var(--gold-deep, #B37A1E); outline-offset: 1px; border-radius: 4px; }
+@media (pointer: coarse) { .kvr { min-height: 44px; padding: 0; align-items: center; } }
+.sheet.settle .fx { white-space: normal; }
+.st-none { margin: 4px 0; font-size: 14px; color: var(--panel-ink-2); }
+
+/* 每家一行：名字能点开看牌点明细 */
+.pay td.who > div { flex-wrap: wrap; row-gap: 2px; }
+.st-tog { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.st-tog.st-static { cursor: default; }
+.st-tog .st-nm { white-space: nowrap; }
+.st-tog .chev { display: inline-grid; place-items: center; width: 18px; height: 18px; color: var(--panel-ink-2); transition: transform .15s; }
+.st-tog .chev svg { width: 14px; height: 14px; }
+.st-tog[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.st-tog:focus-visible { outline: 2px solid var(--gold-deep, #B37A1E); outline-offset: 2px; border-radius: 6px; }
+@media (pointer: coarse) { .st-tog { min-height: 44px; } }
+.pay tr.open td { border-bottom: 0; }
+.pay tr.dt td { border-top: 0; padding: 0 6px 8px 42px; text-align: left; white-space: normal; font: 400 14px/1.35 var(--font); }
+.st-detail { padding: 6px 10px 8px; border-radius: 8px; background: var(--panel-hover); }
+.st-detail .calc-cols { column-gap: 16px; }
+.st-detail h3 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--panel-ink-2); display: flex; justify-content: space-between; }
+.st-detail h3 b { font: 700 15px/1 var(--num); color: var(--panel-ink); }
+.st-detail .fx { font-size: 15px; margin-top: 4px; padding-top: 6px; }
+[data-orient="portrait"] .pay tr.dt td { padding-left: 4px; }
+.pay .rdyline .wtag, .pay .rdyline .youtag, .pay .rdyline .dlrtag { margin-left: 0; }
+/* 竖着的手机：表格不放头像，名字可以折到两行 */
+@media (max-width: 600px) {
+  .pay td.who .av, .pay td.who img { display: none; }
+  .st-tog .st-nm { white-space: normal; }
+  .pay .rdyline { flex-wrap: wrap; row-gap: 3px; }
+  .sheet.settle .pay th, .sheet.settle .pay td { padding-left: 3px; padding-right: 3px; }
+  .sheet.settle .pay td { font-size: 15px; }
+}
+
+/* 每一笔钱：谁付谁 | 式子 | 钱 */
+.sheet.settle .xfer { font-size: 14px; gap: 0; }
+.sheet.settle .xfer li { grid-template-columns: auto minmax(0, 1fr) 2.6em; gap: 10px; padding: 4px 0; border-top: 1px solid var(--panel-line); }
+.sheet.settle .xfer .pr { white-space: nowrap; font-weight: 600; }
+.sheet.settle .xfer .math { color: var(--panel-ink-2); font-family: var(--num); }
+.sheet.settle .xfer b { font-size: 16px; }
+
+/* 规则：从结算页跳过来的那一条高亮 */
+.rt tr.lit td { background: rgba(242, 199, 107, .22); }
+.rt tr.flash td, li.flash, span.flash { animation: rule-flash 1.6s ease-out 1; }
+li.lit, span.lit { background: rgba(242, 199, 107, .22); border-radius: 4px; }
+@keyframes rule-flash { 0%, 30% { background: rgba(242, 199, 107, .7); } 100% { background: rgba(242, 199, 107, .22); } }
+@media (prefers-reduced-motion: reduce) { .rt tr.flash td, li.flash, span.flash { animation: none; } }
+.rt .rn { display: block; }
+.rt .rx { display: block; font-size: 13px; line-height: 1.4; color: var(--ink-2, var(--muted)); font-weight: 400; margin-top: 1px; max-width: 34em; }
 /* 改名（老大 12-12）：首页游客名牌、房间里和牌桌上自己的名字都能点 */
 .home .bar .plate.gname { height: 40px; gap: 8px; padding: 0 14px; margin-right: 6px; border: 0; font: 600 15px var(--font); color: #F7F3E8; cursor: pointer; max-width: 46vw; }
 .home .bar .plate.gname .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -479,3 +577,22 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .set-auto .btn svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
 @media (max-width: 460px) { .top .icons [data-act="autoOn"] { display: none; } }
 @media (min-width: 461px) { .set-auto { display: none; } }
+
+/* 结算弹窗在大屏上放大（老大 12-13 iPad 横屏：弹窗偏小、字偏小）。
+   整张卡用 scale 等比放大（Safari/Chrome 都稳，布局盒按缩小前算，再放大回视口内），
+   宽高上限按放大倍数倒算，保证放大后不出视口；最小的几处说明字另外加大。手机、矮屏笔记本不变，「下一局」仍在第一屏 */
+@media (min-width: 1100px) and (min-height: 640px) and (orientation: landscape) {
+  .veil:has(> .sheet.settle) { --stz: 1.1; }
+}
+@media (min-width: 1280px) and (min-height: 780px) and (orientation: landscape) {
+  .veil:has(> .sheet.settle) { --stz: 1.16; }
+}
+@media (min-width: 1100px) and (min-height: 640px) and (orientation: landscape) {
+  .veil > .sheet.settle {
+    scale: var(--stz, 1);
+    width: min(1040px, calc((100vw - 24px) / var(--stz, 1)));
+    max-height: calc((100dvh - 24px) / var(--stz, 1));
+  }
+  .sheet.settle .st-xfer h3, .sheet.settle .st-detail h3 { font-size: 14px; }
+  .sheet.settle .sh-hand .grp.lab .gl { font-size: 13px; }
+}

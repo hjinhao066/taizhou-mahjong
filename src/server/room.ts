@@ -870,7 +870,7 @@ export class Room {
         seat.timeouts++;
         seat.auto = true;
       }
-      const a = decide(g, s);
+      const a = decide(g, s, this.persona(s)); // 人设只当偏好：每把自己选求胡或做大（ai.ts）
       if (a) act(g, s, a);
       break; // 一次只动一个人，然后重新排
     }
@@ -904,7 +904,7 @@ export class Room {
         const shown = action && this.actInfo(g, action);
         if (!action || act(g, s, action)) {
           this.noteFallback(s, res.error ?? 'aiInvalid');
-          const a = decide(g, s);
+          const a = decide(g, s, this.persona(s)); // 人设只当偏好：每把自己选求胡或做大（ai.ts）
           if (a) act(g, s, a);
         } else {
           this.log(s, shown ?? null, res.reply!.why, res.reply!.whyEn, false);

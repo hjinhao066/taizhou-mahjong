@@ -11,6 +11,7 @@ import { Conn, type Status } from './net';
 import { legendHTML, rulesHTML } from './rules';
 import * as audio from './audio';
 import { tutorialPages } from './tutorial';
+import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
 
 declare const ASSETS: string[]; // 构建时写进页面：assets/ 里实际有的可选图片
 
@@ -520,111 +521,8 @@ function seatsPanel(): string {
     <div class="sh-foot">${foot}</div></section></div>`;
 }
 
-// ---------- 结算 ----------
-function settleSheet(): string {
-  const v = S.view;
-  const g = v.game;
-  const r = g?.result;
-  if (!r) return '';
-  // 这局实际打的人（结算时有人顶替电脑进来，名字、「你」、输赢仍按打这局的人算；dir3 C02）
-  const myRow = S.watch ? -1 : v.playedMe ?? v.me;
-  const nameOf = (s: number) => (v.played?.[s] ? seatName(v.played[s].name) : nameOfSeat(s));
-  const youTag = (s: number) => (s === myRow ? ` <b class="youtag">${esc(t('you'))}</b>` : '');
-  const dlrTag = (s: number) => (s === g.dealer ? ` <b class="dlrtag">${esc(t('dealer'))}</b>` : '');
-  const seatLbl = (s: number) => `${windLabel(windOf(s))} · ${esc(nameOf(s))}${youTag(s)}${dlrTag(s)}`;
-  const L = (k: string) => (lang === 'zh' ? k : '');
-  let head: string, handHtml = '', calc = '';
-  if (r.type === 'draw' || r.winner === null) {
-    head = `<h2>${esc(t('draw'))}</h2><span class="who">${esc(t('drawNote', { n: g.wallTotal ?? 16 }))}</span>`;
-  } else {
-    const w = r.winner;
-    const P = r.players[w];
-    const how = t(('how_' + r.how) as Key);
-    const from = r.how === 'discard' && r.from !== null ? ` · ${esc(t('dealtIn', { who: windLabel(windOf(r.from)) + ' ' + nameOf(r.from) }))}` : '';
-    head = `<h2>${esc(how)}</h2><span class="who">${seatLbl(w)}${from}</span>`;
-    const grp = (ids: number[], cls = '') => `<div class="grp">${ids.map((id) => T(id, cls)).join('')}</div>`;
-    // 按算分用的拆法摆：亮出的组（标吃碰杠）→ 手里的顺子、刻子 → 将 → 花；得放在它顶替的位置，标「当 X」（老大 12-12）
-    const lab = (tiles: string, label: string) => `<div class="grp lab"><span class="gt">${tiles}</span><small class="gl">${esc(label)}</small></div>`;
-    const wildTile = (id: number, as: number) => {
-      const html = T(id, id === r.winTile ? 'win' : '');
-      const note = as === kindOf(id) ? t('g_self') : t('g_as', { t: tileName(as) });
-      return html.replace(/<\/span>$/, `<i class="as">${esc(note)}</i></span>`);
-    };
-    const groups: any[] | undefined = P.groups;
-    if (groups?.length) {
-      const order = (k: string) => (k === 'pair' ? 1 : 0);
-      const hand = groups.slice().sort((a, b) => order(a.kind) - order(b.kind)).map((x) => {
-        const wildAt = new Map<number, number>((x.wild ?? []).map((w: any) => [w.idx, w.as]));
-        const tiles = x.tiles.map((id: number, i: number) => (wildAt.has(i) ? wildTile(id, wildAt.get(i)!) : T(id, id === r.winTile ? 'win' : ''))).join('');
-        return lab(tiles, t(x.kind === 'pair' ? 'g_pair' : x.kind === 'pung' ? 'g_pung' : 'g_chow'));
-      }).join('');
-      const melds = P.melds.map((m: any) => lab(m.tiles.map((id: number) => T(id)).join(''), t(('g_' + m.type) as Key))).join('');
-      const fl = P.flowers?.length ? lab(P.flowers.map((id: number) => T(id, 'nod')).join(''), t('g_flowers', { n: P.flowers.length })) : '';
-      handHtml = `<div class="sh-hand grouped">${melds}${hand}${fl}</div>`;
-    } else {
-      const handIds: number[] = (P.hand ?? []).filter((id: number) => id !== r.winTile);
-      handHtml = `<div class="sh-hand">${P.melds.map((m: any) => grp(m.tiles)).join('')}${handIds.length ? grp(sortTiles(handIds, g.deKind)) : ''}${r.winTile >= 0 && P.hand?.length ? grp([r.winTile], 'win') : ''}</div>`;
-    }
-    const items: Item[] = P.score.items;
-    const kv = (list: [string, number][]) => list.map(([k, n]) => `<span>${esc(k)}</span><span>${n}</span>`).join('');
-    const huList = items.filter((i) => i.hu).map((i) => [itemText(i), i.hu!] as [string, number]);
-    const fanList = items.filter((i) => i.fan).map((i) => [itemText(i), i.fan!] as [string, number]);
-    const sc = P.score;
-    const fx = r.how === 'manguan'
-      ? `${esc(itemText(items[0]))} → <span class="cap">${esc(t('capped'))} ${sc.points}</span>`
-      : `${sc.hu} × 2<sup>${sc.fan}</sup> = ${sc.raw} → <span class="cap">${sc.liezi ? esc(t('capped')) + ' ' : ''}${sc.points}</span>`;
-    calc = `<div class="sh-calc"><div class="calc-cols">
-      <div><h3>${esc(t('huPts'))} <b>${sc.hu}</b></h3><div class="kv">${kv(huList)}</div></div>
-      <div><h3>${esc(t('fanPts'))} <b>${sc.fan}</b></h3><div class="kv">${kv(fanList)}</div></div></div>
-      <div class="fx">${fx}</div></div>`;
-  }
-  // 付款表
-  // 下一局谁准备好了：和服务器开局的判断一致（点了下一局、电脑、掉线的都不挡）；全桌和观战都看得到
-  const isReady = (s: number) => { const x = v.seats[s]; return !!x && (!!v.ready?.[s] || x.bot || !x.online); };
-  // 结算时这个座位换了人（顶替电脑进来的新人）：标签写新人的名字，说的是下一局谁坐这
-  const who = (s: number) => (v.played?.[s]?.moved ? esc(nameOfSeat(s)) + ' ' : '');
-  const readyTag = (s: number) => (v.stage !== 'result' || !v.seats[s] ? '' : isReady(s)
-    ? `<b class="rdytag on">${who(s)}✓ ${esc(t('readyTag'))}</b>` : `<b class="rdytag">${who(s)}${esc(t('waitTag'))}</b>`);
-  // 名字下面第二行：下一局准备了没有；房主还能请电脑离座（不加宽表格）
-  const rdyLine = (s: number, x: any, swapped: boolean) => {
-    const rm = v.host && v.stage === 'result' && x?.bot && !swapped ? `<button type="button" class="rmbot" data-act="removeBot" data-seat="${s}" aria-label="${esc(t('removeAI'))}" title="${esc(t('removeAI'))}">${svg('close')}</button>` : '';
-    const tag = readyTag(s);
-    return tag || rm ? `<span class="rdyline">${tag}${rm}</span>` : '';
-  };
-  const order = [0, 1, 2, 3].map((i) => ((r.winner ?? me()) + i) % 4);
-  const sum = (s: number, kind: string) => r.transfers.filter((x: any) => x.kind === kind && (x.from === s || x.to === s)).reduce((a: number, x: any) => a + (x.to === s ? x.money : -x.money), 0);
-  const rows = order.map((s) => {
-    const P = r.players?.[s];
-    const pts = P ? P.score.points : 0;
-    const note = P && s !== r.winner ? P.score.items.map((i: Item) => `${itemText(i)}${i.hu ? ' ' + i.hu : ''}${i.fan ? ` · ${i.fan}${lang === 'zh' ? '番' : ' Fan'}` : ''}`).join(lang === 'zh' ? '，' : '; ') : '';
-    const tw = sum(s, 'win'), mu = sum(s, 'diff');
-    const x = v.seats[s];
-    const swapped = !!v.played?.[s]?.moved; // 服务器按 pid 判断换没换人，改名不算（复审 2）
-    const av = swapped ? `<span class="av av-txt" aria-hidden="true">${esc(Array.from(nameOf(s))[0] ?? '')}</span>` : avatar(s);
-    return `<tr class="${s === myRow ? 'mine' : ''}${s === r.winner ? ' wr' : ''}"><td class="who"><div>${av}<span>${seatLbl(s)}${s === r.winner ? ` <b class="wtag">${esc(t('winnerTag'))}</b>` : ''}${rdyLine(s, x, swapped)}</span></div></td>
-      <td>${pts}${P?.score.liezi ? ` <small>${esc(t('capped'))}</small>` : ''}</td>
-      <td class="${tw > 0 ? 'pos' : tw < 0 ? 'neg' : ''}">${tw ? fmt(tw) : '—'}</td>
-      <td class="${mu > 0 ? 'pos' : mu < 0 ? 'neg' : ''}">${mu ? fmt(mu) : '—'}</td>
-      <td class="tot ${r.money[s] > 0 ? 'pos' : r.money[s] < 0 ? 'neg' : ''}">${fmt(r.money[s])}</td>
-      <td class="cum">${x && !swapped ? fmt(x.score) : '—'}</td></tr>${note ? `<tr class="nr"><td colspan="6">${esc(note)}</td></tr>` : ''}`;
-  }).join('');
-  const transfers = r.transfers.length ? `<h3>${esc(t('payTitle'))}</h3><ul class="xfer">${r.transfers.map((x: any) => {
-    const calcTxt = x.liezi ? t('payLiezi', { cap: 400 }) : t('payCalc', { base: x.base, d: x.half ? 20 : 10 });
-    return `<li><span>${esc(windShort(windOf(x.from)) + ' ' + nameOf(x.from))} → ${esc(windShort(windOf(x.to)) + ' ' + nameOf(x.to))}</span><span class="muted">${esc(calcTxt)}</span><b>${x.money}</b></li>`;
-  }).join('')}</ul>` : '';
-  const pay = `<div class="sh-pay"><table class="pay"><thead><tr><th>${esc(t('colSeat'))}</th><th>${esc(t('colPoints'))}</th><th>${esc(t('colToWinner'))}</th><th>${esc(t('colMutual'))}</th><th>${esc(t('colTotal'))}</th><th>${esc(t('colScore'))}</th></tr></thead><tbody>${rows}</tbody></table></div>${transfers ? `<div class="sh-xfer">${transfers}</div>` : ''}`;
-  const big = myRow >= 0 ? `<span class="big ${r.money[myRow] >= 0 ? 'pos' : 'neg'}">${fmt(r.money[myRow])}</span>` : '';
-  const ai = aiPanel();
-  const ready = v.ready?.[v.me];
-  const waiting = [0, 1, 2, 3].filter((s) => v.seats[s] && !isReady(s));
-  // 「座位」人人都能开：换座、选座在这里（老大 12-12）；房主另外能请电脑离座
-  const foot = S.watch ? '' : `<button type="button" class="btn ghost sm" data-act="seats">${svg('seats')}${esc(t('seats'))}</button>
-    ${ready ? `<span class="muted">${esc(waiting.length ? t('waitFor', { names: waiting.map(nameOf).join(lang === 'zh' ? '、' : ', ') }) : t('ready'))}</span>` : `<button type="button" class="btn primary" data-act="next">${esc(t('next'))}</button>`}`;
-  void L;
-  return `<div class="veil"><section class="sheet" role="dialog" aria-label="${esc(t('settleTitle'))}">
-    <div class="sh-head">${head}${big}</div>${handHtml}${calc}${pay}${ai}
-    <div class="sh-foot">${S.watch ? ib('exit', t('leaveWatch'), 'leave') : ib('exit', t('leave'), 'leave')}${langBtn()}${foot}</div></section></div>`;
-}
+// ---------- 结算（页面在 settle.ts，老大 12-12 重做） ----------
+initSettle({ S, me, windOf, nameOfSeat, avatar, T, sortTiles, ib, svg, langBtn, aiPanel });
 
 function aiPanel(): string {
   const v = S.view;
@@ -815,7 +713,7 @@ function swapAsk(): string {
     <div class="row"><button type="button" class="btn ghost" data-act="swapNo">${esc(t('swapNo'))}</button><button type="button" class="btn primary" data-act="swapYes">${esc(t('swapYes'))}</button></div></div>`;
 }
 function rulesSheet(): string {
-  return `<div class="veil"><section class="sheet rules" role="dialog" aria-label="${esc(t('rules'))}">
+  return `<div class="veil"><section class="sheet rules" role="dialog" aria-label="${esc(t('rules'))}" data-keep-scroll="rules">
     <div class="sh-head"><h2>${esc(t('rules'))}</h2><span class="head-icons">${langBtn()}${ib('close', t('close'), 'closeOverlay')}</span></div>
     <div class="rules-body"><p><button type="button" class="btn ghost" data-act="tutOpen">${esc(t('tutOpen'))}</button></p>${lang === 'en' ? `<h2>${esc(t('legend'))}</h2>${legendHTML(!noWilds())}` : ''}${rulesHTML(S.view?.tiles === 13 ? 13 : 16, !noWilds())}</div></section></div>`;
 }
@@ -1147,6 +1045,7 @@ function render() {
   if (drag && !inGame) cancelDrag();
   sweepGhosts();
   const restore = keepInputs();
+  const restoreScroll = keepScroll();
   layout();
   const app = $('#app')!;
   let html = '';
@@ -1175,6 +1074,7 @@ function render() {
   // 增量更新，不整页重建（iPad 闪白，老大 12-12）
   morphHTML(app, html);
   restore();
+  restoreScroll();
   placeEmotePick();
   fitTopRow();
   playPending();
@@ -1500,7 +1400,10 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     document.querySelectorAll('.bubble').forEach((b) => b.remove());
     render();
   },
-  rules() { S.overlay = 'rules'; S.emoteAt = -1; render(); },
+  rules() { clearRuleLight(); S.overlay = 'rules'; S.emoteAt = -1; render(); },
+  // 结算页点番名、胡数项：打开规则跳到那一条并高亮（老大 12-12）
+  ruleAt(el) { wantRule(el.dataset.v ?? ''); S.overlay = 'rules'; S.emoteAt = -1; render(); },
+  stToggle(el) { toggleSeat(Number(el.dataset.v)); render(); },
   closeOverlay() { S.overlay = ''; S.emoteAt = -1; S.chiOpen = false; render(); },
   seats() { S.overlay = 'seats'; render(); },
   chat() { S.overlay = S.overlay === 'chat' ? '' : 'chat'; S.emoteAt = -1; render(); },

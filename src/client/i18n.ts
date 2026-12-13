@@ -81,8 +81,8 @@ const zh = {
   diceDeal: '每人抓 4 张，抓 4 轮；庄家跳牌凑 17 张',
   diceDeal13: '每人抓 4 张，抓 3 轮；庄家跳牌拿 2 张，其他人各拿 1 张',
   tilesOpt: '牌数', tiles_16: '16 张（椒江）', tiles_13: '13 张（快速）', tilesTag: '{n} 张',
-  diceDe: '牌墙尾翻得：',
-  diceNoWilds: '无赖子局：不翻得，白板当花',
+  diceDe: '牌墙尾翻得（赖子）：',
+  diceNoWilds: '无赖子局：不翻得（赖子），白板当花',
   wildsOpt: '得（赖子）', wilds_on: '有', wilds_off: '无', noWildsTag: '无赖子',
   diceFlower: '{flower}当花，按东南西北补花',
   skip: '跳过',
@@ -296,7 +296,7 @@ const en: Record<Key, string> = {
   fanPts: 'Fan',
   formula: '{hu} × 2^{fan} = {raw} → rounded up {pts}',
   capped: 'Cap (Liezi)',
-  colSeat: 'Seat', colPoints: 'Points', colToWinner: 'To winner', colMutual: 'Between losers', colTotal: 'This hand', colScore: 'Total',
+  colSeat: 'Seat', colPoints: 'Points', colToWinner: 'To winner', colMutual: 'Mutual', colTotal: 'Hand', colScore: 'Total',
   payTitle: 'Payments between each pair',
   payRow: '{from} → {to}',
   payCalc: '{base} ÷ {d}',
@@ -492,9 +492,9 @@ const ITEM: Record<string, [string, string]> = {
   'pung:exposed': ['明刻', 'Exposed pung'], 'pung:concealed': ['暗刻', 'Concealed pung'], pair: ['将', 'Pair'],
   flower: ['花', 'Flowers'], single: ['单吊', 'Single wait'], closed: ['嵌档', 'Middle wait'], edge: ['靠柄', 'Edge wait'],
   selfDraw: ['自摸', 'Self-draw'], pure: ['清一色', 'Full flush'], mixed: ['混一色', 'Half flush'],
-  allPungs: ['碰碰胡', 'All pungs'], ping: ['平胡', 'All chows'], natural: ['得还原', 'Wild as itself'],
+  allPungs: ['碰碰胡', 'All pungs'], ping: ['平胡', 'All chows'], natural: ['得（赖子）还原', 'Wild as itself'],
   kongBloom: ['杠上开花', 'Win on kong replacement'], robKong: ['抢杠胡', 'Robbing the kong'], lastTile: ['海底捞月', 'Last tile'],
-  bigHook: ['大吊车', 'Big hook (one tile left)'], selfDrawWild: ['自摸得', 'Self-drawn Wild'], fourWinds: ['四风会齐', 'Four winds'],
+  bigHook: ['大吊车', 'Big hook (one tile left)'], selfDrawWild: ['自摸得（赖子）', 'Self-drawn Wild'], fourWinds: ['四风会齐', 'Four winds'],
   base: ['底胡', 'Base'], manguan: ['满贯', 'Four flowers'],
 };
 export function itemText(it: Item): string {
@@ -502,8 +502,8 @@ export function itemText(it: Item): string {
   const L = lang === 'zh' ? 0 : 1;
   const sep = lang === 'zh' ? ' ' : ' · ';
   if (k === 'wilds') {
-    if (!it.n) return lang === 'zh' ? '手里无得' : 'No Wilds in hand';
-    return lang === 'zh' ? `${it.n} 张得` : `${it.n} Wilds in hand`;
+    if (!it.n) return lang === 'zh' ? '手里无得（赖子）' : 'No Wilds in hand';
+    return lang === 'zh' ? `${it.n} 张得（赖子）` : `${it.n} Wilds in hand`;
   }
   if (k === 'flower' || k === 'natural' || k === 'manguan') return `${ITEM[k][L]} ×${it.n ?? 0}`;
   const base = ITEM[k]?.[L] ?? (lang === 'zh' ? it.label : k);
