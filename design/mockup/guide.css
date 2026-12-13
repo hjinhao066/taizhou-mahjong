@@ -1,0 +1,185 @@
+/* 新手指南 / How to play（12-12）
+   深色翡翠面板 + 细金线；左边文字、右边绒面卡片放真牌图例或小练习；底部翻页。
+   尺寸：面板 = min(1100px, 屏宽 − 16) × min(720px, 屏高 − 16)；牌宽 --gw = clamp(24px, min(3.4vw, 7.4vh), 50px)。
+   手机竖拿时整页转 90°（data-rot），所以宽高用 --vw / --vh。 */
+.guide {
+  --gw: clamp(24px, min(3.4vw, 7.4vh), 50px);
+  --g-ink: #F4EEDC; --g-dim: rgba(244, 238, 220, .74); --g-gold: #E6C277; --g-ok: #7BE0A6; --g-bad: #FF9A84;
+  position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(1100px, calc(var(--vw, 100vw) - 16px)); height: min(720px, calc(var(--vh, 100dvh) - 16px));
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--g-ink); border-radius: 20px;
+  background: radial-gradient(120% 90% at 30% 0%, #145A45 0%, #0B3A2D 55%, #062820 100%);
+  box-shadow: 0 0 0 1.5px rgba(230, 194, 119, .75), 0 0 0 100vmax rgba(0, 12, 8, .55), 0 24px 60px rgba(0, 0, 0, .55);
+}
+.guide b { font-weight: 700; color: #FFF6DA; }
+
+/* 顶栏：标签 | 关卡 | 关闭 */
+.g-head { display: flex; align-items: center; gap: 10px; padding: 6px 6px 0 12px; min-height: 52px; }
+.g-tabs { flex: none; display: flex; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, .28); box-shadow: inset 0 0 0 1px rgba(230, 194, 119, .35); }
+.g-tabs button { min-height: 38px; padding: 0 14px; border-radius: 999px; font-size: 15px; color: var(--g-dim); white-space: nowrap; }
+.g-tabs button.on { color: #3A1A06; font-weight: 700; background: linear-gradient(180deg, #FFF0C2, #E9B85A); }
+.g-steps { flex: 1; min-width: 0; display: flex; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.g-steps button { display: flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 8px; border-radius: 999px; color: var(--g-dim); font-size: 14px; white-space: nowrap; }
+.g-steps .num { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: 15px; box-shadow: inset 0 0 0 1.5px rgba(230, 194, 119, .55); }
+.g-steps button.done .num { background: rgba(230, 194, 119, .25); color: var(--g-gold); }
+.g-steps button.on { color: #FFF6DA; font-weight: 700; }
+.g-steps button.on .num { background: linear-gradient(180deg, #FFF0C2, #E9B85A); color: #3A1A06; box-shadow: 0 0 10px rgba(255, 210, 122, .55); }
+.g-head .ib { flex: none; color: var(--g-ink); }
+.g-head .ib::before { background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px rgba(230, 194, 119, .4); }
+
+/* 主体：左文字 40%、右图例 60% */
+.g-main { min-height: 0; padding: 6px 16px 0; }
+.g-body { height: 100%; display: grid; grid-template-columns: minmax(0, 40fr) minmax(0, 60fr); gap: clamp(12px, 2vw, 28px); }
+.g-text { min-height: 0; overflow: auto; overscroll-behavior: contain; align-self: center; max-height: 100%; }
+.g-text h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 clamp(6px, 1.6vh, 14px); font: 400 clamp(21px, 4.6vh, 32px)/1.2 var(--brush); color: #FFE6A6; text-shadow: 0 2px 6px rgba(0, 0, 0, .4); }
+:lang(en) .g-text h2 { font-family: var(--num); font-weight: 700; }
+.g-no { flex: none; display: grid; place-items: center; width: 1.35em; height: 1.35em; border-radius: 50%; font: 700 .7em/1 var(--num); color: #3A1A06; background: linear-gradient(180deg, #FFF0C2, #E9B85A); }
+.g-text ul { margin: 0; padding: 0; list-style: none; display: grid; gap: clamp(4px, 1.2vh, 10px); }
+.g-text li { position: relative; padding-left: 16px; font-size: clamp(14px, 2.9vh, 18px); line-height: 1.45; color: var(--g-dim); }
+.g-text li::before { content: ""; position: absolute; left: 2px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--g-gold); }
+
+.g-art { min-height: 0; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(6px, 1.6vh, 14px);
+  padding: clamp(8px, 2vh, 18px); border-radius: 16px; text-align: center;
+  background: radial-gradient(ellipse at 50% 35%, #2C8A63, #17583F 75%); box-shadow: inset 0 0 0 1px rgba(230, 194, 119, .45), inset 0 2px 14px rgba(0, 0, 0, .35); }
+.g-art .t { --w: var(--gw); margin-bottom: calc(var(--w) * .12); }
+.g-art .t.big { --w: calc(var(--gw) * 1.3); }
+.g-set { display: inline-flex; gap: 1px; vertical-align: middle; }
+.g-gap { background: rgba(255, 255, 255, .08); box-shadow: inset 0 0 0 1.5px rgba(255, 230, 166, .8); border-radius: calc(var(--w) * .12); animation: g-blink 1.4s ease-in-out infinite; }
+.g-gap::before { display: none; }
+@keyframes g-blink { 50% { box-shadow: inset 0 0 0 1.5px rgba(255, 230, 166, .25); } }
+@media (prefers-reduced-motion: reduce) { .g-gap { animation: none; } }
+.g-q { margin: 0; font-size: clamp(14px, 2.8vh, 17px); line-height: 1.4; color: #FFF6DA; max-width: 34em; }
+.g-q.ok { color: var(--g-ok); font-weight: 600; }
+.g-q.bad { color: var(--g-bad); }
+
+/* 第 1 关：手牌分组 + 三张候选 */
+.g-hand { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: clamp(4px, 1.2vh, 10px) clamp(8px, 1.6vw, 18px); }
+.g-grp { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.g-grp figcaption { font-size: 12px; color: rgba(244, 238, 220, .8); white-space: nowrap; }
+.g-grp.need figcaption { color: #FFE6A6; }
+.g-hand.won .g-grp .t { animation: g-pop .4s ease-out both; }
+.g-hand.won .g-grp:nth-child(2) .t { animation-delay: .05s; } .g-hand.won .g-grp:nth-child(3) .t { animation-delay: .1s; }
+.g-hand.won .g-grp:nth-child(4) .t { animation-delay: .15s; } .g-hand.won .g-grp:nth-child(5) .t { animation-delay: .2s; } .g-hand.won .g-grp:nth-child(6) .t { animation-delay: .25s; }
+@keyframes g-pop { 40% { transform: translateY(-18%); } }
+@media (prefers-reduced-motion: reduce) { .g-hand.won .g-grp .t { animation: none; } }
+.g-picks { display: flex; gap: 12px; }
+.g-pick { position: relative; padding: 6px 6px 2px; border-radius: 12px; background: rgba(0, 0, 0, .18); box-shadow: inset 0 0 0 1.5px rgba(230, 194, 119, .5); }
+.g-pick .t { --w: calc(var(--gw) * 1.15); }
+.g-pick:hover { background: rgba(255, 230, 166, .14); }
+.g-pick.bad { box-shadow: inset 0 0 0 2px var(--g-bad); animation: g-shake .3s; }
+.g-pick.ok { box-shadow: inset 0 0 0 2px var(--g-ok); }
+.g-mark { position: absolute; right: -8px; top: -8px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #082A21; }
+.g-pick.ok .g-mark { background: var(--g-ok); } .g-pick.bad .g-mark { background: var(--g-bad); }
+.g-mark svg { width: 15px; height: 15px; }
+@keyframes g-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+/* 第 2 关：打出的牌 + 你的手牌 + 过/吃/碰 */
+.g-claim { display: flex; align-items: flex-end; justify-content: center; gap: clamp(14px, 3vw, 36px); }
+.g-disc, .g-mine { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.g-mine { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; position: relative; padding-top: 18px; }
+.g-mine .g-who { position: absolute; top: 0; left: 0; right: 0; }
+.g-who { font-size: 12px; color: rgba(244, 238, 220, .8); white-space: nowrap; }
+.g-disc .t { box-shadow: 0 0 0 2px #FFD27A, 0 0 16px rgba(255, 210, 122, .6); border-radius: calc(var(--w) * .12); }
+.g-abs { display: flex; gap: 10px; }
+.g-art .ab.g-ab { --h: clamp(40px, 9vh, 50px); min-width: calc(var(--h) * 1.7); height: var(--h); font-size: calc(var(--h) * .46); }
+.g-art .ab.g-ab.bad { box-shadow: inset 0 0 0 2px var(--g-bad), 0 4px 10px rgba(0, 0, 0, .35); animation: g-shake .3s; }
+.g-again { min-height: 44px; padding: 0 20px; border-radius: 999px; font-size: 15px; font-weight: 600; color: #3A1A06; background: linear-gradient(180deg, #FFF0C2, #E9B85A); box-shadow: 0 0 0 1px rgba(120, 70, 14, .7); }
+.g-dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.g-dots li { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, .25); }
+.g-dots li.on { background: #FFD27A; } .g-dots li.done { background: var(--g-ok); }
+.g-kong { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2vh, 14px); }
+.g-eq { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.g-eq > svg { width: 26px; height: 26px; color: #FFE6A6; flex: none; }
+.g-plus { font: 700 22px/1 var(--num); color: #FFE6A6; }
+.g-set.kong { box-shadow: 0 0 0 2px rgba(255, 210, 122, .7); border-radius: 6px; padding: 2px; }
+
+/* 第 3 关：两张小卡 */
+.g-cards { display: grid; gap: clamp(8px, 1.8vh, 14px); width: 100%; }
+.g-card { padding: clamp(6px, 1.4vh, 12px); border-radius: 12px; background: rgba(0, 0, 0, .16); }
+.g-card p { margin: 6px 0 0; font-size: clamp(13px, 2.6vh, 16px); color: #FFF6DA; }
+.g-plate { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: rgba(4, 22, 18, .6); box-shadow: inset 0 0 0 1px rgba(230, 194, 119, .55); }
+.g-plate .av { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; }
+.g-plate b { font-size: 14px; }
+.g-fl { display: inline-flex; align-items: center; gap: 2px; font: 700 13px var(--num); color: #FFE6A6; }
+.g-fl .t { --w: calc(var(--gw) * .62); margin: 0; }
+.g-fl .t::before { display: none; }
+.g-flip { display: inline-flex; flex-direction: column; align-items: center; margin-right: 10px; }
+.g-flip small { font-size: 11px; color: rgba(244, 238, 220, .8); }
+.g-de { position: relative; }
+
+/* 第 4 关：胡数表 */
+.g-tbl { border-collapse: collapse; font-size: clamp(13px, 2.6vh, 16px); }
+.g-tbl th, .g-tbl td { padding: clamp(2px, .7vh, 6px) clamp(6px, 1.2vw, 14px); border-bottom: 1px solid rgba(230, 194, 119, .25); white-space: nowrap; }
+.g-tbl thead th { font-weight: 600; font-size: .86em; color: rgba(244, 238, 220, .8); }
+.g-tbl tbody th { text-align: left; font-weight: 600; color: #FFF6DA; }
+.g-tbl td { font: 700 1.15em/1 var(--num); color: #FFE6A6; text-align: center; }
+.g-tbl td.g-ex { font: inherit; }
+.g-tbl .t { --w: calc(var(--gw) * .72); }
+.g-formula { margin: 0; font: 700 clamp(15px, 3vh, 20px)/1.2 var(--num); color: #FFF6DA; letter-spacing: .02em; }
+:lang(zh-CN) .g-formula { font-family: var(--font); }
+
+/* 第 5 关：付钱例子 */
+.g-pay { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 2vh, 16px); }
+.g-ex-h { margin: 0; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 8px; font-size: clamp(14px, 2.8vh, 17px); color: #FFF6DA; }
+.g-ex-h svg { width: 20px; height: 20px; color: #FFE6A6; }
+.g-ex-h .num { font-size: 1.3em; color: #FFE6A6; }
+.g-pay ol { margin: 0; padding: 0; list-style: none; display: grid; gap: clamp(4px, 1.2vh, 10px); }
+.g-pay li { display: grid; grid-template-columns: 4.5em 22px 4.5em 3em 3.5em; align-items: center; gap: 8px; font-size: clamp(14px, 2.8vh, 17px); }
+.g-pay li svg { width: 20px; height: 20px; color: rgba(255, 230, 166, .8); }
+.g-p { padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, .22); text-align: center; white-space: nowrap; }
+.g-pay li b { font-size: 1.35em; color: #FFE6A6; text-align: right; }
+.g-pay li small { font-size: .82em; color: rgba(244, 238, 220, .8); }
+
+/* 完整规则标签 */
+.g-rules { height: 100%; overflow: auto; overscroll-behavior: contain; padding: 4px 4px 12px; columns: 2 320px; column-gap: 24px; }
+.g-rules details { break-inside: avoid; margin-bottom: 8px; border-radius: 12px; background: rgba(0, 0, 0, .18); box-shadow: inset 0 0 0 1px rgba(230, 194, 119, .3); }
+.g-rules summary { min-height: 44px; display: flex; align-items: center; padding: 0 14px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.g-rules p { margin: 0; padding: 0 14px 12px; font-size: 15px; line-height: 1.5; color: var(--g-dim); }
+
+/* 底栏：上一关（图标）| 下一关（主按钮）；最后一关：看完整规则 + 开始游戏 */
+.g-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px 10px; }
+.g-nav { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--g-ink); background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px rgba(230, 194, 119, .45); }
+.g-nav svg { width: 22px; height: 22px; }
+.g-nav:disabled { opacity: .3; }
+.g-foot .btn { height: 44px; font-size: 20px; padding: 0 24px; }
+.g-next { display: inline-flex; align-items: center; gap: 4px; }
+.g-next svg { width: 20px; height: 20px; }
+.g-end { display: flex; gap: 10px; }
+.g-foot .btn.ghost { color: #F7F3E8; box-shadow: inset 0 0 0 1.5px rgba(242, 199, 107, .7); background: rgba(4, 36, 20, .45); }
+:lang(en) .g-foot .btn, :lang(en) .g-again { font-family: var(--num); font-weight: 700; letter-spacing: .03em; }
+
+/* 窄屏（手机横屏）：关卡只显示数字，当前那关带名字 */
+@media (max-width: 900px) {
+  .g-steps button:not(.on) span { display: none; }
+  .g-steps button { padding: 0 4px; }
+  .g-tabs button { padding: 0 10px; font-size: 14px; }
+}
+/* 竖屏（iPad 竖拿等）：上下排 */
+[data-orient="portrait"] .g-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+[data-orient="portrait"] .guide { --gw: clamp(24px, min(6.4vw, 4.6vh), 50px); }
+
+/* 首页：开始游戏旁边的次级按钮 */
+.home .go-row { display: flex; gap: 10px; }
+.home .go-row .btn.primary { flex: 1; min-width: 0; }
+.home .btn.guide-btn { flex: none; padding: 0 clamp(14px, 2vw, 22px); font-size: clamp(17px, 3.6vh, 22px); color: #FCEBB8;
+  background: rgba(4, 22, 18, .55); box-shadow: inset 0 0 0 1.5px rgba(233, 196, 110, .8); }
+.home .btn.guide-btn:hover { background: rgba(233, 196, 110, .16); }
+:lang(en) .g-art .ab { font-family: var(--num); font-weight: 700; letter-spacing: .03em; }
+/* 大屏放大：字号跟着牌宽 --gw 走，iPad、笔记本不留大块空白 */
+.guide { --gw: clamp(24px, min(4.2vw, 7.4vh), 60px); --gf: clamp(14px, calc(var(--gw) * .46), 23px); }
+.g-text h2 { font-size: clamp(21px, calc(var(--gw) * .78), 40px); }
+.g-text li { font-size: clamp(14px, calc(var(--gw) * .44), 22px); }
+.g-q, .g-card p, .g-ex-h, .g-pay li, .g-tbl { font-size: var(--gf); }
+.g-grp figcaption, .g-who, .g-flip small { font-size: clamp(12px, calc(var(--gw) * .3), 16px); }
+.g-pay li { grid-template-columns: 4.5em 1.2em 4.5em 3em 3.5em; }
+.g-pay li svg, .g-ex-h svg { width: 1.2em; height: 1.2em; }
+.g-text h2 { text-wrap: balance; }
+.g-text li, .g-q, .g-card p { text-wrap: pretty; }
+.g-tabs button, .g-steps button { font-size: clamp(14px, calc(var(--gw) * .3), 17px); }
+.g-tabs { padding: 2px; }
+.g-tabs button { min-height: 44px; }
+.g-rules { columns: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px 20px; align-content: start; }
+.g-rules details { margin: 0; }
+.g-pick { min-width: 48px; min-height: 48px; display: inline-grid; place-items: center; }
+.g-art .ab.g-ab { --h: clamp(44px, 9vh, 52px); }

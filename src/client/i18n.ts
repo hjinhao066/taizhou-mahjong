@@ -1,0 +1,509 @@
+// 界面文字只从这里出（WA9）：中英两份，键一一对应；测试会检查两边键一样、英文里没有汉字。
+import { EMOTES, PHRASES, PHRASES_EN } from '../engine/chat';
+
+export type Lang = 'zh' | 'en';
+
+const zh = {
+  title: '台州椒江麻将',
+  langToggle: 'English',
+  langToggleAria: '切换到英文',
+  nickname: '昵称',
+  nicknamePh: '起个名字',
+  create: '开房间',
+  join: '加入',
+  roomCode: '房间号',
+  rules: '规则和算分',
+  leave: '离开牌桌',
+  leaveWatch: '离开观战',
+  close: '关闭',
+  chat: '快捷语',
+  sound: '声音',
+  soundOn: '打开打牌声音',
+  soundOff: '关掉打牌声音',
+  mute: '静音',
+  unmute: '取消静音',
+  mutedBadge: '已静音',
+  throwAt: '对{name}扔表情',
+  you: '你',
+  host: '房主',
+  dealer: '庄家',
+  offline: '掉线',
+  auto: '托管中', timeLeft: '剩余秒数', autoOn: '托管', handVoid: '等你太久，这局已结束', voidWarn: '再不出牌这局就结束了（{n} 秒）',
+  empty: '空位',
+  waitingJoin: '等人加入',
+  addAI: '加电脑',
+  removeAI: '请走电脑',
+  model: '模型',
+  persona: '性格',
+  passcode: '口令',
+  passcodePh: '房主口令',
+  unlock: '解锁付费模型',
+  unlocked: '付费模型已解锁',
+  needPassTag: '要口令',
+  noKeyTag: '未配置',
+  invite: '复制邀请链接',
+  watchLink: '复制观战链接',
+  copied: '已复制',
+  start: '开始',
+  waitHost: '等房主开始',
+  needFour: '坐满 4 人才能开始',
+  seats: '座位',
+  room: '房间 {code}',
+  hand: '第 {n} 局',
+  lobby: '准备',
+  wallLeft: '余',
+  wallTitle: '牌墙剩余',
+  wallAria: '牌墙余 {n} 张',
+  watching: '观战中',
+  watchers: '{n} 人在看',
+  turnOf: '轮到{wind}家',
+  yourTurn: '轮到你出牌：双击一张牌，或把它拖到桌子中间',
+  dropTip: '松手打出',
+  actDiscard: '打出',
+  leaveConfirm: '这局还没打完，离开后由电脑替你打。确定离开？',
+  claimHint: '{who}打出 {tile}',
+  robHint: '{who}补杠 {tile}，可以抢杠',
+  waitOthers: '等别人选',
+  reconnecting: '连接断了，正在重连…',
+  connecting: '连接中…',
+  // 动作
+  chi: '吃', peng: '碰', gang: '杠', hu: '胡', pass: '过',
+  chiAria: '吃 {tiles}',
+  claimFrom: '{who}打出 {tile}', robFrom: '{who}补杠 {tile}', relL: '上家', relO: '对家', relR: '下家', chiBack: '返回',
+  gangAria: '杠 {tile}',
+  discardAria: '打出 {tile}',
+  // 开局
+  diceTitle: '掷骰开牌',
+  diceDealer: '{wind}家（庄）掷出 {a} + {b} = {n}',
+  diceCount: '从庄家数到第 {n} 家：{wind}家',
+  diceSecond: '{wind}家再掷 {a} + {b} = {s}',
+  diceOpen: '在{wind}家门前从右数 {n} + {s} = {t} 墩开口',
+  diceDeal: '每人抓 4 张，抓 4 轮；庄家跳牌凑 17 张',
+  diceDeal13: '每人抓 4 张，抓 3 轮；庄家跳牌拿 2 张，其他人各拿 1 张',
+  tilesOpt: '牌数', tiles_16: '16 张（椒江）', tiles_13: '13 张（快速）', tilesTag: '{n} 张',
+  diceDe: '牌墙尾翻得：',
+  diceNoWilds: '无赖子局：不翻得，白板当花',
+  wildsOpt: '得（赖子）', wilds_on: '有', wilds_off: '无', noWildsTag: '无赖子',
+  diceFlower: '{flower}当花，按东南西北补花',
+  skip: '跳过',
+  // 结算
+  settleTitle: '本局结算',
+  draw: '流局',
+  drawNote: '牌墙剩 {n} 张没人胡，不算分，下家做庄',
+  how_zimo: '自摸', how_discard: '胡', how_rob: '抢杠胡', how_manguan: '满贯',
+  dealtIn: '{who}点炮',
+  huPts: '胡数',
+  fanPts: '番数',
+  formula: '{hu} × 2^{fan} = {raw} → 进位 {pts}',
+  capped: '劣子',
+  colSeat: '座位', colPoints: '牌点', colToWinner: '付胡家', colMutual: '互算', colTotal: '本局', colScore: '累计',
+  payTitle: '每两家之间',
+  payRow: '{from} → {to}',
+  payCalc: '{base} ÷ {d}',
+  payLiezi: '劣子 {cap} ÷ 10',
+  winnerTag: '胡',
+  g_chi: '吃', g_peng: '碰', g_mgang: '明杠', g_agang: '暗杠', g_bgang: '补杠',
+  g_chow: '顺子', g_pung: '刻子', g_pair: '将', g_flowers: '花 ×{n}', g_as: '当 {t}', g_self: '还原',
+  queuedNote: '这局打完你就入座',
+  joinedNote: '{name} 加入了',
+  readyTag: '已准备',
+  waitTag: '等待中',
+  waitFor: '还在等：{names}',
+  next: '下一局',
+  ready: '已准备，等别人',
+  aiTitle: '电脑玩家这局用量',
+  aiCalls: '{n} 次调用',
+  aiTokens: '输入 {i} / 输出 {o} token',
+  aiCost: '约 ${c}',
+  aiFallbacks: '{n} 次换规则机器人',
+  aiMs: '平均 {ms} 毫秒',
+  aiLogTitle: '电脑每步理由',
+  aiFree: '规则机器人，不花钱',
+  history: '历史',
+  // 规则页
+  legend: '牌面说明',
+  wildIs: '得（赖子）：{tile}',
+  // 错误
+  err_notInRoom: '你已经不在这个房间了',
+  err_notStarted: '这局还没开始',
+  err_hostOnly: '只有房主能操作',
+  err_notDuringHand: '打牌中不能改座位，等这局打完',
+  err_noSeat: '这个位置有人了',
+  err_notBot: '这个位置不是电脑',
+  err_noModel: '没有这个模型',
+  err_needPass: '付费模型要先输房主口令',
+  err_noKey: '这个模型还没配置密钥',
+  err_noPersona: '没有这个性格',
+  err_passLocked: '口令错太多次，10 分钟后再试',
+  err_badPass: '口令不对',
+  err_started: '已经开始了',
+  err_needPlayers: '坐满 4 人才能开始',
+  err_emptyName: '名字不能为空',
+  err_noPhrase: '没有这句快捷语',
+  err_tooFast: '慢一点，3 秒一句',
+  err_noEmote: '没有这个表情',
+  err_noTarget: '扔给谁？',
+  err_unknown: '看不懂这个操作',
+  err_full: '房间满了',
+  err_noRoom: '房间不存在或已经关了',
+  err_left: '你已经离开这个房间',
+  err_server: '服务器出错了，再试一次',
+  err_handOver: '这局已经结束',
+  err_notYourTurn: '还没轮到你',
+  err_cantHu: '这手牌还不能胡',
+  err_playOnly: '现在只能出牌',
+  err_notWaiting: '现在不用你选',
+  err_alreadyChosen: '已经选过了',
+  err_cantPeng: '不能碰',
+  err_cantGang: '不能杠',
+  err_cantChi: '不能吃',
+  err_claimOnly: '现在只能吃碰杠胡或过',
+  err_chiBan: '刚吃进的牌这一轮不能打',
+  err_noTile: '手里没有这张牌',
+  err_badCode: '房间号是 5 位数字',
+  err_copy: '复制失败，请手动复制地址栏',
+  // 电脑换规则机器人的原因
+  fb_aiTimeout: '模型超时',
+  fb_aiError: '模型出错',
+  fb_aiInvalid: '模型答非所问',
+  fb_aiNoKey: '没有密钥',
+  fb_aiBudget: '今天的额度用完了',
+  fb_ruleBot: '规则机器人',
+  fbTag: '换规则机器人',
+  quickStart: '开始游戏',
+  joinRoom: '加入房间',
+  emptyAuto: '开始时电脑补上',
+  pace: '电脑出牌',
+  pace_slow: '慢', pace_normal: '中', pace_fast: '快',
+  rename: '改名字',
+  musicOn: '打开背景音乐', musicOff: '关掉背景音乐',
+  autoNote: '当前由电脑托管中', unauto: '我自己打',
+  pub: '牌面', pubTip: '明面牌点：亮出来的碰、明杠和花（暗杠、手里的不算）',
+  hintOff: '不再提示',
+  tutTitle: '新手教程', tutOff: '下次不再显示', tutNext: '下一步', tutPrev: '上一步', tutSkip: '跳过', tutDone: '开始玩', tutOpen: '看新手教程',
+  acctEntry: '登录 / 注册', login: '登录', register: '注册', acctName: '用户名', acctPw: '密码',
+  acctNameHint: '3–16 个字，字母、数字、汉字都行', acctPwHint: '至少 6 位',
+  pwRemember: '请自己记住密码：不用邮箱，忘了没法找回。',
+  myRecord: '我的战绩', totalScore: '累计积分', statGames: '对局', statWins: '胡牌', statZimo: '自摸', statBest: '最大一把',
+  logout: '退出登录', changePw: '改密码', oldPw: '旧密码', newPw: '新密码', pwChanged: '密码改好了，其他设备要重新登录',
+  histEmpty: '还没有对局记录。登录后打完一局就会记在这里。',
+  hTime: '时间', hRoom: '房间', hTiles: '牌数', hSeat: '座位', hResult: '结果', hNet: '输赢', hMates: '同桌',
+  resWin: '胡', resZimo: '自摸', resLose: '没胡', botTag: '电脑', pagePrev: '上一页', pageNext: '下一页', pageOf: '第 {p} / {n} 页',
+  err_nameLen: '用户名要 3–16 个字', err_nameChars: '用户名只能用字母、数字、汉字、_ 和 -', err_nameReserved: '这个名字不能用，换一个',
+  err_nameTaken: '这个名字已经有人用了', err_pwLen: '密码要 6–64 位', err_badLogin: '用户名或密码不对',
+  err_locked: '输错太多次，{m} 分钟后再试', err_badOld: '旧密码不对', err_noSession: '登录过期了，请重新登录',
+  err_regLimit: '注册太频繁，过一会再试', err_net: '网络不通，稍后再试', err_accountName: '登录后用账号名，不能改名',
+  settings: '设置', setTable: '桌面', setTiles: '牌面', setLang: '语言',
+  skin_jade: '翡翠', skin_night: '蓝夜', skin_autumn: '秋韵', skin_purple: '紫夜',
+  fin_ivory: '象牙', fin_pearl: '玉髓贝母', fin_porcelain: '青花瓷',
+  tenpai: '听牌', tenpaiTip: '已经听牌：再来一张就能胡',
+  rotateTitle: '请把手机横过来', rotateBody: '这个游戏横屏玩，牌更大、看得更清楚。', rotateKeep: '先竖着看',
+  diceFlash: '{wind}家 {name} 坐庄，开牌',
+  renamePrompt: '新名字（最多 16 个字）', renameSave: '保存', renameDone: '名字改好了', err_guestLen: '名字要 1–16 个字', err_renameLimit: '今天改名次数用完了，明天再改', renameAcctNote: '账号名 3–16 个字，一天最多改 3 次；登录也用新名字',
+  bn_chi: '吃', bn_peng: '碰', bn_gang: '杠', bn_agang: '暗杠', bn_bgang: '补杠', bn_hu: '胡', bn_zimo: '自摸', bn_liuju: '流局',
+};
+export type Key = keyof typeof zh;
+
+const en: Record<Key, string> = {
+  title: 'Taizhou Jiaojiang Mahjong',
+  langToggle: '中文',
+  langToggleAria: 'Switch to Chinese',
+  nickname: 'Nickname',
+  nicknamePh: 'Your name',
+  create: 'New room',
+  join: 'Join',
+  roomCode: 'Room code',
+  rules: 'Rules & scoring',
+  leave: 'Leave table',
+  leaveWatch: 'Stop watching',
+  close: 'Close',
+  chat: 'Quick chat',
+  sound: 'Sound',
+  soundOn: 'Game sounds on',
+  soundOff: 'Game sounds off',
+  mute: 'Mute',
+  unmute: 'Unmute',
+  mutedBadge: 'Muted',
+  throwAt: 'Throw an emote at {name}',
+  you: 'You',
+  host: 'Host',
+  dealer: 'Dealer',
+  offline: 'Offline',
+  auto: 'Auto', timeLeft: 'Seconds left', autoOn: 'Auto-play', handVoid: 'Hand ended — you were away too long', voidWarn: 'Play now or this hand ends ({n}s)',
+  empty: 'Empty',
+  waitingJoin: 'Waiting for a player',
+  addAI: 'Add AI',
+  removeAI: 'Remove AI',
+  model: 'Model',
+  persona: 'Personality',
+  passcode: 'Passcode',
+  passcodePh: 'Host passcode',
+  unlock: 'Unlock paid models',
+  unlocked: 'Paid models unlocked',
+  needPassTag: 'passcode',
+  noKeyTag: 'not set up',
+  invite: 'Copy invite link',
+  watchLink: 'Copy spectator link',
+  copied: 'Copied',
+  start: 'Start',
+  waitHost: 'Waiting for the host to start',
+  needFour: 'Fill all 4 seats to start',
+  seats: 'Seats',
+  room: 'Room {code}',
+  hand: 'Hand {n}',
+  lobby: 'Lobby',
+  wallLeft: 'Left',
+  wallTitle: 'Tiles left in wall',
+  wallAria: '{n} tiles left in the wall',
+  watching: 'Spectating',
+  watchers: '{n} watching',
+  turnOf: "{wind}'s turn",
+  yourTurn: 'Your turn: double-tap a tile, or drag it to the middle of the table',
+  dropTip: 'Release to discard',
+  actDiscard: 'Discard',
+  leaveConfirm: 'The hand is not over. The AI will play for you after you leave. Leave?',
+  claimHint: '{who} discarded {tile}',
+  robHint: '{who} is adding a kong with {tile}; you can rob it',
+  waitOthers: 'Waiting for others',
+  reconnecting: 'Connection lost, reconnecting…',
+  connecting: 'Connecting…',
+  chi: 'Chow', peng: 'Pung', gang: 'Kong', hu: 'Win', pass: 'Pass',
+  chiAria: 'Chow {tiles}',
+  claimFrom: '{who} discarded {tile}', robFrom: '{who} added a kong: {tile}', relL: 'Left player', relO: 'Opposite player', relR: 'Right player', chiBack: 'Back',
+  gangAria: 'Kong {tile}',
+  discardAria: 'Discard {tile}',
+  diceTitle: 'Dice and opening the wall',
+  diceDealer: '{wind} (Dealer) rolls {a} + {b} = {n}',
+  diceCount: 'Count {n} seats from the Dealer: {wind}',
+  diceSecond: '{wind} rolls {a} + {b} = {s}',
+  diceOpen: "Open the wall {n} + {s} = {t} stacks from the right of {wind}'s wall",
+  diceDeal: 'Everyone takes 4 tiles, 4 rounds; the Dealer jumps one stack for a 17th tile',
+  diceDeal13: 'Everyone takes 4 tiles, 3 rounds; the Dealer jumps for 2, the others take 1 each',
+  tilesOpt: 'Tiles', tiles_16: '16 tiles (Jiaojiang)', tiles_13: '13 tiles (quick)', tilesTag: '{n} tiles',
+  diceDe: 'Wild (De) flipped from the tail:',
+  diceNoWilds: 'No-wilds hand: no Wild is flipped; White Dragons are flowers',
+  wildsOpt: 'Wilds (De)', wilds_on: 'On', wilds_off: 'Off', noWildsTag: 'No wilds',
+  diceFlower: '{flower} is the flower; flowers are replaced in East, South, West, North order',
+  skip: 'Skip',
+  settleTitle: 'Hand result',
+  draw: 'Draw',
+  drawNote: 'No one won before the last {n} tiles. No score; the next seat deals.',
+  how_zimo: 'Self-draw', how_discard: 'Win', how_rob: 'Robbing the kong', how_manguan: 'Four flowers',
+  dealtIn: 'Deal-in by {who}',
+  huPts: 'Hu points',
+  fanPts: 'Fan',
+  formula: '{hu} × 2^{fan} = {raw} → rounded up {pts}',
+  capped: 'Cap (Liezi)',
+  colSeat: 'Seat', colPoints: 'Points', colToWinner: 'To winner', colMutual: 'Between losers', colTotal: 'This hand', colScore: 'Total',
+  payTitle: 'Payments between each pair',
+  payRow: '{from} → {to}',
+  payCalc: '{base} ÷ {d}',
+  payLiezi: 'Cap {cap} ÷ 10',
+  winnerTag: 'Win',
+  g_chi: 'Chow', g_peng: 'Pung', g_mgang: 'Kong', g_agang: 'Concealed Kong', g_bgang: 'Added Kong',
+  g_chow: 'Chow', g_pung: 'Pung', g_pair: 'Pair', g_flowers: 'Flowers ×{n}', g_as: 'as {t}', g_self: 'as itself',
+  queuedNote: "You'll join next hand",
+  joinedNote: '{name} joined',
+  readyTag: 'Ready',
+  waitTag: 'Waiting',
+  waitFor: 'Waiting for {names}',
+  next: 'Next hand',
+  ready: 'Ready, waiting for others',
+  aiTitle: 'AI usage this hand',
+  aiCalls: '{n} calls',
+  aiTokens: '{i} in / {o} out tokens',
+  aiCost: '≈ ${c}',
+  aiFallbacks: '{n} fallbacks to the rule bot',
+  aiMs: 'avg {ms} ms',
+  aiLogTitle: 'AI reasons for each move',
+  aiFree: 'Rule bot, free',
+  history: 'History',
+  legend: 'Tile legend',
+  wildIs: 'Wild (De): {tile}',
+  err_notInRoom: 'You are no longer in this room',
+  err_notStarted: 'The hand has not started',
+  err_hostOnly: 'Only the host can do that',
+  err_notDuringHand: 'Seats can only change between hands',
+  err_noSeat: 'That seat is taken',
+  err_notBot: 'That seat is not an AI',
+  err_noModel: 'Unknown model',
+  err_needPass: 'Enter the host passcode to use paid models',
+  err_noKey: 'This model has no API key set up',
+  err_noPersona: 'Unknown personality',
+  err_passLocked: 'Too many wrong tries. Try again in 10 minutes',
+  err_badPass: 'Wrong passcode',
+  err_started: 'Already started',
+  err_needPlayers: 'Fill all 4 seats to start',
+  err_emptyName: 'Name cannot be empty',
+  err_noPhrase: 'Unknown phrase',
+  err_tooFast: 'Slow down: one message every 3 seconds',
+  err_noEmote: 'Unknown emote',
+  err_noTarget: 'Throw it at whom?',
+  err_unknown: 'Unknown action',
+  err_full: 'The room is full',
+  err_noRoom: 'This room does not exist or has closed',
+  err_left: 'You have left this room',
+  err_server: 'Server error, please try again',
+  err_handOver: 'This hand is over',
+  err_notYourTurn: 'Not your turn yet',
+  err_cantHu: 'This hand cannot win yet',
+  err_playOnly: 'You can only discard now',
+  err_notWaiting: 'Nothing to choose right now',
+  err_alreadyChosen: 'Already chosen',
+  err_cantPeng: 'Cannot Pung',
+  err_cantGang: 'Cannot Kong',
+  err_cantChi: 'Cannot Chow',
+  err_claimOnly: 'Choose Chow, Pung, Kong, Win or Pass',
+  err_chiBan: 'You cannot discard the tile you just chowed',
+  err_noTile: 'You do not have that tile',
+  err_badCode: 'Room codes are 5 digits',
+  err_copy: 'Copy failed; copy the address bar instead',
+  fb_aiTimeout: 'model timed out',
+  fb_aiError: 'model error',
+  fb_aiInvalid: 'invalid answer',
+  fb_aiNoKey: 'no API key',
+  fb_aiBudget: "today's budget is used up",
+  fb_ruleBot: 'rule bot',
+  fbTag: 'rule bot took over',
+  quickStart: 'Play now',
+  joinRoom: 'Join a room',
+  emptyAuto: 'AI joins on start',
+  pace: 'AI speed',
+  pace_slow: 'Slow', pace_normal: 'Normal', pace_fast: 'Fast',
+  rename: 'Change name',
+  musicOn: 'Music on', musicOff: 'Music off',
+  autoNote: 'The computer is playing for you', unauto: 'I\'ll play',
+  pub: 'Open', pubTip: 'Open points: exposed pungs, kongs and flowers (concealed ones not counted)',
+  hintOff: "Don't show again",
+  tutTitle: 'Quick guide', tutOff: "Don't show this again", tutNext: 'Next', tutPrev: 'Back', tutSkip: 'Skip', tutDone: "Let's play", tutOpen: 'Open the quick guide',
+  acctEntry: 'Log in / Sign up', login: 'Log in', register: 'Sign up', acctName: 'Username', acctPw: 'Password',
+  acctNameHint: '3–16 letters or numbers', acctPwHint: 'At least 6 characters',
+  pwRemember: 'Remember your password yourself: there is no email, so it cannot be recovered.',
+  myRecord: 'My record', totalScore: 'Total score', statGames: 'Hands', statWins: 'Wins', statZimo: 'Self-draws', statBest: 'Best hand',
+  logout: 'Log out', changePw: 'Change password', oldPw: 'Current password', newPw: 'New password', pwChanged: 'Password changed. Other devices need to log in again.',
+  histEmpty: 'No hands yet. Finish a hand while logged in and it shows up here.',
+  hTime: 'Time', hRoom: 'Room', hTiles: 'Tiles', hSeat: 'Seat', hResult: 'Result', hNet: 'Net', hMates: 'Table',
+  resWin: 'Won', resZimo: 'Self-draw', resLose: '—', botTag: 'CPU', pagePrev: 'Previous page', pageNext: 'Next page', pageOf: 'Page {p} of {n}',
+  err_nameLen: 'Usernames are 3–16 characters', err_nameChars: 'Use only letters, numbers, _ and -', err_nameReserved: "That name isn't allowed. Try another.",
+  err_nameTaken: 'That name is taken', err_pwLen: 'Passwords are 6–64 characters', err_badLogin: 'Wrong username or password',
+  err_locked: 'Too many tries. Try again in {m} min.', err_badOld: 'Current password is wrong', err_noSession: 'Session expired. Please log in again.',
+  err_regLimit: 'Too many sign-ups. Try again later.', err_net: "Can't reach the server. Try again later.", err_accountName: 'Logged-in players use their account name',
+  settings: 'Settings', setTable: 'Table', setTiles: 'Tiles', setLang: 'Language',
+  skin_jade: 'Jade', skin_night: 'Night', skin_autumn: 'Autumn', skin_purple: 'Violet',
+  fin_ivory: 'Ivory', fin_pearl: 'Pearl', fin_porcelain: 'Porcelain',
+  tenpai: 'Ready', tenpaiTip: 'Ready: one tile away from winning',
+  rotateTitle: 'Turn your phone sideways', rotateBody: 'This game plays in landscape: bigger tiles, easier to read.', rotateKeep: 'Stay in portrait',
+  diceFlash: '{wind} {name} deals',
+  renamePrompt: 'New name (up to 16 characters)', renameSave: 'Save', renameDone: 'Name changed', err_guestLen: 'Names are 1–16 characters', err_renameLimit: 'No more name changes today. Try tomorrow.', renameAcctNote: 'Usernames are 3–16 characters, up to 3 changes a day; you log in with the new name',
+  bn_chi: 'Chow', bn_peng: 'Pung', bn_gang: 'Kong', bn_agang: 'Kong', bn_bgang: 'Kong', bn_hu: 'Win', bn_zimo: 'Self-draw', bn_liuju: 'Draw',
+};
+
+export const DICT: Record<Lang, Record<Key, string>> = { zh, en };
+
+// ---------- 语言选择：自己点过的 > 链接里的 lang > 浏览器 ----------
+const LS = 'mj-lang';
+export function detectLang(): Lang {
+  try {
+    const saved = localStorage.getItem(LS);
+    if (saved === 'zh' || saved === 'en') return saved;
+  } catch { /* 隐私模式 */ }
+  const q = new URLSearchParams(location.search).get('lang');
+  if (q === 'zh' || q === 'en') return q;
+  return /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en';
+}
+export let lang: Lang = 'zh';
+export function setLang(l: Lang, remember = false) {
+  lang = l;
+  document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+  if (remember) try { localStorage.setItem(LS, l); } catch { /* 忽略 */ }
+}
+
+export function t(k: Key, vars?: Record<string, string | number>): string {
+  let s = DICT[lang][k] ?? k;
+  if (vars) for (const [a, b] of Object.entries(vars)) s = s.split('{' + a + '}').join(String(b));
+  return s;
+}
+export function errText(code: string): string {
+  const k = ('err_' + code) as Key;
+  return k in zh ? t(k) : t('err_unknown');
+}
+
+// ---------- 牌名、风、术语 ----------
+const NUM = '一二三四五六七八九';
+const HONOR_ZH = ['东风', '南风', '西风', '北风', '红中', '发财', '白板'];
+const HONOR_EN = ['East', 'South', 'West', 'North', 'Red', 'Green', 'White'];
+/** 牌面代码（设计会话的文件名）：m 万、s 条、p 筒；we ws ww wn；dr dg dw */
+export function code(k: number): string {
+  if (k < 9) return 'm' + (k + 1);
+  if (k < 18) return 's' + (k - 8);
+  if (k < 27) return 'p' + (k - 17);
+  return ['we', 'ws', 'ww', 'wn', 'dr', 'dg', 'dw'][k - 27];
+}
+/** 英文牌名用角标同一套：3C=三万、3B=三条、3D=三筒 */
+export function tileName(k: number): string {
+  if (k < 0) return '';
+  if (lang === 'zh') return k < 27 ? NUM[k % 9] + '万条筒'[Math.floor(k / 9)] : HONOR_ZH[k - 27];
+  return k < 27 ? (k % 9) + 1 + 'CBD'[Math.floor(k / 9)] : HONOR_EN[k - 27];
+}
+const WIND_ZH = '东南西北';
+const WIND_EN = ['East', 'South', 'West', 'North'];
+/** 座位风：中文「南」，英文「南 South」（风字保留，规则允许） */
+export function windLabel(w: number): string {
+  return lang === 'zh' ? WIND_ZH[w] : WIND_ZH[w] + ' ' + WIND_EN[w];
+}
+export function windShort(w: number): string { return WIND_ZH[w]; }
+export function windWord(w: number): string { return lang === 'zh' ? WIND_ZH[w] : WIND_EN[w]; }
+
+const BOT_EN: Record<string, string> = { 阿福: 'Ah Fu', 阿旺: 'Ah Wang', 小玲: 'Xiao Ling', 老林: 'Lao Lin' };
+/** 电脑和默认名字按语言显示；玩家自己起的名字原样 */
+export function seatName(name: string): string {
+  if (lang === 'zh') return name;
+  if (Object.hasOwn(BOT_EN, name)) return BOT_EN[name]; // 不读原型上的 constructor、toString（dir3 13）
+  let m = /^电脑(\d)$/.exec(name);
+  if (m) return 'CPU ' + m[1];
+  m = /^玩家(\d+)$/.exec(name);
+  if (m) return 'Player ' + m[1];
+  return name;
+}
+
+const PERSONA_EN: Record<string, string> = { 稳健老手: 'Steady veteran', 激进赌徒: 'Bold gambler', 话痨阿姨: 'Chatty auntie', 冷面高手: 'Stone-faced pro' };
+export function personaLabel(p: string): string { return lang === 'zh' ? p : PERSONA_EN[p] ?? p; }
+
+export function modelLabel(id: string, label: string): string {
+  if (lang === 'zh') return label;
+  if (id === 'rule') return 'Rule bot';
+  if (id === 'deepseek') return 'DeepSeek (official)';
+  if (id === 'minimax') return 'MiniMax (official)';
+  return label.replace('（OpenRouter）', ' (OpenRouter)').replace(/[（]/g, ' (').replace(/[）]/g, ')');
+}
+
+export function phrase(i: number): string { return (lang === 'zh' ? PHRASES : PHRASES_EN)[i] ?? ''; }
+export function emoteLabel(i: number): string { const e = EMOTES[i]; return e ? (lang === 'zh' ? e.label : e.en) : ''; }
+
+// ---------- 算分项 ----------
+export interface Item { label: string; k?: string; t?: number; n?: number; why?: string; hu?: number; fan?: number }
+const ITEM: Record<string, [string, string]> = {
+  'meld:peng': ['碰', 'Pung'], 'meld:chi': ['吃', 'Chow'], 'meld:mgang': ['明杠', 'Exposed kong'],
+  'meld:bgang': ['补杠', 'Added kong'], 'meld:agang': ['暗杠', 'Concealed kong'],
+  'pung:exposed': ['明刻', 'Exposed pung'], 'pung:concealed': ['暗刻', 'Concealed pung'], pair: ['将', 'Pair'],
+  flower: ['花', 'Flowers'], single: ['单吊', 'Single wait'], closed: ['嵌档', 'Middle wait'], edge: ['靠柄', 'Edge wait'],
+  selfDraw: ['自摸', 'Self-draw'], pure: ['清一色', 'Full flush'], mixed: ['混一色', 'Half flush'],
+  allPungs: ['碰碰胡', 'All pungs'], ping: ['平胡', 'All chows'], natural: ['得还原', 'Wild as itself'],
+  kongBloom: ['杠上开花', 'Win on kong replacement'], robKong: ['抢杠胡', 'Robbing the kong'], lastTile: ['海底捞月', 'Last tile'],
+  bigHook: ['大吊车', 'Big hook (one tile left)'], selfDrawWild: ['自摸得', 'Self-drawn Wild'], fourWinds: ['四风会齐', 'Four winds'],
+  base: ['底胡', 'Base'], manguan: ['满贯', 'Four flowers'],
+};
+export function itemText(it: Item): string {
+  const k = it.k ?? '';
+  const L = lang === 'zh' ? 0 : 1;
+  const sep = lang === 'zh' ? ' ' : ' · ';
+  if (k === 'wilds') {
+    if (!it.n) return lang === 'zh' ? '手里无得' : 'No Wilds in hand';
+    return lang === 'zh' ? `${it.n} 张得` : `${it.n} Wilds in hand`;
+  }
+  if (k === 'flower' || k === 'natural' || k === 'manguan') return `${ITEM[k][L]} ×${it.n ?? 0}`;
+  const base = ITEM[k]?.[L] ?? (lang === 'zh' ? it.label : k);
+  let s = it.t !== undefined && it.t >= 0 ? base + sep + tileName(it.t) : base;
+  if (it.why === 'seatWind') s += lang === 'zh' ? '（门风）' : ' (seat wind)';
+  return s;
+}

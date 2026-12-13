@@ -1,0 +1,123 @@
+// 电脑主动说话：嘲讽、鼓励、起哄（老大 12-12：要斗地主那种热闹劲）。
+// 只用既定的快捷语和表情（PHRASES / EMOTES），按事件触发 + 随机 + 性格偏好。
+// 限流：每个电脑每局 2–3 句（表情也算一句），全桌两句之间至少隔 6–8 秒，语音不叠。
+// 不泄露牌情：「手气太差」这类是开局随机虚张声势，不看真实手牌；只对亮出来的东西（碰、杠、白板）起哄。
+
+/** 句子分类 → PHRASES 下标（见 src/engine/chat.ts） */
+export const LINES = {
+  envy: [14, 8],              // 你的牌也太好了吧 / 你这牌打得太精了
+  envyKong: [20, 14],         // 又开杠，发财了啊 / 你的牌也太好了吧
+  bad: [15, 2],               // 手气太差了 / 这把牌太臭了（开局虚张声势，不一定真）
+  bluff: [21, 5, 11],         // 这把我要翻身了 / 手气来了挡都挡不住 / 财神快到我这里来
+  filler: [7, 12, 11, 9],     // 打一张好牌嘛 / 和你们打牌真开心 / 财神快到 / 稍等，我想想
+  hurry: [0, 16],             // 快点吧，我等到花儿都谢了 / 快点啊，别磨蹭了
+  zimoCheer: [17, 8],         // 好家伙，自摸了！ / 你这牌打得太精了
+  dealtIn: [18, 4],           // 哈哈，放炮了吧 / 你是故意放炮的吧（嘲讽点炮的人）
+  iDealt: [15, 2],            // 自己点炮：手气太差了 / 这把牌太臭了
+  iWon: [1, 5],               // 不好意思，又要胡了 / 手气来了
+  console: [19, 3],           // 没事，下把赢回来 / 别走，决战到天亮
+  draw: [13, 3],              // 流局：再来一局 / 别走，决战到天亮
+} as const;
+export type Cat = keyof typeof LINES;
+
+/** 表情下标（EMOTES）：0 点赞 1 送花 2 大笑 3 捂脸 4 喝茶等你 5 放鞭炮 6 扔鸡蛋 */
+export interface Persona {
+  /** 每局说几句（含表情）：[最少, 最多] */
+  quota: [number, number];
+  /** 触发后真开口的概率倍数（话痨大，冷面小） */
+  talk: number;
+  /** 各分类里偏好的句子（排前面的更常用）；没写的分类用 LINES 默认 */
+  prefer: Partial<Record<Cat, number[]>>;
+  /** 真人吃碰后甩的表情 */
+  emotes: number[];
+}
+
+/** 按性格分（PERSONAS 见 src/server/ai/catalog.ts）。表格同时写进 README 的「电脑说话」一节 */
+export const PERSONA_TALK: Record<string, Persona> = {
+  话痨阿姨: { quota: [3, 3], talk: 1.4, prefer: { filler: [12, 7], hurry: [0], console: [19], envy: [14] }, emotes: [1, 4, 2] },
+  激进赌徒: { quota: [2, 3], talk: 1.1, prefer: { dealtIn: [18, 4], envyKong: [20], bluff: [21, 5], iWon: [1] }, emotes: [6, 2, 5] },
+  稳健老手: { quota: [2, 2], talk: 0.8, prefer: { envy: [8], filler: [9, 7], console: [19] }, emotes: [0, 4] },
+  冷面高手: { quota: [2, 2], talk: 0.6, prefer: { hurry: [16], envy: [8], bad: [2] }, emotes: [3, 4] },
+};
+const DEFAULT: Persona = { quota: [2, 3], talk: 1, prefer: {}, emotes: [0, 2] };
+
+export const GAP_MIN_MS = 6000, GAP_MAX_MS = 8000;
+/** 真人想多久开始催 */
+export const NAG_MIN_MS = 12000, NAG_MAX_MS = 14000;
+
+export type Utter = { seat: number; kind: 'say'; p: number } | { seat: number; kind: 'emote'; e: number; to: number };
+
+/** 一局里的说话状态（不进存档：DO 重启后这局最多少说几句，无所谓） */
+export class Banter {
+  quota = [0, 0, 0, 0];
+  said = [0, 0, 0, 0];
+  /** 全桌最近一次出声（电脑或真人）的时间 */
+  lastAt = -1e15;
+  /** 下一句至少要等到这个时间 */
+  gap = GAP_MIN_MS;
+  /** 排着队等限流的话（同一时间最多留几句，过期就扔） */
+  queue: { at: number; u: Utter; until: number }[] = [];
+  private envied = new Set<string>();
+
+  constructor(public rnd: () => number) {}
+
+  persona(name: string | undefined): Persona { return (name && PERSONA_TALK[name]) || DEFAULT; }
+
+  newHand(bots: (string | null)[]) {
+    this.said = [0, 0, 0, 0];
+    this.queue = [];
+    this.envied.clear();
+    this.quota = bots.map((p) => {
+      if (p === null) return 0;
+      const [a, b] = this.persona(p).quota;
+      return a + Math.floor(this.rnd() * (b - a + 1));
+    });
+  }
+
+  left(s: number) { return this.quota[s] - this.said[s]; }
+
+  pick(s: number, persona: string | undefined, cat: Cat): number {
+    const pref = this.persona(persona).prefer[cat];
+    const pool: readonly number[] = pref && this.rnd() < 0.7 ? pref : LINES[cat];
+    return pool[Math.floor(this.rnd() * pool.length)];
+  }
+
+  /** 这一刻能不能出声（全桌间隔） */
+  canSpeak(now: number) { return now - this.lastAt >= this.gap; }
+
+  /** 真的出声了（电脑或真人）：记时间，下一句的间隔重新随机 */
+  spoke(now: number, botSeat = -1) {
+    this.lastAt = now;
+    this.gap = GAP_MIN_MS + Math.floor(this.rnd() * (GAP_MAX_MS - GAP_MIN_MS));
+    if (botSeat >= 0) this.said[botSeat]++;
+  }
+
+  /** 按概率决定开不开口：base × 性格倍数；配额用完就不说 */
+  roll(s: number, persona: string | undefined, base: number) {
+    return this.left(s) > 0 && this.rnd() < Math.min(1, base * this.persona(persona).talk);
+  }
+
+  /** 一件事只起哄一次（比如同一个人亮第 3 张白板不再说） */
+  once(key: string) { if (this.envied.has(key)) return false; this.envied.add(key); return true; }
+
+  /** 放进队列：等到 at 以后、满足间隔再说；过了 until 还没说就算了 */
+  enqueue(u: Utter, at: number, until: number, stack = false) {
+    if (!stack && this.queue.some((q) => q.u.seat === u.seat)) return; // 打牌中一个人别排两句（结算页补话可以叠）
+    if (this.left(u.seat) - this.queue.filter((q) => q.u.seat === u.seat).length <= 0) return;
+    this.queue.push({ at, u, until });
+    this.queue.sort((a, b) => a.at - b.at);
+  }
+
+  /** 队首能说的那句（不移除过期以外的） */
+  next(now: number): Utter | null {
+    this.queue = this.queue.filter((q) => q.until >= now && this.left(q.u.seat) > 0);
+    if (!this.queue.length || !this.canSpeak(now) || this.queue[0].at > now) return null;
+    return this.queue.shift()!.u;
+  }
+
+  /** 下次该醒来看看队列的时间（没有就 Infinity） */
+  wakeAt(): number {
+    if (!this.queue.length) return Infinity;
+    return Math.max(this.queue[0].at, this.lastAt + this.gap);
+  }
+}

@@ -1,0 +1,115 @@
+/* 效果稿用的牌局数据。牌代码：m=万 p=筒 s=条 1–9；we ws ww wn=东南西北；dr=中 dg=发 dw=白。
+   座位：自己在下。本局自己是南家；上家东（庄）在左，对家北在上，下家西在右。
+   「得」：桌上翻出 p5，剩下的 p5 都是得。 */
+window.MJ = {
+  round: '东风圈 · 第3局',
+  roundEn: 'East round · Hand 3',
+  roundEnShort: 'East · H3',
+  roomId: '75937',
+  ping: 32,
+  wall: 58,
+  countdown: 12,
+  deFlip: 'p5',
+  flowerTile: 'dw',
+  seats: {
+    bottom: { wind: '南', name: '我', nameEn: 'Me', avatar: 1, score: 1240, dealer: false, flowers: 1 },
+    left:   { wind: '东', name: '海鲜阿娣', nameEn: 'Auntie Hai', avatar: 8, score: -380, dealer: true, flowers: 2,
+              backs: 10, melds: [['p6','p7','p8'], ['s9','s9','s9']] },
+    top:    { wind: '北', name: '老陈', nameEn: 'Lao Chen', avatar: 3, score: 60, dealer: false, flowers: 0,
+              backs: 13, melds: [['wn','wn','wn','wn']] },
+    right:  { wind: '西', name: '小鱼', nameEn: 'Xiao Yu', avatar: 4, score: -920, dealer: false, flowers: 0,
+              backs: 13, melds: [['dg','dg','dg']] },
+  },
+  discards: {
+    left:   ['ww', 'p9', 's1', 'm9', 'p1', 'm4', 'p7', 'dr', 'm5', 's5'],
+    top:    ['ww', 'p1', 'm9', 's1', 'p8', 'm5', 's2', 'ws'],
+    right:  ['ws', 'p9', 'm2', 's8', 'p6', 'ww', 'm4', 's1'],
+    bottom: ['p9', 'm9', 's1', 'p7', 'm5', 'p2', 's6'],
+  },
+  /* 自己出牌：16 张 + 刚摸的 1 张（庄家起手同样是 17 张，最宽的情况） */
+  play: {
+    hand: ['m1','m2','m3','m6','m7','m8','p3','p4','p5','p5','s2','s3','s4','s7','s7','we'],
+    drawn: 'dr',
+    selected: 9,
+    turn: 'bottom',
+  },
+  /* 上家打出 5 条，自己可以 吃 / 碰 / 胡 / 过 */
+  act: {
+    hand: ['m1','m2','m3','m6','m7','m8','p3','p4','p5','s4','s5','s5','s6','we','we','we'],
+    turn: 'left',
+    claim: 's5',
+    options: ['chi', 'peng', 'hu'],
+    chi: [['s4','s5','s6']],
+  },
+  /* 快捷语音：10–15 句预设短句，不做自由打字。音频在 ../assets/voice/{f|m}/qNN.m4a */
+  phrases: [
+    '快点吧，我等到花儿都谢了',
+    '不好意思，又要胡了',
+    '这把牌太臭了',
+    '别走，决战到天亮',
+    '你是故意放炮的吧',
+    '手气来了挡都挡不住',
+    '让一让，这张我要了',
+    '打一张好牌嘛',
+    '你这牌打得太精了',
+    '稍等，我想想',
+    '网不好，等我一下',
+    '财神快到我这里来',
+    '和你们打牌真开心',
+    '再来一局',
+  ],
+  /* 快捷语英文版，顺序和 phrases 一一对应 */
+  phrasesEn: [
+    'Hurry up, my flowers have wilted waiting!',
+    'Sorry, I\'m about to win again.',
+    'What a terrible hand.',
+    'Don\'t leave, let\'s play till dawn!',
+    'Did you discard that on purpose?',
+    'I\'m on a lucky streak!',
+    'Excuse me, I\'ll take that tile.',
+    'Come on, throw me a good one.',
+    'Wow, you play sharp.',
+    'Hold on, let me think.',
+    'Bad connection, give me a sec.',
+    'God of Wealth, come my way!',
+    'Playing with you all is so much fun.',
+    'One more round!',
+  ],
+  /* 动态表情：扔给某一家，飞过去再在对方头像上播。hit 是命中后换的图 */
+  emotes: [
+    { id: 'like', name: '点赞', nameEn: 'Like' },
+    { id: 'flower', name: '送花', nameEn: 'Flowers' },
+    { id: 'laugh', name: '大笑', nameEn: 'LOL' },
+    { id: 'facepalm', name: '捂脸', nameEn: 'Facepalm' },
+    { id: 'tea', name: '喝茶等你', nameEn: 'Waiting…' },
+    { id: 'firecracker', name: '放鞭炮', nameEn: 'Firecrackers' },
+    { id: 'egg', name: '扔鸡蛋', nameEn: 'Egg', hit: 'splat' },
+  ],
+  bubble: { seat: 'top', text: 0 },        // 对家刚发了第 1 句
+  muted: ['right'],                         // 已静音下家
+  watch: { viewers: 12, bottom: { wind: '南', name: '阿杰', nameEn: 'Ah Jie', avatar: 5, score: 1240, dealer: false, flowers: 1 } },
+  /* 结算：自己（南家，闲）自摸，番数到顶。数字按 RULES.md 5.1–5.4 算过，四家合计 0。 */
+  end: {
+    winner: 'bottom',
+    how: '自摸',
+    howEn: 'Self-drawn win',
+    melds: [['dr','dr','dr']],
+    hand: ['ws','ws','ws','m2','m3','p6','p7','p8','s3','s4','s5','s8','s8'],
+    win: 'm4',
+    hu: [['底胡', 10], ['中 明刻', 4], ['南 暗刻', 8], ['白板 ×1', 4], ['自摸', 2]],
+    huEn: [['Base', 10], ['Red dragon pung (open)', 4], ['South pung (concealed)', 8], ['Flower ×1', 4], ['Self-drawn', 2]],
+    huTotal: 28,
+    fan: [['白板 ×1', 1], ['门风刻', 1], ['中 刻', 1], ['手里无得', 1]],
+    fanEn: [['Flower ×1', 1], ['Seat-wind pung', 1], ['Dragon pung', 1], ['No wilds in hand', 1]],
+    fanTotal: 4,
+    raw: 448,
+    points: 256,
+    capped: true,
+    rows: [
+      { seat: 'bottom', points: 256, toWinner: 512, mutual: 0, total: 512, note: '' },
+      { seat: 'left', points: 50, toWinner: -256, mutual: 50, total: -206, note: '九条碰 4 · 白板×2 8 · 2番', noteEn: '9B pung 4 · Flower ×2 8 · 2 fan' },
+      { seat: 'top', points: 40, toWinner: -128, mutual: 5, total: -123, note: '北 明杠 16 · 门风 1番', noteEn: 'North open kong 16 · Seat wind 1 fan' },
+      { seat: 'right', points: 10, toWinner: -128, mutual: -55, total: -183, note: '发 碰 4 · 1番', noteEn: 'Green dragon pung 4 · 1 fan' },
+    ],
+  },
+};

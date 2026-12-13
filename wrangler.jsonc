@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mahjong",
+  "main": "src/server/worker.ts",
+  // 部署（和 dev）前先查 public/ 完整：缺牌面、素材或样式就拒绝（scripts/check-public.mjs）
+  "build": { "command": "node scripts/check-public.mjs" },
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/ws", "/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SHARD", "class_name": "Shard" }, { "name": "BUDGET", "class_name": "Budget" }, { "name": "ACCOUNTS", "class_name": "Accounts" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Shard", "Budget"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }],
+  "vars": { "SHARDS": "1", "VERSION": "dev", "DAILY_USD_CAP": "2", "AI_TIMEOUT_MS": "8000" },
+  "routes": [{ "pattern": "mahjong.jinhaohu.com", "custom_domain": true }],
+  "observability": { "enabled": true }
+}

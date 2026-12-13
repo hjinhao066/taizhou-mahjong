@@ -1,0 +1,153 @@
+// 压测：N 个「真人」机器人客户端走 WebSocket，4 人一桌（全是客户端，没有服务器电脑 —— 这样进 DO 的消息最多，最费额度）。
+// 可选再加 W 个观战连接挂在第一桌上。记录：动作延迟（发出出牌到收到 seq 前进的状态）、观战延迟、错误、计费请求估算。
+//
+// node loadtest/run.mjs --url wss://mahjong.jinhaohu.com --players 200 --duration 120 [--watchers 0] [--ramp 20] [--think 300-1500]
+import WebSocket from 'ws';
+import { randomBytes } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { timerGate } from './gate.mjs';
+
+const args = Object.fromEntries(process.argv.slice(2).reduce((a, x, i, arr) => (x.startsWith('--') ? [...a, [x.slice(2), arr[i + 1]]] : a), []));
+const URL = args.url ?? 'ws://127.0.0.1:8787';
+const PLAYERS = Number(args.players ?? 20);
+const WATCHERS = Number(args.watchers ?? 0);
+const DURATION = Number(args.duration ?? 60) * 1000;
+const RAMP = Number(args.ramp ?? Math.min(30, Math.ceil(PLAYERS / 20))) * 1000;
+const [TMIN, TMAX] = (args.think ?? '300-1500').split('-').map(Number);
+const OUT = args.out;
+
+const stats = {
+  connects: 0, connectFail: 0, closedEarly: 0, errMsgs: {}, msgsSent: 0, msgsRecv: 0, bytesRecv: 0,
+  actionLat: [], connectLat: [], watchLat: [], hands: 0, handsDone: 0,
+};
+const now = () => performance.now();
+const pid = () => randomBytes(15).toString('base64url');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const think = () => TMIN + Math.random() * (TMAX - TMIN);
+let stopping = false;
+const seqSeen = new Map(); // 第一桌：seq → 玩家收到的时间（算观战延迟）
+let firstCode = null;
+
+function player(room, name, onCode) {
+  return new Promise((resolve) => {
+    const t0 = now();
+    const ws = new WebSocket(`${URL}/ws?room=${room}&pid=${pid()}&name=${encodeURIComponent(name)}`);
+    let opened = false, gotState = false, pending = null, timer = null, code = null, lastSeq = -1, lastStage = '';
+    const gate = timerGate();
+    const later = (fn, ms) => setTimeout(() => { timer = null; gate.fired(); fn(); }, ms);
+    const send = (m) => { if (ws.readyState === 1) { ws.send(JSON.stringify(m)); stats.msgsSent++; } };
+    ws.on('open', () => { opened = true; stats.connects++; resolve(ws); });
+    ws.on('error', () => { if (!opened) { stats.connectFail++; resolve(null); } });
+    ws.on('close', () => { if (!stopping && opened) stats.closedEarly++; clearTimeout(timer); });
+    ws.on('message', (data) => {
+      stats.msgsRecv++; stats.bytesRecv += data.length;
+      const m = JSON.parse(data);
+      if (m.t === 'err') { stats.errMsgs[m.msg] = (stats.errMsgs[m.msg] ?? 0) + 1; pending = null; return; }
+      if (m.t !== 'state') return;
+      if (!gotState) { gotState = true; stats.connectLat.push(now() - t0); }
+      if (!code) { code = m.code; onCode?.(code); }
+      const g = m.game;
+      if (g) {
+        if (pending && g.seq > pending.seq) { stats.actionLat.push(now() - pending.t); pending = null; }
+        const key = m.handNo * 100000 + g.seq;
+        if (code === firstCode && !seqSeen.has(key)) seqSeen.set(key, now());
+        lastSeq = g.seq;
+      }
+      if (m.stage !== lastStage) {
+        if (m.stage === 'playing' && m.me === 0) stats.hands++;
+        if (m.stage === 'result' && m.me === 0) stats.handsDone++;
+        lastStage = m.stage;
+      }
+      if (stopping) return;
+      if (gate.same(m) && timer) return; // 同一个待办动作：别重排思考时间
+      clearTimeout(timer); timer = null;
+      // 准备：第一个人坐满就开始；结算：点下一局
+      if (m.stage === 'lobby' && m.host && m.seats.every((x) => x)) { timer = later(() => send({ t: 'start' }), 300); return; }
+      if (m.stage === 'result' && !m.ready[m.me]) { timer = later(() => send({ t: 'next' }), think()); return; }
+      if (!g || !g.legal) return;
+      const L = g.legal;
+      if (g.phase === 'play' && g.turn === m.me) {
+        timer = later(() => {
+          if (L.hu) { send({ t: 'act', a: { type: 'hu' } }); return; }
+          const tile = L.discard.includes(g.drawn) ? g.drawn : L.discard[Math.floor(Math.random() * L.discard.length)];
+          pending = { seq: lastSeq, t: now() };
+          send({ t: 'act', a: { type: 'discard', tile } });
+        }, think());
+      } else if (L.claim && !L.responded) {
+        timer = later(() => send({ t: 'act', a: { type: L.claim.hu ? 'hu' : 'pass' } }), think() * 0.6);
+      }
+    });
+  });
+}
+
+function watcher(code) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`${URL}/ws?room=${code}&watch=1`);
+    let opened = false, seen = -1;
+    ws.on('open', () => { opened = true; stats.connects++; resolve(ws); });
+    ws.on('error', () => { if (!opened) { stats.connectFail++; resolve(null); } });
+    ws.on('close', () => { if (!stopping && opened) stats.closedEarly++; });
+    ws.on('message', (data) => {
+      stats.msgsRecv++; stats.bytesRecv += data.length;
+      const m = JSON.parse(data);
+      if (m.t === 'state' && m.game) {
+        if (m.game.players.some((p) => p.hand !== null)) stats.errMsgs.watcherSawHand = (stats.errMsgs.watcherSawHand ?? 0) + 1;
+        // 只算 seq 前进的那一条（同一 seq 的重发，比如有人加入观战，不算）
+        const key = m.handNo * 100000 + m.game.seq;
+        if (key > seen) {
+          const t = seqSeen.get(key);
+          if (t !== undefined && seen >= 0) stats.watchLat.push(now() - t);
+          seen = key;
+        }
+      }
+    });
+  });
+}
+
+async function table(i) {
+  let code;
+  const got = new Promise((r) => { code = r; });
+  const socks = [await player('new', `LT${i}a`, (c) => code(c))];
+  const c = await got;
+  if (i === 0) firstCode = c;
+  for (const k of ['b', 'c', 'd']) socks.push(await player(c, `LT${i}${k}`));
+  return { code: c, socks };
+}
+
+const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]); };
+
+const tables = Math.ceil(PLAYERS / 4);
+const t0 = Date.now();
+console.log(`players=${PLAYERS} tables=${tables} watchers=${WATCHERS} duration=${DURATION / 1000}s ramp=${RAMP / 1000}s url=${URL}`);
+const all = [];
+const tasks = [];
+for (let i = 0; i < tables; i++) {
+  tasks.push(table(i).then((t) => all.push(...t.socks)));
+  await sleep(RAMP / tables);
+}
+await Promise.all(tasks);
+const ws = [];
+if (WATCHERS && firstCode) for (let i = 0; i < WATCHERS; i++) { ws.push(await watcher(firstCode)); if (i % 50 === 49) await sleep(200); }
+console.log(`connected in ${((Date.now() - t0) / 1000).toFixed(1)}s, running…`);
+await sleep(DURATION);
+stopping = true;
+for (const s of [...all, ...ws]) s?.close();
+await sleep(500);
+
+const elapsed = (Date.now() - t0) / 1000;
+const errTotal = Object.values(stats.errMsgs).reduce((a, b) => a + b, 0);
+const result = {
+  url: URL, players: PLAYERS, watchers: WATCHERS, durationS: DURATION / 1000, elapsedS: Math.round(elapsed), think: `${TMIN}-${TMAX}ms`,
+  connects: stats.connects, connectFail: stats.connectFail, closedEarly: stats.closedEarly,
+  errors: stats.errMsgs, errorRate: +((errTotal + stats.connectFail + stats.closedEarly) / Math.max(1, stats.msgsSent + stats.connects)).toFixed(4),
+  msgsSent: stats.msgsSent, msgsRecv: stats.msgsRecv, mbRecv: +(stats.bytesRecv / 1e6).toFixed(1),
+  actions: stats.actionLat.length, actionMs: { p50: pct(stats.actionLat, 50), p95: pct(stats.actionLat, 95), p99: pct(stats.actionLat, 99), max: pct(stats.actionLat, 100) },
+  connectMs: { p50: pct(stats.connectLat, 50), p95: pct(stats.connectLat, 95), max: pct(stats.connectLat, 100) },
+  watchMs: WATCHERS ? { p50: pct(stats.watchLat, 50), p95: pct(stats.watchLat, 95), max: pct(stats.watchLat, 100), samples: stats.watchLat.length } : null,
+  handsStarted: stats.hands, handsFinished: stats.handsDone,
+  // 计费：每次连接（升级）算 1 个请求；收到的 WebSocket 消息 20 条算 1 个请求；发出去的不算
+  billedRequests: Math.ceil(stats.connects + stats.msgsSent / 20),
+};
+console.log(JSON.stringify(result, null, 2));
+if (OUT) writeFileSync(OUT, JSON.stringify(result, null, 2));
+process.exit(0);

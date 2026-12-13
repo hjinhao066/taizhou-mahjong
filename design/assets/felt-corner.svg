@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" stroke="#F4D688" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 台州椒江麻将 桌布角饰：卷草祥云，原创矢量 -->
+  <path d="M4 66 C4 32 32 4 66 4" stroke-width="1.6"/>
+  <path d="M12 74 C12 40 40 12 74 12" stroke-width="1" stroke-opacity=".7"/>
+  <path d="M66 4 C80 9 92 8 104 2" stroke-width="1.2"/>
+  <path d="M4 66 C9 80 8 92 2 104" stroke-width="1.2"/>
+  <path d="M60 24 C46 15 24 22 24 40 C24 53 38 58 45 50 C51 43 44 34 36 37 C31 39 32 46 37 46" stroke-width="1.8"/>
+  <path d="M24 40 C17 47 15 58 20 66 C24 72 32 71 33 65 C34 60 28 58 26 62" stroke-width="1.4"/>
+  <path d="M40 24 C47 17 58 15 66 20 C72 24 71 32 65 33 C60 34 58 28 62 26" stroke-width="1.4"/>
+  <circle cx="104" cy="2" r="1.8" fill="#F4D688" stroke="none"/>
+  <circle cx="2" cy="104" r="1.8" fill="#F4D688" stroke="none"/>
+  <path d="M46 50 C54 56 62 62 74 62" stroke-width="1" stroke-opacity=".8"/>
+  <path d="M50 46 C56 54 62 62 62 74" stroke-width="1" stroke-opacity=".8"/>
+</svg>

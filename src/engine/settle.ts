@@ -1,0 +1,45 @@
+// 结算（RULES.md 5.4）：牌点 → 钱，庄闲权重 w，劣子不减半
+import type { RuleConfig } from './config';
+
+export interface Transfer {
+  from: number; to: number;
+  /** 这一笔的牌点基数（胡家牌点或差额） */
+  base: number;
+  /** w = 1/2（两个闲家之间） */
+  half: boolean;
+  /** 劣子：按封顶直接付，不减半 */
+  liezi: boolean;
+  money: number;
+  kind: 'win' | 'diff';
+}
+
+export function settle(points: number[], winner: number | null, dealer: number, cfg: RuleConfig): { transfers: Transfer[]; money: number[] } {
+  const transfers: Transfer[] = [];
+  const money = [0, 0, 0, 0];
+  if (winner === null) return { transfers, money };
+  const capMoney = Math.ceil(cfg.cap / cfg.moneyDivisor);
+  const isCap = (p: number) => p >= cfg.cap;
+  const pay = (from: number, to: number, base: number, kind: Transfer['kind']) => {
+    const half = from !== dealer && to !== dealer;
+    const liezi = isCap(base) || (kind === 'diff' && (isCap(points[to]) || isCap(points[from])));
+    const m = liezi ? capMoney : Math.ceil(base / (cfg.moneyDivisor * (half ? 2 : 1)));
+    if (m <= 0) return;
+    transfers.push({ from, to, base, half: half && !liezi, liezi, money: m, kind });
+    money[from] -= m;
+    money[to] += m;
+  };
+  const losers = [0, 1, 2, 3].filter((s) => s !== winner);
+  for (const s of losers) pay(s, winner, points[winner], 'win');
+  for (let a = 0; a < losers.length; a++) {
+    for (let b = a + 1; b < losers.length; b++) {
+      const i = losers[a], j = losers[b];
+      const pi = points[i], pj = points[j];
+      if (isCap(pi) && isCap(pj)) continue;
+      if (pi === pj) continue;
+      const [lo, hi] = pi < pj ? [i, j] : [j, i];
+      if (isCap(points[hi])) pay(lo, hi, cfg.cap, 'diff');
+      else pay(lo, hi, points[hi] - points[lo], 'diff');
+    }
+  }
+  return { transfers, money };
+}

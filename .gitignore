@@ -1,0 +1,27 @@
+node_modules/
+public/
+.wrangler/
+.dev.vars
+test-results*/
+playwright-report/
+*.log
+.DS_Store
+loadtest/results/*.log
+
+# 测试和压测产物
+loadtest/results/
+
+# 付费 TTS 生成的配音：条款对公开再分发不明确，不进仓库（缺文件时前端退回浏览器朗读）
+static/voice/
+
+# design/：只跟踪构建要用的 assets/、tiles/、mockup/
+design/screens/
+design/tools/
+design/HANDOFF.md
+design/research.md
+design/scoring.md
+
+# 本地密钥文件
+.env
+.env.*
+*.pem
