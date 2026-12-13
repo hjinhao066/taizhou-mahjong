@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { AV_MAX_BYTES, AccountStore, imageType, type AuthResult, type PlayRecord, SESSION_DAYS } from './accounts';
 import { MAX_NAME, PassGate, Room, cleanName, type Acct, type ClientMsg, type ModelEntry, type RoomData, type RoomIO, type ThinkReq, type ThinkRes } from './room';
 import { cryptoRandom } from '../engine/tiles';
+import { DdzRoom, type DdzClientMsg, type DdzRoomData } from './ddzRoom';
 import { DEFAULT_RULES, DEFAULT_TIMING, type TimingConfig } from '../engine/config';
 import { MODELS, resolveModel, worstCost } from './ai/catalog';
 import { callModel, hasKey, type Keys } from './ai/providers';
@@ -46,8 +47,10 @@ async function authApi(req: Request, env: Env, url: URL): Promise<Response> {
   };
   if (req.method === 'GET') {
     if (op === 'me') return json({ user: token ? await acc.meByToken(token) : null });
+    if (op === 'ddz') return json({ stats: token ? await acc.statsByToken(token, 'ddz') : null });
     if (op === 'history') {
-      const h = token ? await acc.historyByToken(token, Number(url.searchParams.get('page') ?? '1')) : null;
+      const game = url.searchParams.get('game') === 'ddz' ? 'ddz' : 'mj';
+      const h = token ? await acc.historyByToken(token, Number(url.searchParams.get('page') ?? '1'), game) : null;
       return h ? json(h) : json({ err: 'noSession' }, 401);
     }
     return json({ err: 'notFound' }, 404);
@@ -182,7 +185,8 @@ export class Accounts extends DurableObject<Env> {
   changePassword(token: string, old: unknown, pw: unknown, ip: string) { return this.store.changePassword(token, old, pw, ip); }
   session(token: string) { return this.store.session(token); }
   async meByToken(token: string) { const s = await this.store.session(token); return s ? this.store.me(s.uid) : null; }
-  async historyByToken(token: string, page: number) { const s = await this.store.session(token); return s ? this.store.history(s.uid, page) : null; }
+  async historyByToken(token: string, page: number, game: 'mj' | 'ddz' = 'mj') { const s = await this.store.session(token); return s ? this.store.history(s.uid, page, game) : null; }
+  async statsByToken(token: string, game: 'ddz') { const s = await this.store.session(token); return s ? { name: this.store.me(s.uid)?.name ?? '', ...this.store.gameStats(s.uid, game) } : null; }
   record(recs: PlayRecord[]) { this.store.record(recs); }
   renameByToken(token: string, name: unknown, ip: string) { return this.store.renameByToken(token, name, ip); }
   setAvatarByToken(token: string, av: unknown) { return this.store.setAvatarByToken(token, av); }
@@ -243,9 +247,9 @@ export class Budget extends DurableObject<Env> {
 interface Att { room: string; pid: string; watch?: boolean; acct?: Acct | null; /** 坐不下、排队观战的人（有自己的 pid） */ queued?: boolean }
 
 export class Shard extends DurableObject<Env> {
-  private rooms = new Map<string, Room>();
+  private rooms = new Map<string, Room | DdzRoom>();
   private syncAt = new WeakMap<WebSocket, number>();
-  private loading = new Map<string, Promise<Room | null>>();
+  private loading = new Map<string, Promise<Room | DdzRoom | null>>();
   private rate = new Map<WebSocket, { t: number; n: number }>();
   private budgetCache = { at: 0, over: false };
 
@@ -363,14 +367,16 @@ export class Shard extends DurableObject<Env> {
     return this.env.FAST_BOTS === '1' ? { ...DEFAULT_TIMING, botMinMs: 250, botMaxMs: 400, paceMs: { slow: 0, normal: 0, fast: 0 } } : DEFAULT_TIMING;
   }
 
-  private async getRoom(code: string): Promise<Room | null> {
+  private async getRoom(code: string): Promise<Room | DdzRoom | null> {
     const r = this.rooms.get(code);
     if (r) return r;
     let p = this.loading.get(code);
     if (!p) {
       p = (async () => {
-        const d = await this.ctx.storage.get<RoomData>('r:' + code);
-        if (!d) return null;
+        const raw = await this.ctx.storage.get<RoomData | DdzRoomData>('r:' + code);
+        if (!raw) return null;
+        if ('kind' in raw && raw.kind === 'ddz') return this.loadDdz(code, raw);
+        const d = raw as RoomData;
         const resumable = d.stage === 'playing' && d.game && d.game.phase !== 'over' && d.pauseSeq === d.game.seq;
         // 存档里的「在线」可能是旧的（掉线时没存盘）：按现在真连着的 socket 重算，不然结算页会一直等一个早走了的人
         const live = new Set(this.ctx.getWebSockets(code).map((x) => (x.deserializeAttachment() as Att | null)?.pid));
@@ -388,6 +394,19 @@ export class Shard extends DurableObject<Env> {
       p.finally(() => this.loading.delete(code));
     }
     return p;
+  }
+
+  /** 斗地主房间从存档载入（同麻将：按现在真连着的人重算在线、排队，DDZ.md 5.1） */
+  private async loadDdz(code: string, d: DdzRoomData): Promise<DdzRoom> {
+    const resumable = d.stage === 'playing' && d.game && d.game.phase !== 'over' && d.pauseSeq === d.game.seq;
+    const live = new Set(this.ctx.getWebSockets(code).map((x) => (x.deserializeAttachment() as Att | null)?.pid));
+    for (const x of d.seats) if (x && !x.bot) x.online = live.has(x.pid);
+    if (d.queue) { const lq = new Set(this.ctx.getWebSockets('w:' + code).map((x) => (x.deserializeAttachment() as Att | null)?.pid)); d.queue = d.queue.filter((q) => lq.has(q.pid) || live.has(q.pid)); }
+    const room = new DdzRoom(this.io(code), d, this.timing());
+    this.rooms.set(code, room);
+    if (resumable || room.d.pauseSeq !== undefined) { room.d.pauseSeq = -1; await this.ctx.storage.put('r:' + code, room.d); }
+    room.resume();
+    return room;
   }
 
   private async newCode(shard: number, shards: number): Promise<string> {
@@ -415,11 +434,14 @@ export class Shard extends DurableObject<Env> {
     const acct: Acct | null = Number.isInteger(uid) && uid > 0 ? { uid, name: (url.searchParams.get('acctName') ?? '').slice(0, 16), key: (url.searchParams.get('acctKey') ?? '').slice(0, 64) || undefined } : null;
     if (!watch && !PID_RE.test(pid)) return new Response('bad pid', { status: 400 });
     let code = url.searchParams.get('room') ?? '';
-    let room: Room | null;
+    let room: Room | DdzRoom | null;
     if (code === 'new') {
       if (watch) return new Response('bad room', { status: 400 });
       code = await this.newCode(Number(url.searchParams.get('shard') ?? 0), Number(url.searchParams.get('shards') ?? 1));
-      room = Room.create(code, this.io(code), this.timing());
+      const game = url.searchParams.get('game');
+      room = game === 'ddz' || game === 'ddz4'
+        ? DdzRoom.create(code, this.io(code), this.timing(), game === 'ddz4' && DdzRoom.allowFour ? 'four' : 'classic')
+        : Room.create(code, this.io(code), this.timing());
       this.rooms.set(code, room);
     } else {
       room = await this.getRoom(code);
@@ -492,7 +514,7 @@ export class Shard extends DurableObject<Env> {
       return;
     }
     let err: string | null;
-    try { err = room.handle(a.pid, sanitize(m)); } catch (e) { console.error('handle', e); err = 'server'; }
+    try { err = room instanceof DdzRoom ? room.handle(a.pid, sanitizeDdz(m)) : room.handle(a.pid, sanitize(m)); } catch (e) { console.error('handle', e); err = 'server'; }
     if (err) ws.send(JSON.stringify({ t: 'err', msg: err }));
   }
 
@@ -528,6 +550,30 @@ function timingSafeEqual(a: string, b: string): boolean {
   let x = 0;
   for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return x === 0;
+}
+
+/** 斗地主的入口校验（DDZ.md 5.1）：牌号 0–107、最多 33 张、不重复 */
+function sanitizeDdz(m: any): DdzClientMsg {
+  const int = (x: unknown, lo: number, hi: number) => (Number.isInteger(x) && (x as number) >= lo && (x as number) < hi ? (x as number) : -1);
+  switch (m.t) {
+    case 'act': {
+      const a = m.a ?? {};
+      if (a.type === 'pass') return { t: 'act', a: { type: 'pass' } };
+      if (a.type === 'bid') return { t: 'act', a: { type: 'bid', v: int(a.v, 0, 5) } };
+      if (a.type === 'play') return { t: 'act', a: { type: 'play', cards: Array.isArray(a.cards) ? a.cards.slice(0, 33).map((c: unknown) => int(c, 0, 108)) : [] } };
+      return { t: 'noop' } as any;
+    }
+    case 'addBot': return { t: 'addBot', seat: m.seat === undefined ? undefined : int(m.seat, 0, 4) };
+    case 'removeBot': return { t: 'removeBot', seat: int(m.seat, 0, 4) };
+    case 'sit': return { t: 'sit', seat: int(m.seat, 0, 4) };
+    case 'mode': return { t: 'mode', v: m.v === 'four' ? 'four' : m.v === 'classic' ? 'classic' : ('' as any) };
+    case 'bidMode': return { t: 'bidMode', v: m.v === 'rob' ? 'rob' : m.v === 'score' ? 'score' : ('' as any) };
+    case 'pace': return { t: 'pace', v: (typeof m.v === 'string' ? m.v.slice(0, 10) : '') as 'slow' | 'normal' | 'fast' };
+    case 'rename': return { t: 'rename', name: typeof m.name === 'string' ? m.name.slice(0, 40) : '' };
+    case 'emote': return { t: 'emote', e: int(m.e, 0, 100), to: int(m.to, 0, 4) };
+    case 'auto': case 'unauto': case 'start': case 'next': case 'leave': return { t: m.t };
+  }
+  return { t: 'noop' } as any;
 }
 
 /** 入口校验：只放行认识的字段和类型 */

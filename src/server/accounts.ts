@@ -60,6 +60,8 @@ export interface Mate { name: string; bot: boolean; wind: number; uid?: number }
 /** 一局里一个登录用户的记录（房间在结算时发过来） */
 export interface PlayRecord {
   uid: number; gid: string; at: number; room: string; tiles: 13 | 16; wilds?: boolean;
+  /** 哪个游戏：不写是麻将；斗地主（DDZ.md 5.3）借用字段：tiles = 几人桌，wind = 0 地主 1 农民，zimo = 春天/反春，points = 倍数 */
+  game?: 'mj' | 'ddz';
   /** 入座时的会话（session() 给的 key）；带了就要求结算时还有效 */
   key?: string;
   /** 这局坐哪家：0 东 1 南 2 西 3 北（东就是庄） */
@@ -124,6 +126,10 @@ export class AccountStore {
     sql.exec(`DROP INDEX IF EXISTS history_uid`);
     // 无赖子版（RULES.md 7）加的列：线上旧表补上，已有的记录都是有得局
     try { sql.exec(`ALTER TABLE history ADD COLUMN wilds INTEGER NOT NULL DEFAULT 1`); } catch { /* 已经有这列 */ }
+    // 斗地主（DDZ.md 5.3）：战绩分游戏。旧记录都是麻将；麻将的累计还在 users 表，别的游戏的累计在 game_stats
+    try { sql.exec(`ALTER TABLE history ADD COLUMN game TEXT NOT NULL DEFAULT 'mj'`); } catch { /* 已经有这列 */ }
+    sql.exec(`CREATE TABLE IF NOT EXISTS game_stats (uid INTEGER NOT NULL, game TEXT NOT NULL, score INTEGER NOT NULL DEFAULT 0, games INTEGER NOT NULL DEFAULT 0,
+      wins INTEGER NOT NULL DEFAULT 0, best INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uid, game))`);
     // 连庄（RULES.md 5.6）加的列：旧记录都按 0
     try { sql.exec(`ALTER TABLE history ADD COLUMN streak INTEGER NOT NULL DEFAULT 0`); } catch { /* 已经有这列 */ }
     try { sql.exec(`ALTER TABLE users ADD COLUMN best_streak INTEGER NOT NULL DEFAULT 0`); } catch { /* 已经有这列 */ }
@@ -298,11 +304,17 @@ export class AccountStore {
     return u ? this.pub(u) : null;
   }
 
-  history(uid: number, page: number): { items: HistoryItem[]; total: number; page: number; pages: number } {
-    const total = Number(this.row('SELECT COUNT(*) AS n FROM history WHERE uid = ?', uid)?.n ?? 0);
+  /** 别的游戏的累计（麻将用 me()） */
+  gameStats(uid: number, game: 'ddz'): { score: number; games: number; wins: number; best: number } {
+    const r = this.row('SELECT * FROM game_stats WHERE uid = ? AND game = ?', uid, game);
+    return { score: Number(r?.score ?? 0), games: Number(r?.games ?? 0), wins: Number(r?.wins ?? 0), best: Number(r?.best ?? 0) };
+  }
+
+  history(uid: number, page: number, game: 'mj' | 'ddz' = 'mj'): { items: HistoryItem[]; total: number; page: number; pages: number } {
+    const total = Number(this.row('SELECT COUNT(*) AS n FROM history WHERE uid = ? AND game = ?', uid, game)?.n ?? 0);
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
-    const rows = this.sql.exec('SELECT * FROM history WHERE uid = ? ORDER BY id DESC LIMIT ? OFFSET ?', uid, PAGE_SIZE, (p - 1) * PAGE_SIZE).toArray();
+    const rows = this.sql.exec('SELECT * FROM history WHERE uid = ? AND game = ? ORDER BY id DESC LIMIT ? OFFSET ?', uid, game, PAGE_SIZE, (p - 1) * PAGE_SIZE).toArray();
     // 同桌里登录用户存的是 uid：换成他现在的名字（改过名就显示新名字）
     const mates = rows.map((r: Record<string, any>) => JSON.parse(String(r.mates)) as Mate[]);
     const uids = [...new Set(mates.flat().map((m) => m.uid).filter((u): u is number => Number.isInteger(u)))];
@@ -322,9 +334,16 @@ export class AccountStore {
       // 入座后退出了、或者改了密码（旧会话全删）：这条连接不再代表本人，不记（dir2b F8）
       if (r.key && !this.row('SELECT uid FROM sessions WHERE token = ? AND uid = ? AND expires > ?', r.key, r.uid, this.now())) continue;
       if (this.row('SELECT id FROM history WHERE uid = ? AND gid = ?', r.uid, r.gid)) continue;
-      const streak = typeof r.streak === 'number' && Number.isFinite(r.streak) && r.streak > 0 ? Math.min(999, Math.floor(r.streak)) : 0;
-      this.sql.exec('INSERT INTO history (uid, gid, at, room, tiles, wilds, wind, won, zimo, net, points, mates, streak) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        r.uid, r.gid, r.at, r.room, r.tiles, r.wilds === false ? 0 : 1, r.wind, r.won ? 1 : 0, r.zimo ? 1 : 0, r.net, r.points, JSON.stringify(r.mates.slice(0, 3)), streak);
+      const game = r.game === 'ddz' ? 'ddz' : 'mj';
+      const streak = game === 'mj' && typeof r.streak === 'number' && Number.isFinite(r.streak) && r.streak > 0 ? Math.min(999, Math.floor(r.streak)) : 0;
+      this.sql.exec('INSERT INTO history (uid, gid, at, room, tiles, wilds, wind, won, zimo, net, points, mates, streak, game) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        r.uid, r.gid, r.at, r.room, r.tiles, r.wilds === false ? 0 : 1, r.wind, r.won ? 1 : 0, r.zimo ? 1 : 0, r.net, r.points, JSON.stringify(r.mates.slice(0, 3)), streak, game);
+      if (game !== 'mj') {
+        this.sql.exec(`INSERT INTO game_stats (uid, game, score, games, wins, best) VALUES (?, ?, ?, 1, ?, ?)
+          ON CONFLICT (uid, game) DO UPDATE SET score = score + excluded.score, games = games + 1, wins = wins + excluded.wins, best = MAX(best, excluded.best)`,
+          r.uid, game, r.net, r.won ? 1 : 0, r.won ? r.net : 0);
+        continue;
+      }
       if (streak) this.sql.exec('UPDATE users SET best_streak = MAX(best_streak, ?) WHERE id = ?', streak, r.uid);
       this.sql.exec('UPDATE users SET score = score + ?, games = games + 1, wins = wins + ?, zimo = zimo + ?, best = MAX(best, ?) WHERE id = ?',
         r.net, r.won ? 1 : 0, r.zimo ? 1 : 0, r.won ? r.points : 0, r.uid);

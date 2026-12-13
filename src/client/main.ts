@@ -265,9 +265,11 @@ function home(): string {
   const who = S.user
     ? `<button type="button" class="plate acct" data-act="me" aria-label="${esc(t('myRecord') + ' · ' + S.user.name)}" title="${esc(t('myRecord'))}"><b class="nm">${esc(S.user.name)}</b><span class="sc num">${S.user.score > 0 ? '+' : ''}${S.user.score}</span></button>`
     : `<button type="button" class="plate gname" data-act="renameOpen" aria-label="${esc(t('rename') + ' · ' + ensureName())}" title="${esc(t('rename'))}"><b class="nm">${esc(ensureName())}</b>${svg('edit')}</button><button type="button" class="btn ghost acct-in" data-act="acct" data-short="${esc(t('login'))}">${esc(t('acctEntry'))}</button>`;
+  // 选游戏（DDZ.md 4.1）：麻将 / 斗地主。放在标题上面，不挤顶栏（顶栏竖屏已经放满）
+  const games = `<nav class="games" aria-label="${esc(lang === 'zh' ? '选游戏' : 'Choose a game')}"><a href="/" aria-current="page">${esc(lang === 'zh' ? '麻将' : 'Mahjong')}</a><a href="/ddz">${esc(lang === 'zh' ? '斗地主' : 'Dou Dizhu')}</a></nav>`;
   const avBtn = `<button type="button" class="avpick" data-act="avatarOpen" aria-label="${esc(t('avatarPick'))}" title="${esc(t('avatarPick'))}"><img src="${esc(myAvSrc())}" alt=""></button>`;
   return `<div class="home"><div class="bar">${avBtn}${who}${ib('rule', t('rules'), 'rules')}${langBtn()}${refreshBtn()}</div>
-    <div class="hero"><h1 class="logo-h title">${logo}</h1>
+    <div class="hero">${games}<h1 class="logo-h title">${logo}</h1>
       <form class="acts" onsubmit="return false">
         ${acts}
       </form></div></div>`;
@@ -1346,6 +1348,8 @@ function patchWatchers(prev: number, n: number): boolean {
   return true;
 }
 function onMsg(m: any) {
+  // 房间号是斗地主的房间：去斗地主页面（DDZ.md 4.1）
+  if (m.t === 'state' && m.game === 'ddz') { location.replace('/ddz?room=' + encodeURIComponent(m.code) + (S.watch && !S.queued ? '&watch=1' : '')); return; } // 排队的人过去接着排，不变纯观战（复审 25-1）
   if (m.t === 'state') {
     const prev = S.view;
     if (S.queued && m.me >= 0) { S.queued = false; S.watch = false; }
@@ -1942,5 +1946,9 @@ document.title = t('title');
   const room = q.get('room') ?? '';
   if (/^[1-9]\d{4}$/.test(room) && q.get('watch') === '1') connect(room, true);
   else if (/^[1-9]\d{4}$/.test(room)) { ensureName(); connect(room, false); void refreshMe().then(render); }
-  else { render(); void refreshMe().then(() => { if (S.screen === 'home') render(); }); }
+  else {
+    // 斗地主页面点「登录」过来的：直接打开登录框
+    if (q.get('acct') === '1') { S.overlay = 'acct'; S.acctTab = 'login'; history.replaceState(null, '', '/'); }
+    render(); void refreshMe().then(() => { if (S.screen === 'home') render(); });
+  }
 }

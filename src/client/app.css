@@ -615,6 +615,13 @@ li.lit, span.lit { background: rgba(242, 199, 107, .22); border-radius: 4px; }
   .sheet.settle .sh-hand .grp.lab .gl { font-size: 13px; }
 }
 
+/* 首页选游戏（DDZ.md 4.1）：麻将 / 斗地主，在标题上面；横屏靠左和标题对齐，竖屏居中 */
+.home .hero .games { align-self: flex-start; display: inline-flex; gap: 2px; background: rgba(0, 0, 0, .35); border-radius: 22px; padding: 3px; }
+.home .hero .games a { min-height: 38px; padding: 0 16px; display: grid; place-items: center; border-radius: 19px; text-decoration: none; color: rgba(255, 255, 255, .82); font-weight: 600; white-space: nowrap; font-size: 15px; }
+.home .hero .games a[aria-current] { color: #2B1A06; background: #F7D57A; }
+.home .hero .games a:focus-visible { outline: 2px solid #F2C25C; outline-offset: 2px; }
+[data-orient="portrait"] .home .hero .games { align-self: center; }
+
 /* 米白弹窗里的次级按钮（老大 12-13：原来的深色半透明底叠在米白上发灰，看着像禁用）。
    米白底 + 金边 + 深红字：一眼能点，又不抢「开始」那颗实心金色主按钮；只有真禁用才灰 */
 .sheet .btn.ghost, .pop .btn.ghost {
@@ -783,3 +790,11 @@ body:has(#app .veil) .predis { display: none; }
   .home .bar .acct-in::after { content: attr(data-short); font-size: 15px; }
 }
 @media (max-width: 360px) { .home .bar .plate.gname svg { display: none; } }
+
+/* 选游戏两个标签（复审 25-3、25-4）：触屏不小于 44px；矮横屏（高 ≤360）顶栏会压住标签，
+   整块往下让出顶栏、标题缩小，保证「开始游戏」「加入」仍在第一屏 */
+@media (pointer: coarse) { .home .hero .games a { min-height: 44px; border-radius: 22px; } .home .hero .games { border-radius: 25px; } }
+@media (orientation: landscape) and (max-height: 360px) {
+  .home .hero { padding-top: calc(48px + env(safe-area-inset-top)); gap: 8px; }
+  .home .logo { max-height: 18vh; }
+}

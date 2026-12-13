@@ -69,6 +69,11 @@ describe('记录：开始、心跳、结束写同一行', () => {
     expect(b.iph).toBeNull();
   });
 
+  it('斗地主页的拍：玩法记成 ddz，不算进麻将 16 张（复审 25-5）', () => {
+    const b = cleanBeat({ v: 'visitor-aaaa', s: 'session-1111', st: NOW - 10_000, on: 5, pl: 0, h: 1, va: ['ddz'], dv: 'phone' }, NOW)!;
+    expect(b.va).toEqual(['ddz']);
+  });
+
   it('坏输入：认不出的 id 整条不收；数字夹在范围里；玩法和设备只认白名单', () => {
     expect(cleanBeat({ v: 'x', s: 'session-1111' }, NOW)).toBeNull();
     expect(cleanBeat({ v: 'visitor-aaaa', s: "'; DROP TABLE visits;--" }, NOW)).toBeNull();

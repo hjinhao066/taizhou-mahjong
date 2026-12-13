@@ -30,6 +30,35 @@ await build({
   outfile: out + 'app.js', legalComments: 'none',
 });
 
+// 斗地主（DDZ.md 4.1）：单独打包，页面 /ddz（ddz.html）
+await build({
+  entryPoints: [p('src/client/ddz/main.ts')], bundle: true, minify: true, format: 'iife', target: 'es2020',
+  outfile: out + 'ddz.js', legalComments: 'none',
+});
+writeFileSync(out + 'ddz.css', readFileSync(p('src/client/ddz/ddz.css'), 'utf8'));
+// 斗地主素材（design/ddz/HANDOFF.md）：牌面、图标、特效、首页卡拷到 public/ddz/；插画原图、生成脚本、样张不拷
+for (const d of ['cards', 'icons', 'fx', 'home']) {
+  if (existsSync(p('design/ddz/' + d))) cpSync(p('design/ddz/' + d), out + 'ddz/' + d, { recursive: true });
+}
+writeFileSync(out + 'ddz.html', `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1E5E44">
+<title>斗地主</title>
+<link rel="icon" href="tiles/dr.svg">
+<link rel="stylesheet" href="ddz.css?v=${version}">
+</head>
+<body>
+<div id="app"></div>
+<script>window.ASSETS=${JSON.stringify(assets)};window.BUILD="${version}";</script>
+<script src="ddz.js?v=${version}"></script>
+</body>
+</html>
+`);
+
 // String.raw：正则里的 \d、\b 不能被模板字符串吃掉
 const EARLY_WS = String.raw`<script>/* 邀请链接一落地就连 WebSocket，和 app.css、app.js 的下载并行；app.js 里的 Conn 接手这条连接（老大 12-13：朋友点开链接房主要马上看到）。
 pid、默认名字的规则和 main.ts 的 rid()/ensureName()/detectLang() 一致 */

@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="zh"><meta charset="utf-8"><title>地主 / 农民标识</title>
+<style>body{margin:0;padding:16px;font:14px system-ui;display:grid;grid-template-columns:1fr 1fr;gap:0}section{padding:16px;display:flex;gap:18px;align-items:end}.d{background:#12382A;color:#EDE6D3}.l{background:#F5F0E4}.plate{white-space:nowrap;display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:20px;background:rgba(0,0,0,.28)}.l .plate{background:#fff;box-shadow:0 0 0 1px #ddd}</style>
+<body><script>
+for(const c of ['d','l'])document.write(`<section class="${c}">${[20,24,28].map(s=>`<img src="../icons/landlord.svg" width="${s}"><img src="../icons/farmer.svg" width="${s}">`).join('')}<img src="../icons/landlord-lg.svg" width="64"><img src="../icons/farmer-lg.svg" width="64"><span class="plate"><img src="../icons/landlord.svg" width="24">阿旺</span><span class="plate"><img src="../icons/farmer.svg" width="24">小玲</span></section>`)
+</script>

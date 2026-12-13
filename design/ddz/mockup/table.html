@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>斗地主牌桌样张</title>
+<!-- 样张：只示意摆位和素材用法，尺寸按 src/client/ddz/main.ts 的 layout()（--cw/--ch/--step）。真实页面以代码为准。 -->
+<style>
+:root{--cw:70px;--ch:98px;--step:36px;--ink:#EDE6D3;--gold:#F2C76B}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.3 system-ui,-apple-system,"PingFang SC",sans-serif;color:var(--ink);overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 45%,#2C7A57 0%,#1B5A40 55%,#123F2D 100%)}
+.top{position:absolute;inset:0 0 auto 0;height:44px;display:flex;align-items:center;gap:10px;padding:0 10px;background:linear-gradient(#0E2F22cc,#0E2F2200)}
+.dipai{display:flex;gap:3px;margin:0 auto}.dipai img{width:22px;height:30px}
+.mult{font-weight:700;color:var(--gold)}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(0,0,0,.2)}
+.seat{position:absolute;display:flex;flex-direction:column;align-items:center;gap:4px}
+.seat.left{left:10px;top:60px}.seat.right{right:10px;top:60px}
+.av{position:relative;width:52px;height:52px}
+.av img.face{width:52px;height:52px;border-radius:50%;box-shadow:0 0 0 2px #E9D9A6}
+.av img.role{position:absolute;right:-8px;top:-10px;width:26px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}
+.plate{background:rgba(0,0,0,.32);border-radius:10px;padding:3px 8px;text-align:center;white-space:nowrap}
+.plate b{display:block;font-weight:600}.plate small{color:#CFE3D6}
+.backs{display:flex}.backs img{width:22px;height:31px}
+.left .count,.right .count{font:700 15px/1 system-ui;color:var(--gold)}
+.played{position:absolute;display:flex}.played img{width:43px;height:60px;margin-right:-24px}.played img:last-child{margin-right:0}
+.played.l{left:84px;top:96px}.played.r{right:110px;top:96px}.played.me{left:50%;transform:translateX(-50%);bottom:calc(var(--ch) + 64px)}
+.me{position:absolute;left:12px;bottom:calc(var(--ch) + 22px);display:flex;align-items:center;gap:6px}
+.me .av,.me .av img.face{width:40px;height:40px}
+.hand{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;display:flex}
+.hand img{width:var(--cw);height:var(--ch);margin-right:calc(var(--step) - var(--cw));border-radius:7px;filter:drop-shadow(-1px 0 1.5px rgba(0,0,0,.28));transition:transform .12s}
+.hand img:last-child{margin-right:0}.hand img.up{transform:translateY(-14px)}
+.acts{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--ch) + 20px);display:flex;gap:10px}
+.acts button{white-space:nowrap;min-height:44px;padding:0 20px;border-radius:22px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);color:var(--ink);font:600 16px system-ui}
+.acts .main{background:linear-gradient(#F7D27E,#D9A441);color:#3A2508;border-color:#A8771F}
+[data-o="p"] .seat.left,[data-o="p"] .seat.right{top:56px}
+[data-o="p"] .me{bottom:calc(var(--ch) + 76px)}
+[data-o="p"] .acts{bottom:calc(var(--ch) + 22px)}
+[data-o="p"] .played.l{left:12px;top:150px}[data-o="p"] .played.r{right:12px;top:150px}
+</style>
+<body>
+<div class="top"><button class="ib" aria-label="返回"></button><span class="mult">×6</span><div class="dipai"><img src="../cards/bj.svg" alt="大王"><img src="../cards/2s.svg" alt="黑桃2"><img src="../cards/Td.svg" alt="方块10"></div><button class="ib" aria-label="设置"></button></div>
+<div class="seat left"><div class="av"><img class="face" src="../../assets/avatar-3.webp" alt=""><img class="role" src="../icons/landlord.svg" alt="地主"></div><div class="plate"><b>阿旺</b><small>1200</small></div><div class="backs"><img src="../cards/back.svg" alt=""></div><span class="count">15</span></div>
+<div class="seat right"><div class="av"><img class="face" src="../../assets/avatar-6.webp" alt=""><img class="role" src="../icons/farmer.svg" alt="农民"></div><div class="plate"><b>小玲</b><small>860</small></div><div class="backs"><img src="../cards/back.svg" alt=""></div><span class="count">12</span></div>
+<div class="played l"><img src="../cards/7s.svg"><img src="../cards/7h.svg"><img src="../cards/7c.svg"><img src="../cards/7d.svg"></div>
+<div class="played r"><img src="../cards/Ts.svg"><img src="../cards/Jh.svg"><img src="../cards/Qc.svg"><img src="../cards/Kd.svg"><img src="../cards/As.svg"></div>
+<div class="me"><div class="av"><img class="face" src="../../assets/avatar-1.webp" alt=""><img class="role" src="../icons/farmer.svg" alt="农民" style="width:22px"></div><div class="plate"><b>我</b><small>1040</small></div></div>
+<div class="acts"><button>不出</button><button>提示</button><button class="main">出牌</button></div>
+<div class="hand" id="hand"></div>
+<script>
+const o=new URLSearchParams(location.search).get('o')||(innerHeight>innerWidth?'p':'l');document.body.dataset.o=o;
+const hand=['3s','3h','4c','5d','6s','7h','8c','9d','Ts','Jc','Qd','Ks','Kh','Ac','2s','sj','bj'];
+if(o==='p'){document.documentElement.style.setProperty('--cw','72px');document.documentElement.style.setProperty('--ch','101px');document.documentElement.style.setProperty('--step',Math.min(37,(innerWidth-24-72)/(hand.length-1))+'px')}
+document.getElementById('hand').innerHTML=hand.map((c,i)=>`<img src="../cards/${c}.svg" alt="${c}" class="${i===9||i===10?'up':''}">`).join('');
+</script>

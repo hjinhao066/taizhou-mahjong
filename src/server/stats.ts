@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 const KEEP_DAYS = 90;
 const TZ = 8 * 3_600_000; // 老大和玩家都在国内：按北京时间分日、分小时
 const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
-const VARIANTS = ['16', '13', 'nw'] as const;
+const VARIANTS = ['16', '13', 'nw', 'ddz'] as const;
 const DEVICES = ['phone', 'tablet', 'desktop'] as const;
 
 const SCHEMA = [
@@ -235,7 +235,7 @@ export async function breakdown(db: D1Database, since: number, col: 'device' | '
 }
 export async function variantCounts(db: D1Database, since: number): Promise<Record<string, number>> {
   const { results } = await db.prepare(`SELECT variants AS v, COUNT(*) AS n FROM visits WHERE last >= ?1 AND variants != '' GROUP BY variants`).bind(since).all<{ v: string; n: number }>();
-  const out: Record<string, number> = { '16': 0, '13': 0, nw: 0 };
+  const out: Record<string, number> = { '16': 0, '13': 0, nw: 0, ddz: 0 };
   for (const r of results ?? []) for (const k of String(r.v).split(',')) if (k in out) out[k] += Number(r.n);
   return out;
 }
@@ -288,7 +288,7 @@ async function statsPage(db: D1Database, now: number): Promise<string> {
     <section class="card"><h2>设备（近 30 天，按人）</h2><ul class="kv">${list(dev, (k) => DEV[k] ?? k)}</ul></section>
     <section class="card"><h2>打开方式</h2><ul class="kv">${list(sa, (k) => (k === '1' ? '主屏幕应用' : '浏览器'))}</ul></section>
     <section class="card"><h2>国家或地区</h2><ul class="kv">${list(cc)}</ul></section>
-    <section class="card"><h2>玩法（会话数）</h2><ul class="kv"><li><span>16 张</span><b>${va['16']}</b></li><li><span>13 张</span><b>${va['13']}</b></li><li><span>无赖子</span><b>${va.nw}</b></li></ul></section>
+    <section class="card"><h2>玩法（会话数）</h2><ul class="kv"><li><span>16 张</span><b>${va['16']}</b></li><li><span>13 张</span><b>${va['13']}</b></li><li><span>无赖子</span><b>${va.nw}</b></li><li><span>斗地主</span><b>${va.ddz}</b></li></ul></section>
   </div>
   <section class="card wide"><h2>按小时（近 30 天，会话开始时间）</h2><div class="hours">${bars}</div></section>
   <section class="card wide"><h2>访客明细（最近 ${rows.length} 人）</h2><div class="tw"><table><thead><tr><th>访客</th><th>首次</th><th>最近</th><th>会话</th><th>总在线</th><th>总打牌</th><th>局数</th><th>设备</th><th>地区</th></tr></thead><tbody>${trs || '<tr><td colspan="9" class="muted">暂无</td></tr>'}</tbody></table></div></section></main>`;

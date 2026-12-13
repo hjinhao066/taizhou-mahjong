@@ -3,5 +3,5 @@
     "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "strict": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": [], "noEmit": true, "skipLibCheck": true
   },
-  "include": ["./*.ts", "../engine/*.ts", "../server/ai/catalog.ts"]
+  "include": ["./*.ts", "./ddz/*.ts", "../engine/*.ts", "../games/ddz/*.ts", "../server/ai/catalog.ts"]
 }

@@ -3,7 +3,7 @@
 // 进来就发一拍，之后每 5 分钟一拍，页面关掉或切走时用 sendBeacon 补一拍（关掉的那拍带 end）。
 
 type View = any;
-export interface StatsDeps { view(): View; watch(): boolean; loggedIn(): boolean }
+export interface StatsDeps { view(): View; watch(): boolean; loggedIn(): boolean; /** 玩法标记：不给就按麻将的 16/13/无赖子算；斗地主给 ['ddz'] */ kinds?(): string[] }
 
 const VID = 'mj-vid';
 const SES = 'mj-ses';
@@ -61,7 +61,7 @@ export function step(s: Ses, v: View, watch: boolean, visible: boolean, now: num
   if (seated && key && key !== s.hk && key === s.pk) {
     n.h = s.h + 1;
     n.hk = key;
-    const kinds = [v.tiles === 13 ? '13' : '16', ...(v.wilds === false ? ['nw'] : [])];
+    const kinds = deps?.kinds ? deps.kinds() : [v.tiles === 13 ? '13' : '16', ...(v.wilds === false ? ['nw'] : [])];
     n.va = [...new Set([...s.va, ...kinds])];
   }
   return n;

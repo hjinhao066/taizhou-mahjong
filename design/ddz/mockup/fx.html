@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>斗地主特效样张</title>
+<!-- 参考实现：静态图 + CSS 动画；字由页面用 i18n 叠上，图里没有字。开了「减少动画」只淡入淡出。 -->
+<style>
+body{margin:0;height:100vh;overflow:hidden;font:600 15px system-ui;color:#EDE6D3;background:radial-gradient(120% 90% at 50% 45%,#2C7A57,#123F2D)}
+nav{position:absolute;left:12px;top:12px;display:flex;gap:8px;z-index:3}
+nav button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.25);color:inherit;font:inherit}
+.fx{position:fixed;inset:0;pointer-events:none;display:grid;place-items:center;z-index:2}
+.fx img{max-width:min(80vw,640px);max-height:70vh}
+.fx .word{position:absolute;font:800 clamp(28px,7vw,64px)/1 system-ui;color:#FFE7A3;-webkit-text-stroke:2px #7A2A10;paint-order:stroke;text-shadow:0 3px 0 #7A2A10,0 0 18px rgba(255,180,60,.7)}
+.bomb img{animation:boom .9s cubic-bezier(.2,.9,.3,1) both}
+@keyframes boom{0%{transform:scale(.2);opacity:0}25%{transform:scale(1.08);opacity:1}70%{opacity:1}100%{transform:scale(1.25);opacity:0}}
+.rocket img{animation:rocket 1.2s cubic-bezier(.2,.8,.3,1) both}
+@keyframes rocket{0%{transform:translateY(40vh) scale(.5);opacity:0}30%{transform:translateY(0) scale(.9);opacity:1}55%{transform:scale(1.1)}80%{opacity:1}100%{transform:scale(1.2);opacity:0}}
+.plane img{max-width:min(50vw,420px);animation:fly 1s cubic-bezier(.45,0,.55,1) both}
+@keyframes fly{0%{transform:translateX(-80vw) rotate(-4deg)}50%{transform:translateX(0) rotate(0)}100%{transform:translateX(80vw) rotate(4deg)}}
+.spring img{max-width:min(92vw,820px);animation:spring 1.5s ease-out both}
+@keyframes spring{0%{transform:scale(.7) rotate(-6deg);opacity:0}25%{transform:scale(1.02) rotate(0);opacity:1}80%{opacity:1}100%{transform:scale(1.06);opacity:0}}
+.word{animation:word var(--d) ease-out both}
+@keyframes word{0%{transform:scale(.4);opacity:0}25%{transform:scale(1.1);opacity:1}40%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.fx img,.fx .word{animation:fade var(--d) linear both!important}@keyframes fade{0%,100%{opacity:0}20%,80%{opacity:1}}}
+</style>
+<body>
+<nav><button data-k="bomb" data-d=".9" data-w="炸弹">炸弹</button><button data-k="rocket" data-d="1.2" data-w="王炸">王炸</button><button data-k="plane" data-d="1" data-w="飞机">飞机</button><button data-k="spring" data-d="1.5" data-w="春天">春天</button></nav>
+<script>
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  const d=b.dataset.d+'s', el=document.createElement('div');
+  el.className='fx '+b.dataset.k; el.style.setProperty('--d',d);
+  el.innerHTML=`<img src="../fx/${b.dataset.k}.webp" alt="" style="animation-duration:${d}"><span class="word">${b.dataset.w}</span>`;
+  document.body.append(el); setTimeout(()=>el.remove(),parseFloat(b.dataset.d)*1000+50);
+});
+</script>

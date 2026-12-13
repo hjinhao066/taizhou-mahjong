@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>斗地主牌面一览</title>
+<style>
+body{margin:0;padding:16px;background:#14402F;font:14px/1.4 system-ui,sans-serif;color:#EDE6D3}
+h2{font-size:15px;margin:18px 0 8px;font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row img{width:100px;height:140px;display:block}
+.hand{display:flex;height:var(--h);margin-bottom:6px}
+.hand img{width:var(--w);height:var(--h);display:block;margin-right:calc(var(--step) - var(--w));filter:drop-shadow(-1px 0 1px rgba(0,0,0,.25))}
+.hand img:last-child{margin-right:0}
+</style>
+<body>
+<h2>整副（100×140）</h2><div class="row" id="all"></div>
+<h2>横屏手牌 70×98，每张露 36px</h2><div class="hand" id="h1" style="--w:70px;--h:98px;--step:36px"></div>
+<h2>竖屏手牌 72×101，每张露 15px（20 张）</h2><div class="hand" id="h2" style="--w:72px;--h:101px;--step:15px"></div>
+<h2>桌上 43×60，露 19px</h2><div class="hand" id="h3" style="--w:43px;--h:60px;--step:19px"></div>
+<h2>底牌 22×30 / 16×22</h2><div class="hand" id="h4" style="--w:22px;--h:30px;--step:24px"></div><div class="hand" id="h5" style="--w:16px;--h:22px;--step:18px"></div>
+<script>
+const R=['3','4','5','6','7','8','9','T','J','Q','K','A','2'], S='shcd';
+const all=[...S].flatMap(s=>R.map(r=>r+s)).concat(['bj','sj','back']);
+const put=(id,list)=>document.getElementById(id).innerHTML=list.map(c=>`<img src="../cards/${c}.svg" alt="${c}">`).join('');
+put('all',all);
+put('h1',['3s','5h','7c','9d','Ts','Jh','Qc','Kd','As','2h','2c','sj','bj']);
+put('h2',['3s','3h','4c','5d','6s','7h','8c','9d','Ts','Th','Jc','Qd','Ks','Kh','Ac','Ad','2s','2h','sj','bj']);
+put('h3',['Ts','Jh','Qc','Kd','As']);
+put('h4',['bj','2s','Td']);put('h5',['bj','2s','Td']);
+</script>
