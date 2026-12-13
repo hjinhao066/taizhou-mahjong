@@ -26,6 +26,8 @@ import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
 import { SCENES, CLOTHS, SKINS, FINS, nextLook, lookId, readFavorites, mergeFavorites, type Look, type Favorites } from './looks';
 import { handKey } from './hand-key';
 import { syncCue } from './turncue';
+import { AIM, aimDy, fxSize, hit as giftHit, type GiftId } from './giftfx';
+import { giftSound, giftSoundInto } from './giftsound';
 import { howtoCard } from './howto';
 import { ring, type Side } from './river-core';
 /** 写实牌河用：牌桌宽高折成几张牌宽（layout() 里算，和 .board 的 --bw/--bh 一致） */
@@ -1246,7 +1248,9 @@ function throwEmote(from: number, to: number, i: number) {
   const fa = avOf(from), ta = avOf(to);
   const e = EMOTES[i];
   if (!fa || !ta || !e) return;
-  const a = center(fa), b = center(ta);
+  const id = e.id as GiftId;
+  const a = center(fa), t = center(ta), s = fxSize(ta.getBoundingClientRect().width), ady = aimDy(id, t.y, s);
+  const b = { x: t.x, y: t.y + ady };
   const wrap = document.createElement('div');
   wrap.innerHTML = emoteImg(i, 'fly');
   const el = wrap.firstElementChild as HTMLElement;
@@ -1256,15 +1260,19 @@ function throwEmote(from: number, to: number, i: number) {
   const frames = reduce ? [{ transform: `translate(${b.x}px, ${b.y}px) translate(-50%,-50%)` }]
     : Array.from({ length: 11 }, (_, k) => {
       const q = k / 10;
-      return { transform: `translate(${a.x + dx * q}px, ${a.y + dy * q - lift * 4 * q * (1 - q)}px) translate(-50%,-50%) rotate(${q * 540}deg) scale(${0.7 + 0.3 * q})` };
+      // 杯子、乌云、爱心飞的时候不转（只轻轻摆），别的照旧翻滚
+      const r = AIM[id].spin ? q * 540 : Math.sin(q * Math.PI * 2) * 10;
+      return { transform: `translate(${a.x + dx * q}px, ${a.y + dy * q - lift * 4 * q * (1 - q)}px) translate(-50%,-50%) rotate(${r}deg) scale(${0.7 + 0.3 * q})` };
     });
+  el.style.width = el.style.height = `${Math.round(s * 1.1)}px`;
   el.animate(frames, { duration: reduce ? 1 : 700, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'forwards' }).onfinish = () => {
-    const hit = (e as any).hit;
-    if (hit && el instanceof HTMLImageElement && has(`emote-${hit}.webp`)) el.src = `assets/emote-${hit}.webp`;
-    el.animate([{ transform: `translate(${b.x}px, ${b.y}px) translate(-50%,-50%) scale(1.5)` }, { transform: `translate(${b.x}px, ${b.y}px) translate(-50%,-50%) scale(1.15)` }], { duration: 220, fill: 'forwards' });
-    setTimeout(() => { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = () => el.remove(); }, 1000);
+    // 命中：各道具自己的动画 + 音效（giftfx.ts / giftsound.ts），结束后连飞过来的图一起删掉
+    giftHit(id, el, { x: t.x, y: t.y, s, dy: ady, av: ta, to }, reduce);
+    giftSound(id);
   };
 }
+(window as any).__mjEmote = (from: number, to: number, i: number) => throwEmote(from, to, i); // 测试用：任意座位扔给任意座位
+(window as any).__mjGiftSfx = (c: BaseAudioContext, out: AudioNode, i: number, t0: number) => { if (EMOTES[i]) giftSoundInto(c, out, EMOTES[i].id as GiftId, t0); }; // 录演示视频的声轨用
 
 // ---------- 吃碰杠胡：牌桌中间大字横幅、亮牌弹一下、出牌飞进牌河 ----------
 const CALL: Record<string, true> = { chi: true, peng: true, gang: true, agang: true, bgang: true };
@@ -1715,7 +1723,7 @@ function clearTableEffects() {
   clearStreakFx();
   audio.cancelVoice();
   S.holdSettle = 0;
-  document.querySelectorAll('body > :is(.bubble, .callout, .fly, .grab, .wildtip, #voidbar)').forEach(el => el.remove());
+  document.querySelectorAll('body > :is(.bubble, .callout, .fly, .gfx, .grab, .wildtip, #voidbar)').forEach(el => el.remove());
 }
 
 function connect(room: string, watch: boolean) {

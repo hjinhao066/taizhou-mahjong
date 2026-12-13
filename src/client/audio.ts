@@ -114,6 +114,12 @@ export function setMusic(on: boolean) {
 }
 
 // ---------- 音效（合成） ----------
+/** 给别的模块（扔道具音效 giftsound.ts）用：能出声就给 AudioContext 和音效总线，静音、没解锁、后台挂起时给 null */
+export function sfxOut(): { c: AudioContext; out: GainNode } | null {
+  const c = ctx;
+  if (!c || !unlocked || !prefs.sound || !sfxBus || c.state !== 'running') return null;
+  return { c, out: sfxBus };
+}
 function noiseBuf(c: AudioContext, sec: number) {
   const b = c.createBuffer(1, Math.ceil(c.sampleRate * sec), c.sampleRate);
   const d = b.getChannelData(0);

@@ -1048,6 +1048,12 @@ body:has(#app .veil) .predis { display: none; }
 .home .bar .plate.acct .sc { color: #F2C25C; }
 .home .bar .plate.gname svg { opacity: 1; }
 
+/* ---------- 扔道具命中动效（老大 12-13，giftfx.ts）：一层定在目标头像中心，里面的零件只动 transform / opacity ---------- */
+.gfx { position: fixed; z-index: 51; transform: translate(-50%, -50%); pointer-events: none; contain: layout style; }
+.gfx-p { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; line-height: 0; }
+.gfx-p svg { display: block; overflow: visible; }
+.gfx-p.gfx-top { transform-origin: 50% 0; }
+.fly { object-fit: contain; }
 /* ---------- 首页「第一次玩？」卡片（老大 12-13）：宽屏在右边场景图上，竖屏收到开始游戏下面 ---------- */
 /* 实底 + 模糊：亮背景上也清楚（字 #F7F1E1 对底 ≥ 12:1，金色序号 ≥ 7:1） */
 .home .howto { grid-column: 2; justify-self: end; align-self: center; width: min(400px, 40vw); margin-right: max(4vw, env(safe-area-inset-right) + 20px);

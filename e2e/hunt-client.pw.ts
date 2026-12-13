@@ -17,7 +17,7 @@ async function lobbyWithTutorial(page: Page, l: 'zh' | 'en' = 'zh') {
 test('home: rules -> "beginner tutorial" button opens the tutorial', async ({ page }) => {
   await page.goto('/?lang=zh');
   await page.click('.home .bar [data-act="rules"]');
-  await page.click('[data-act="tutOpen"]');
+  await page.click('.rules-body [data-act="tutOpen"]'); // 首页卡片里也有一个（-38 起），点规则页里那个
   await expect(page.locator('.sheet.tut')).toBeVisible({ timeout: 3000 });
 });
 
@@ -37,7 +37,7 @@ test('tutorial reopened from rules shows the saved "don\'t show again" as checke
   await page.click('[data-act="quick"]');
   await expect(page.locator('.seat-list')).toBeVisible();
   await page.click('.lobby [data-act="rules"]');
-  await page.click('[data-act="tutOpen"]');
+  await page.click('.rules-body [data-act="tutOpen"]'); // 首页卡片里也有一个（-38 起），点规则页里那个
   await expect(page.locator('.sheet.tut')).toBeVisible();
   await expect(page.locator('.tut-off input')).toBeChecked();
 });

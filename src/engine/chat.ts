@@ -105,8 +105,12 @@ export const EMOTES = [
   { id: 'flower', label: '送花', en: 'Flower', glyph: '🌹' },
   { id: 'laugh', label: '大笑', en: 'Laugh', glyph: '😂' },
   { id: 'facepalm', label: '捂脸', en: 'Facepalm', glyph: '🤦' },
-  { id: 'tea', label: '喝茶等你', en: 'Tea while I wait', glyph: '🍵' },
+  // 老大 12-13：原来的「喝茶等你」换成卡布奇诺（编号不变，电脑玩家的表情编号照用）；后面加番茄、雷劈、比心。命中动效在 client/giftfx.ts
+  { id: 'cappuccino', label: '卡布奇诺', en: 'Cappuccino', glyph: '☕' },
   { id: 'firecracker', label: '放鞭炮', en: 'Firecrackers', glyph: '🧨' },
-  { id: 'egg', label: '扔鸡蛋', en: 'Egg', glyph: '🥚', hit: 'splat' },
+  { id: 'egg', label: '扔鸡蛋', en: 'Egg', glyph: '🥚' },
+  { id: 'tomato', label: '砸番茄', en: 'Tomato', glyph: '🍅' },
+  { id: 'thunder', label: '雷劈', en: 'Lightning', glyph: '⚡' },
+  { id: 'heart', label: '比心', en: 'Love you', glyph: '❤️' },
 ] as const;
 export const CHAT_COOLDOWN_MS = 3000;

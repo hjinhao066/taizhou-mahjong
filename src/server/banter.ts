@@ -22,7 +22,7 @@ export const LINES = {
 } as const;
 export type Cat = keyof typeof LINES;
 
-/** 表情下标（EMOTES）：0 点赞 1 送花 2 大笑 3 捂脸 4 喝茶等你 5 放鞭炮 6 扔鸡蛋 */
+/** 表情下标（EMOTES）：0 点赞 1 送花 2 大笑 3 捂脸 4 卡布奇诺 5 放鞭炮 6 扔鸡蛋 7 砸番茄 8 雷劈 9 比心 */
 export interface Persona {
   /** 每局说几句（含表情）：[最少, 最多] */
   quota: [number, number];
@@ -36,10 +36,10 @@ export interface Persona {
 
 /** 按性格分（PERSONAS 见 src/server/ai/catalog.ts）。表格同时写进 README 的「电脑说话」一节 */
 export const PERSONA_TALK: Record<string, Persona> = {
-  话痨阿姨: { quota: [3, 3], talk: 1.4, prefer: { filler: [12, 7, 24], hurry: [0], console: [19], envy: [14] }, emotes: [1, 4, 2] },
-  激进赌徒: { quota: [2, 3], talk: 1.1, prefer: { dealtIn: [18, 4], envyKong: [20, 22], bluff: [21, 5], iWon: [1] }, emotes: [6, 2, 5] },
+  话痨阿姨: { quota: [3, 3], talk: 1.4, prefer: { filler: [12, 7, 24], hurry: [0], console: [19], envy: [14] }, emotes: [1, 4, 2, 9] },
+  激进赌徒: { quota: [2, 3], talk: 1.1, prefer: { dealtIn: [18, 4], envyKong: [20, 22], bluff: [21, 5], iWon: [1] }, emotes: [6, 2, 5, 7] },
   稳健老手: { quota: [2, 2], talk: 0.8, prefer: { zimoCheer: [23], envy: [8], filler: [9, 7], console: [19] }, emotes: [0, 4] },
-  冷面高手: { quota: [2, 2], talk: 0.6, prefer: { hurry: [16], envy: [8], bad: [2] }, emotes: [3, 4] },
+  冷面高手: { quota: [2, 2], talk: 0.6, prefer: { hurry: [16], envy: [8], bad: [2] }, emotes: [3, 4, 8] },
 };
 const DEFAULT: Persona = { quota: [2, 3], talk: 1, prefer: {}, emotes: [0, 2] };
 
