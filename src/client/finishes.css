@@ -359,3 +359,52 @@
 }
 
 .bubble.result-chat::before { display: none; }
+
+/* 准备时可直接挑选，牌局中沿用右上角的设置按钮。 */
+.theme-entry, .theme-switch, .wish-foot { display: flex; align-items: center; gap: 8px; }
+.theme-entry {
+  width: 100%; min-height: 44px; text-align: left; color: var(--panel-ink);
+  font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--panel-line);
+}
+.theme-entry svg { width: 19px; height: 19px; flex: none; }
+.theme-entry::after { content: ""; width: 7px; height: 7px; margin: 0 6px 0 auto; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.theme-switch { margin-left: auto; min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 600; }
+.theme-switch input {
+  appearance: none; -webkit-appearance: none; display: block; margin: 0; width: 36px; height: 22px; border: 0;
+  background: #756e64; border-radius: 12px; padding: 3px; cursor: pointer;
+}
+.theme-switch input::before { content: ""; display: block; border-radius: 50%; width: 16px; height: 16px; background: #fff; }
+.theme-switch input:checked { background: #15704f; }
+.theme-switch input:checked::before { transform: translateX(14px); }
+[data-theme="dark"] .theme-switch input:checked { background: #2b956c; }
+.theme-row { display: flex; align-items: baseline; gap: 6px; justify-content: space-between; }
+.theme-next, .wish-status { color: var(--panel-ink); font-size: 13px; line-height: 1.35; }
+.set-panel .theme-row h3 { margin-top: 6px; }
+.set-panel .wish { border-top: 1px solid var(--panel-line); margin-top: 12px; }
+.wish textarea {
+  display: block; resize: vertical; padding: 10px 12px; min-height: 68px; width: 100%; box-sizing: border-box;
+  font: 400 16px/1.45 var(--font); color: var(--panel-ink); background: var(--panel-solid);
+  border: 1px solid var(--panel-ink-2); border-radius: 8px; user-select: text; -webkit-user-select: text;
+}
+.wish textarea::placeholder { opacity: 1; color: var(--panel-ink-2); }
+.wish-foot { justify-content: space-between; margin: 6px 0 10px; }
+.wish-foot .btn { flex: none; min-height: 44px; font-size: 15px; }
+.wish-foot .btn:disabled { opacity: 1; background: var(--panel-hover); color: var(--panel-ink-2); box-shadow: inset 0 0 0 1px var(--panel-line); text-shadow: none; }
+.theme-entry:focus-visible, .theme-switch input:focus-visible, .wish :focus-visible { outline: 2px solid var(--panel-ink); outline-offset: 2px; }
+@media (max-width: 374px), (max-height: 460px) {
+  .theme-switch, .theme-entry { font-size: 13px; gap: 5px; }
+  .theme-next, .wish-status { font-size: 12px; }
+}
+@media (min-width: 660px) and (max-height: 460px) {
+  .lobby-options:has(.theme-entry) { gap: 5px; }
+  .lobby-options:has(.theme-entry) .pace-row:not(:first-of-type) {
+    grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 8px;
+  }
+}
+/* 矮屏单列时四个座位已经占满可视区，把设置入口移到列表前。 */
+@media (max-height: 540px) {
+  @container (max-width: 595px) {
+    .lobby-body:not(:has(.qrbox)) .lobby-options:has(.theme-entry) { display: contents; }
+    .theme-entry { order: -1; }
+  }
+}

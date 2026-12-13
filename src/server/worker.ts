@@ -1,5 +1,5 @@
 // Cloudflare Worker 入口 + Durable Object（一个 DO 分片装很多桌，WebSocket Hibernation）+ 全局花费闸
-import { adminApi, visitApi, type StatsEnv } from './stats';
+import { adminApi, themeWishApi, visitApi, type StatsEnv } from './stats';
 import { DurableObject } from 'cloudflare:workers';
 import { AV_MAX_BYTES, AccountStore, imageType, type AuthResult, type PlayRecord, SESSION_DAYS } from './accounts';
 import { MAX_NAME, PassGate, Room, cleanName, type Acct, type ClientMsg, type ModelEntry, type RoomData, type RoomIO, type ThinkReq, type ThinkRes } from './room';
@@ -150,6 +150,7 @@ export default {
     }
     if (url.pathname.startsWith('/api/auth/')) return authApi(req, env, url);
     // 隐藏的访问统计（src/server/stats.ts）：页面每 5 分钟发一拍；/admin/stats 只有管理口令能看
+    if (url.pathname === '/api/theme-wish') return themeWishApi(req, env, url);
     if (url.pathname === '/api/visit') return visitApi(req, env, url, async () => { const tk = tokenOf(req); const w = tk ? await accounts(env).session(tk) : null; return w ? { uid: w.uid, name: w.name } : null; });
     if (url.pathname.startsWith('/admin/')) return adminApi(req, env, url);
     // 上传的头像图：地址带版本号（?v=），换图就是新地址，所以可以长缓存

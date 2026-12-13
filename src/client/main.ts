@@ -19,6 +19,7 @@ import { closeQr, qrButton, qrPanel, toggleQr } from './share';
 import { flowerTip, isWildBan, wildBanText, wildIntro, wildTipEnd, wildTipSetting } from './wild';
 import { labelHtml, labelsOn, legendDue, legendOff, legendShown, setLabels, setLegendOff, tileFull } from './tilelabel';
 import { headerRengDan, histStreak, initStreakFx, plateStreak, settleStreakHead, statBestStreak, streakFx } from './streak';
+import { editWish, sendWish, syncWish, wishForm } from './wish';
 import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
 import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
 import { syncCue } from './turncue';
@@ -151,6 +152,53 @@ function applyFinish() {
 applyFinish();
 const savedSkin = store('mj-skin') || 'moon';
 root.dataset.skin = SKINS.find(s => s === savedSkin) ?? 'jade';
+
+// 一副牌对应一个桌景。手选的其他桌布也可固定，恢复轮换从水阁开始。
+const CYCLE = [
+  ['moon', 'ivory'], ['rail', 'bamboo'], ['whale', 'pearl'], ['cat', 'glacier'],
+  ['court', 'amber'], ['firebird', 'agate'], ['koi', 'celadon'], ['crane', 'porcelain'],
+] as const satisfies readonly (readonly [typeof SCENES[number], typeof FINS[number]])[];
+let rotateThemes = store('mj-rotate-themes') !== '0';
+let seenHands = store('mj-theme-hands').split(',').filter(Boolean).slice(-12);
+let pickedRoom = store('mj-theme-pick');
+function nextTheme(code: string) {
+  if (!seenHands.length || pickedRoom === code) return null;
+  const index = CYCLE.findIndex(([skin]) => skin === root.dataset.skin);
+  return CYCLE[(index + 1) % CYCLE.length];
+}
+function enterTheme(v: {code: string; handNo: number; gid?: string}) {
+  // 重连、刷新、重复广播不消耗下一套。局号可能因作废而复用，优先用本局的记录号。
+  const key = v.gid || v.code + ':' + v.handNo;
+  if (seenHands.includes(key)) return;
+  // 第一次打开保留老玩家的选择。新玩家的默认搭配就是第一套。
+  const next = rotateThemes && nextTheme(v.code);
+  if (next) {
+    const [skin, material] = next;
+    root.dataset.skin = skin;
+    fin = material;
+    back = 'match';
+    applyFinish();
+    store('mj-skin', skin);
+    store('mj-tiles', fin);
+    store('mj-back', back);
+  }
+  if (pickedRoom) {
+    pickedRoom = '';
+    store('mj-theme-pick', '');
+  }
+  seenHands = [...seenHands.slice(-11), key];
+  store('mj-theme-hands', seenHands.join(','));
+}
+function themeNote() {
+  if (!rotateThemes) return t('themeFixed');
+  const lobby = S.view.stage === 'lobby';
+  const [skin, tiles] = nextTheme(S.view.code) ?? [SKINS.find(k => k === root.dataset.skin)!, FINS.find(k => k === fin)!];
+  return t(lobby ? 'themeOpening' : 'themeNext', { skin: t(`skin_${skin}`), tiles: t(`fin_${tiles}`) });
+}
+function updateThemeNote() {
+  const note = $('.theme-next');
+  if (note) note.textContent = themeNote();
+}
 
 // 八副牌共用矢量牌字。切换时只替换贴图，保留手牌节点与选中状态。
 const tileBase = 'tiles/ink/';
@@ -615,7 +663,8 @@ function seatsPanel(): string {
     <div class="lobby-body" data-keep-scroll="lobby:${esc(v.code)}">
       ${qrPanel(link(false), v.code)}
       <div class="seat-list">${rows}</div>
-      <div class="lobby-options">${tilesRow}${wildsRow}${paceRow}${unlock}</div>
+      <div class="lobby-options">
+        ${inLobby ? `<button type="button" class="theme-entry" data-act="themeSettings">${svg('gear')}<span>${esc(t('themeEntry'))}</span></button>` : ''}${tilesRow}${wildsRow}${paceRow}${unlock}</div>
     </div>
     <div class="sh-foot" data-key="lobby-foot">${links}${inLobby && host && v.seats.includes(null) ? `<span class="muted fill-note">${esc(t('emptyAuto'))}</span>` : ''}${foot}</div></section></div>`;
 }
@@ -925,6 +974,11 @@ function rulesSheet(): string {
 // ---------- 快捷语 ----------
 /** 预览只加载一张牌面和牌背。桌面小样复用牌桌纹理。 */
 function selectSwatch(el: HTMLElement) {
+  if (S.view?.stage === 'lobby') {
+    pickedRoom = S.view.code;
+    store('mj-theme-pick', pickedRoom);
+  }
+  updateThemeNote();
   for (const button of el.closest('.set-panel')!.querySelectorAll(`button[data-act="${el.dataset.act}"]`)) {
     button.classList.toggle('on', button === el);
     button.setAttribute('aria-pressed', String(button === el));
@@ -945,13 +999,15 @@ function settingsPanel(): string {
     return `<button type="button" class="sw${back === f ? ' on' : ''}" data-act="setBack" data-v="${f}" aria-pressed="${back === f}">
       ${f === 'match' ? '' : `<i data-back="${f}" aria-hidden="true"></i>`}<span>${esc(label)}</span></button>`;
   }).join('');
-  return `<section class="pop set-panel" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>${ib('close', t('close'), 'closeOverlay')}</div>
-    <div class="set-body"><h3>${esc(t('setTable'))}</h3><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
+  return `<section class="pop set-panel" data-keep-scroll="settings" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>
+    <label class="theme-switch"><span>${esc(t('themeRotate'))}</span><input type="checkbox" data-act="rotateThemes"${rotateThemes ? ' checked' : ''}></label>
+    ${ib('close', t('close'), 'closeOverlay')}</div>
+    <div class="set-body"><div class="theme-row"><h3>${esc(t('setTable'))}</h3><span class="theme-next" role="status">${esc(themeNote())}</span></div><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
     <div class="sw-row cloths">${CLOTHS.map(swatch).join('')}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
     <h3>${esc(t('setBack'))}</h3><div class="sw-row back-row">${backs}</div>
     <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${tileLabelSetting()}
-    <h3>${esc(t('setPlay'))}</h3>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}<label class="set-check"><input type="checkbox" data-act="autoHu"${S.autoHu ? ' checked' : ''}><span>${esc(t('autoHu'))}</span></label>${wildTipSetting()}${refreshSetting()}</div></section>`;
+    <h3>${esc(t('setPlay'))}</h3>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}<label class="set-check"><input type="checkbox" data-act="autoHu"${S.autoHu ? ' checked' : ''}><span>${esc(t('autoHu'))}</span></label>${wildTipSetting()}${wishForm()}${refreshSetting()}</div></section>`;
 }
 /** 设置：牌面角标开关（英文默认开、中文默认关），英文再给一个打开牌面图例的入口 */
 function tileLabelSetting(): string {
@@ -1396,6 +1452,7 @@ function render() {
   }
   // 增量更新，不整页重建（iPad 闪白，老大 12-12）
   morphHTML(app, html);
+  if (S.overlay === 'settings') syncWish();
   if (S.view?.stage === 'result') placeResultChat();
   restore();
   restoreScroll();
@@ -1558,6 +1615,7 @@ function onMsg(m: any) {
     }
     if (prev?.code !== m.code || prev.stage !== m.stage || prev.handNo !== m.handNo) closeQr();
     S.view = m;
+    if (prev?.stage === 'lobby' && m.stage !== 'lobby' && S.overlay === 'settings') S.overlay = '';
     // 局中开着设置或快捷语时也能自动胡，转入结算就让出比分与下一局按钮。
     if (prev?.stage === 'playing' && m.stage === 'result' && (S.overlay === 'settings' || S.overlay === 'chat')) S.overlay = '';
     liveView = m;
@@ -1579,6 +1637,9 @@ function onMsg(m: any) {
     if (g && (!prev?.game || prev.code !== m.code || prev.handNo !== m.handNo || (prev.stage !== 'playing' && m.stage === 'playing'))) {
       S.sel = -1; S.chiOpen = false; S.dismissed = -1;
     }
+    // 起手满贯有可能直接收到结算帧；新坐下等下一局的人不算参加过这一局。
+    if (g && !S.watch && m.me >= 0 && (m.stage === 'playing' ||
+      (m.stage === 'result' && prev?.code === m.code && prev.handNo !== m.handNo && m.played?.[m.me]?.currentSeat === m.me))) enterTheme(m);
     if (g && m.stage === 'playing') {
       const key = m.code + ':' + m.handNo;
       // 亲眼看着换局的（上一条是准备、结算或上一局）一定放；中途重连进来的只在还没人出牌时放
@@ -1810,7 +1871,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     if (S.overlay === 'seats') closeQr();
     S.overlay = ''; S.emoteAt = -1; S.chiOpen = false;
     render();
-    if (wasSettings) $('.top [data-act="settings"]')?.focus({ preventScroll: true });
+    if (wasSettings) $(S.view?.stage === 'lobby' ? '[data-act="themeSettings"]' : '.top [data-act="settings"]')?.focus({ preventScroll: true });
   },
   seats() { S.overlay = 'seats'; render(); },
   chat() { S.overlay = S.overlay === 'chat' ? '' : 'chat'; S.emoteAt = -1; render(); },
@@ -1822,6 +1883,17 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   tutPrev() { S.tut = Math.max(0, S.tut - 1); render(); },
   tutOpen() { S.tut = 0; S.overlay = 'tut'; render(); },
   tutClose() { store('mj-tut-off', S.tutOff ? '1' : '0'); S.overlay = ''; render(); },
+  themeSettings() {
+    S.overlay = 'settings';
+    render();
+    $('.set-panel [data-act="closeOverlay"]')?.focus({ preventScroll: true });
+  },
+  rotateThemes(el) {
+    rotateThemes = (el as HTMLInputElement).checked;
+    store('mj-rotate-themes', rotateThemes ? '1' : '0');
+    updateThemeNote();
+  },
+  sendWish() { void sendWish(); },
   settings() {
     // 牌局没有变化，单独挂上设置；服务端下一帧仍由 morphHTML 统一更新。
     if (S.view?.stage === 'playing' && !S.overlay && S.emoteAt < 0 && !drag && !renderLater) {
@@ -1829,6 +1901,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
       $('.scene .hint')?.remove();
       $('.scene .ting')?.remove();
       $('#app')!.insertAdjacentHTML('beforeend', settingsPanel());
+      syncWish();
     } else {
       S.overlay = S.overlay === 'settings' ? '' : 'settings';
       S.emoteAt = -1;
@@ -2183,7 +2256,11 @@ function passInput() {
   const b = document.querySelector<HTMLButtonElement>('[data-act="unlock"]');
   if (i && b) b.disabled = !i.value.trim();
 }
-document.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'pass') passInput(); });
+document.addEventListener('input', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el.id === 'pass') passInput();
+  if (el.id === 'theme-wish') editWish(el.value, rid);
+});
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement;
   const k = el.dataset.change;

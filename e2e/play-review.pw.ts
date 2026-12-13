@@ -18,6 +18,7 @@ test('手机初屏能按开始，切换规则和滚动后也能按', async ({ br
       await page.click('[data-act=quick]');
       const start = page.locator('.lobby [data-act=start]');
       await expect(start).toBeVisible();
+      await expect(page.locator('.theme-entry'), String(width)).toBeInViewport({ ratio: 0.99, timeout: 1500 });
       await expect(start, String(width)).toBeInViewport({ ratio: 0.99, timeout: 1500 });
       const sizes = await page.locator('.lobby').evaluate(el => {
         const h = el.querySelector('.sh-head')!.getBoundingClientRect().height;

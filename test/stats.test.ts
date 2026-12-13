@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  adminApi, cleanBeat, csv, hourly, recordBeat, resetAdminFails, resetStatsSchema, resetThrottle, returning, throttled, totals, visitApi, visitors,
+  adminApi, themeWishApi, cleanBeat, csv, hourly, recordBeat, resetAdminFails, resetStatsSchema, resetThrottle, returning, throttled, totals, visitApi, visitors,
 } from '../src/server/stats';
 import { deviceType, loadSession, step } from '../src/client/stats';
 
@@ -118,6 +118,48 @@ describe('/api/visit', () => {
 describe('管理页 /admin/stats', () => {
   const U = 'https://mahjong.example';
   const get = (path: string, cookie = '') => adminApi(new Request(U + path, { headers: cookie ? { Cookie: cookie } : {} }), env(), new URL(U + path));
+  const wish = (text: unknown, id = 's5Y1zO7VH_319rAS', origin = U, overrides = {}) => {
+    const url = new URL(U + '/api/theme-wish');
+    return themeWishApi(new Request(url, { method: 'POST', body: JSON.stringify({ id, text }),
+      headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1' } }), env(overrides), url);
+  };
+  it('主题许愿只收同源请求，拒绝空白、超长、坏格式和未接好的收件箱', async () => {
+    for (const text of [' ', '\u200b\u200d', '龙'.repeat(241), null, 5, {}]) expect((await wish(text)).status).toBe(400);
+    expect((await wish('月亮', '短')).status).toBe(400);
+    expect((await wish('月亮', undefined, 'https://other.example')).status).toBe(403);
+    expect((await wish('月亮', undefined, U, { STATS: undefined })).status).toBe(503);
+    expect((await wish('月亮', undefined, U, { ADMIN_PASS: undefined })).status).toBe(503);
+    expect((await wish('月亮', undefined, U, { STATS: { prepare() { throw Error('offline'); } } })).status).toBe(503);
+    expect((await wish('龙'.repeat(240))).status).toBe(204);
+  });
+  it('匿名许愿重试只落一条，管理页转义，未登录、CSV 和公开页面不回传内容', async () => {
+    const text = '月光🎐</script><b>青花</b>';
+    const all = await Promise.all([wish(text), wish(text)]);
+    expect(all.map(x => x.status)).toEqual([204, 204]);
+    expect((await wish('同一请求号不覆盖')).status).toBe(409);
+    expect(db.raw.prepare('SELECT text FROM theme_wishes').all()).toEqual([{ text }]);
+    expect(await (await get('/admin/stats')).text()).not.toContain('月光');
+    const ck = (await login('test-admin-pass')).headers.get('Set-Cookie')!.split(';')[0];
+    const html = await (await get('/admin/stats', ck)).text();
+    expect(html).toContain('主题许愿');
+    expect(html).toContain('月光🎐&lt;/script&gt;&lt;b&gt;青花&lt;/b&gt;');
+    expect(html).not.toContain(text);
+    expect(await (await get('/admin/stats.csv', ck)).text()).not.toContain('月光');
+  });
+  it('频繁发送会限流，按最新优先分批查看，过期内容清理', async () => {
+    for (let n = 0; n < 6; n++) expect((await wish('新主题', 'ABC01234567890ab' + n)).status).toBe(204);
+    expect((await wish('过快', 'ABC01234567890zz')).status).toBe(429);
+    const stmt = db.raw.prepare('INSERT INTO theme_wishes(id, text, at) VALUES(?,?,?)');
+    for (let i=1; i<=21; i++) stmt.run('page-'+i, '想要第'+i+'款', Date.now());
+    stmt.run('old','已过期',Date.now()-91*86400000);
+    const ck = (await login('test-admin-pass')).headers.get('Set-Cookie')!.split(';')[0];
+    const page = await (await get('/admin/stats',ck)).text();
+    expect(page).toContain('想要第21款');
+    expect(page).not.toContain('想要第1款');
+    const older = page.match(/href="(\/admin\/stats\?before=\d+#theme-wishes)"/)![1];
+    expect(await (await get(older,ck)).text()).toContain('想要第1款');
+    expect(db.raw.prepare("SELECT id FROM theme_wishes WHERE id='old'").get()).toBeUndefined();
+  });
   const login = (p: string) => {
     const body = new URLSearchParams({ p });
     return adminApi(new Request(U + '/admin/stats', { method: 'POST', body, headers: { Origin: U, 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': '9.9.9.9' } }), env(), new URL(U + '/admin/stats'));

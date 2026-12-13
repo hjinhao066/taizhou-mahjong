@@ -1126,7 +1126,7 @@ export class Room {
     });
     const base = {
       t: 'state' as const, code: d.code, me, host: !watcher && d.seats[me]?.pid === d.host, seats,
-      stage: d.stage, handNo: d.handNo, dealer: d.dealer, ready: d.ready,
+      stage: d.stage, handNo: d.handNo, gid: d.gid, dealer: d.dealer, ready: d.ready,
       // 房间历史前端不用，不发；模型目录只在准备、结算时发（打牌中不能换电脑，前端记着上一次的）（dir4 P2-05）
       watchers: ctx?.watchers ?? this.io.watchers(),
       aiUnlocked: !watcher && !!d.aiUnlocked, models: watcher || d.stage === 'playing' ? undefined : models, pace: d.pace ?? 'slow', tiles: d.tiles ?? 16, wilds: d.wilds !== false, ...streakView(d, this.rules),

@@ -3,6 +3,8 @@
 // IP 只存加盐哈希（盐是 wrangler secret IP_SALT，没配就不存），不存原始 IP。
 // Workers Analytics Engine 没用：免费计划能写，但读只能走账号 API 令牌的 SQL API，本地 wrangler dev 也测不了。
 
+import { cleanWish } from '../theme-wish';
+
 export interface StatsEnv {
   STATS?: D1Database;
   ADMIN_PASS?: string;
@@ -17,6 +19,8 @@ const VARIANTS = ['16', '13', 'nw', 'ddz'] as const;
 const DEVICES = ['phone', 'tablet', 'desktop'] as const;
 
 const SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS theme_wishes (id TEXT PRIMARY KEY, at INTEGER NOT NULL, text TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS wishes_at ON theme_wishes(at)',
   `CREATE TABLE IF NOT EXISTS visits (
     sid TEXT PRIMARY KEY, vid TEXT NOT NULL, uid INTEGER, name TEXT, iph TEXT, country TEXT, device TEXT,
     standalone INTEGER NOT NULL DEFAULT 0, started INTEGER NOT NULL, last INTEGER NOT NULL,
@@ -78,7 +82,7 @@ export function throttled(sid: string, ipKey: string, urgent: boolean, now: numb
   lastBySid.set(sid, now);
   return false;
 }
-export function resetThrottle() { lastBySid.clear(); perIp.clear(); }
+export function resetThrottle() { lastBySid.clear(); perIp.clear(); wishRate.clear(); }
 
 export interface VisitCtx { ip: string; country: string | null; account?: () => Promise<{ uid: number; name: string } | null> }
 
@@ -100,6 +104,7 @@ export async function recordBeat(db: D1Database, b: Beat, c: VisitCtx, env: Stat
   if (Math.random() < 0.01) await prune(db, now);
 }
 async function prune(db: D1Database, now: number) {
+  await db.prepare('DELETE FROM theme_wishes WHERE at < ?1').bind(now - KEEP_DAYS * DAY).run();
   await db.prepare('DELETE FROM visits WHERE last < ?1').bind(now - KEEP_DAYS * DAY).run();
 }
 
@@ -129,6 +134,46 @@ export async function visitApi(req: Request, env: StatsEnv, url: URL, account?: 
     return no(202);
   }
   return no(204);
+}
+
+// 主题许愿不关联牌局、访客和账号。重复提交复用随机请求号，数据库唯一键兜底。
+const wishRate = new Map<string, { start: number; count: number }>();
+export async function themeWishApi(req: Request, env: StatsEnv, url: URL): Promise<Response> {
+  const reply = (status: number) => new Response(null, {status, headers: { 'Cache-Control': 'no-store' }});
+  if (req.method !== 'POST') return reply(405);
+  if (req.headers.get('Origin') !== url.origin || req.headers.get('Sec-Fetch-Site') === 'cross-site') return reply(403);
+  if (!env.STATS || !env.ADMIN_PASS) return reply(503);
+  if (req.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') return reply(415);
+  if (Number(req.headers.get('Content-Length')) > 2048) return reply(413);
+  let data: {id?: unknown; text?: unknown};
+  try {
+    const body = await req.text();
+    if (body.length > 2048) return reply(413);
+    data = JSON.parse(body);
+  } catch { return reply(400); }
+  const text = cleanWish(data?.text);
+  if (!text || typeof data?.id !== 'string' || !/^[\w-]{16,40}$/.test(data.id)) return reply(400);
+  const now = Date.now();
+  const ip = req.headers.get('CF-Connecting-IP') || 'local';
+  let window = wishRate.get(ip);
+  if (!window || now - window.start >= 60_000) {
+    if (wishRate.size >= 4096) wishRate.delete(wishRate.keys().next().value!);
+    window = { start: now, count: 0 };
+    wishRate.set(ip, window);
+  }
+  if (++window.count > 6) return reply(429);
+  try {
+    await schema(env.STATS);
+    const db = env.STATS;
+    const result = await db.prepare('INSERT INTO theme_wishes (id, at, text) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING')
+      .bind(data.id, now, text).run();
+    if (result.meta?.changes !== 1) {
+      const row = await db.prepare('SELECT text FROM theme_wishes WHERE id = ?').bind(data.id).first<{ text: string }>();
+      if (!row) return reply(503);
+      if (row.text !== text) return reply(409);
+    }
+    return reply(204);
+  } catch { return reply(503); }
 }
 
 // ---------- 管理页：/admin/stats ----------
@@ -204,7 +249,7 @@ export async function adminApi(req: Request, env: StatsEnv, url: URL): Promise<R
   if (!env.STATS) return html('<main><h1>统计</h1><p>没绑 D1 库（STATS），统计关着。</p></main>');
   await schema(env.STATS);
   await prune(env.STATS, now);
-  return html(await statsPage(env.STATS, now));
+  return html(await statsPage(env.STATS, now, Number(url.searchParams.get('before'))));
 }
 
 // ---------- 查询 ----------
@@ -266,12 +311,24 @@ function loginPage(err: string) {
   return `<main class="login"><h1>统计</h1><form method="post" action="/admin/stats"><label>管理口令<input type="password" name="p" autocomplete="current-password" required autofocus></label>${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}<button type="submit">进入</button></form></main>`;
 }
 
-async function statsPage(db: D1Database, now: number): Promise<string> {
+async function wishList(db: D1Database, before: number) {
+  const older = Number.isSafeInteger(before) && before > 0;
+  const q = db.prepare('SELECT rowid AS cursor, at, text FROM theme_wishes ' +
+    (older ? 'WHERE rowid < ? ' : '') + 'ORDER BY rowid DESC LIMIT 21');
+  const {results} = await (older ? q.bind(before) : q).all<{cursor: number; at: number; text: string}>();
+  const rows = results.slice(0,20).map(r => `<li><time class="muted">${bj(r.at)}</time><span dir="auto">${esc(r.text)}</span></li>`);
+  const more = results.length > 20 ? `<a href="/admin/stats?before=${results[19].cursor}#theme-wishes">更早的许愿</a>` : '';
+  const back = older ? '<a href="/admin/stats#theme-wishes">最新许愿</a>' : '';
+  return `<details id="theme-wishes" class="card wide"${older || rows.length ? ' open' : ''}><summary>主题许愿</summary>
+    ${rows.length ? `<ul>${rows.join('')}</ul>` : '<p>还没有收到许愿</p>'}${back}${more}</details>`;
+}
+
+async function statsPage(db: D1Database, now: number, before: number): Promise<string> {
   const today = startOfDay(now);
-  const [t1, t7, t30, hrs, ret, dev, cc, sa, va, rows] = await Promise.all([
+  const [t1, t7, t30, hrs, ret, dev, cc, sa, va, rows, wishes] = await Promise.all([
     totals(db, today), totals(db, now - 7 * DAY), totals(db, now - 30 * DAY), hourly(db, now - 30 * DAY), returning(db, now - 30 * DAY),
     breakdown(db, now - 30 * DAY, 'device'), breakdown(db, now - 30 * DAY, 'country'), breakdown(db, now - 30 * DAY, 'standalone'),
-    variantCounts(db, now - 30 * DAY), visitors(db, now - KEEP_DAYS * DAY, 500),
+    variantCounts(db, now - 30 * DAY), visitors(db, now - KEEP_DAYS * DAY, 500), wishList(db, before),
   ]);
   const card = (label: string, t: Totals) => `<section class="card"><h2>${label}</h2>
     <div class="kpis"><div><b>${t.visitors}</b><span>访客</span></div><div><b>${t.sessions}</b><span>会话</span></div><div><b>${t.hands}</b><span>局数</span></div></div>
@@ -282,6 +339,7 @@ async function statsPage(db: D1Database, now: number): Promise<string> {
   const pct = ret.visitors ? Math.round((ret.returning / ret.visitors) * 100) : 0;
   const trs = rows.map((r) => `<tr><td>${r.name ? `<b>${esc(r.name)}</b>` : `<code>${esc(r.vid.slice(0, 10))}</code>`}</td><td>${bj(r.first)}</td><td>${bj(r.last)}</td><td class="n">${r.sessions}</td><td class="n">${dur(r.online)}</td><td class="n">${dur(r.playing)}</td><td class="n">${r.hands}</td><td>${esc(DEV[r.device ?? ''] ?? '—')}${r.standalone ? ' · 主屏幕' : ''}</td><td>${esc(r.country ?? '—')}</td></tr>`).join('');
   return `<main><header><h1>统计</h1><span class="muted">北京时间 ${bj(now)} · 保留 ${KEEP_DAYS} 天</span><a class="btn" href="/admin/stats.csv">导出 CSV</a><form method="post" action="/admin/logout"><button type="submit" class="ghost">退出</button></form></header>
+  ${wishes}
   <div class="cards">${card('今天', t1)}${card('近 7 天', t7)}${card('近 30 天', t30)}</div>
   <div class="cards">
     <section class="card"><h2>回头客（近 30 天）</h2><div class="kpis"><div><b>${pct}%</b><span>${ret.returning} / ${ret.visitors} 人两天以上来过</span></div></div></section>
@@ -305,6 +363,7 @@ const CSS = `:root{color-scheme:light dark;--bg:#F4EFE3;--card:#FFFDF7;--ink:#2B
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif}
 main{max-width:1200px;margin:0 auto;padding:20px 16px 40px}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}h1{margin:0;font-size:22px}
 h2{margin:0 0 10px;font-size:14px;color:var(--mut);font-weight:600}.muted{color:var(--mut)}header .muted{flex:1}
+#theme-wishes summary{cursor:pointer;font-weight:700;padding:8px 0}#theme-wishes ul{margin:0;padding:0;list-style:none}#theme-wishes li{display:flex;gap:4px 16px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0}#theme-wishes span{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}#theme-wishes a{display:inline-block;margin-right:16px;color:var(--acc);padding:12px 0}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.wide{margin-bottom:12px}
 .kpis{display:flex;gap:18px}.kpis b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}.kpis span{color:var(--mut);font-size:12px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:10px 0 0}dt{color:var(--mut)}dd{margin:0;font-variant-numeric:tabular-nums}
