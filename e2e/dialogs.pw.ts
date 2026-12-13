@@ -37,7 +37,7 @@ async function check(page: Page, open: () => Promise<void>, sheet: string, close
 
 test('规则和算分（首页、牌桌里）', async ({ page }) => {
   await page.goto('/?lang=zh');
-  await check(page, () => page.click('.home [data-act="rules"]'), '.sheet.rules', '[data-act="closeOverlay"]', '.sheet.rules', true);
+  await check(page, () => page.click('.home .bar [data-act="rules"]'), '.sheet.rules', '[data-act="closeOverlay"]', '.sheet.rules', true);
   await roomWithBots(page, 'zh');
   await check(page, () => page.click('.icons [data-act="rules"]'), '.sheet.rules', '[data-act="closeOverlay"]', '.sheet.rules', true);
 });
@@ -45,7 +45,8 @@ test('规则和算分（首页、牌桌里）', async ({ page }) => {
 test('新手教程', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 420 });
   await page.goto('/?lang=zh');
-  const open = async () => { await page.click('.home [data-act="rules"]'); await page.click('[data-act="tutOpen"]'); };
+  // 首页多了「第一次玩？」卡片，也有「看完整规则」「开始教程」，这里点顶栏的规则、规则页里的教程
+  const open = async () => { await page.click('.home .bar [data-act="rules"]'); await page.click('.sheet.rules [data-act="tutOpen"]'); };
   await check(page, open, '.sheet.tut', '[data-act="tutClose"]', '.sheet.tut .tut-body');
 });
 

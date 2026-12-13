@@ -152,3 +152,28 @@
 @media (hover:hover) { .home.coast .side-b:hover { color: var(--stamp); border-color: var(--stamp); } }
 @media (orientation: portrait), (max-aspect-ratio: 11/10) { .home.coast .acts { width: min(88%,480px); } }
 @media (orientation: landscape) and (max-height: 390px) and (min-aspect-ratio: 11/10) { .home.coast .acts .side-b { height: 46px; } }
+/* 首页「第一次玩？」卡片（老大 12-13）放进椒江首页：横屏在开始游戏这一栏右边，竖屏在开始游戏、加入下面。
+   纸色底、印刷色字，和首页同一套颜色；只有「开始游戏」是实心主按钮，卡片里的按钮用描边和文字链 */
+.home.coast .howto {
+  flex: none; align-self: center; grid-column: auto; justify-self: auto;
+  width: min(380px, 30vw); margin: 0 0 0 clamp(20px, 4vw, 64px); position: relative; z-index: 1;
+  background: var(--wash); color: var(--print); border: 1.5px solid var(--print); border-radius: 12px;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 8px 24px #1b201526;
+  max-height: calc(100dvh - var(--bar-h) - env(safe-area-inset-top) - 24px); overflow-y: auto;
+}
+.home.coast .howto h2 { color: var(--print); font-family: var(--book); }
+.home.coast:lang(en) .howto h2 { font-family: Georgia, "Times New Roman", serif; }
+.home.coast .howto li b { color: var(--on-stamp); background: var(--stamp); }
+.home.coast .howto .howto-note { color: inherit; opacity: .86; }
+.home.coast .howto .btn.ghost { background: none; color: var(--print); box-shadow: inset 0 0 0 1.5px var(--print); border-radius: 10px; }
+.home.coast .howto .btn.link { color: var(--stamp); }
+@media (hover:hover) { .home.coast .howto .btn.ghost:hover { color: var(--stamp); box-shadow: inset 0 0 0 1.5px var(--stamp); } .home.coast .howto .btn.link:hover { color: var(--stamp); } }
+@media (max-width: 940px), (max-height: 530px) { .home.coast .howto { width: min(340px, 40vw); margin-left: clamp(14px, 3vw, 40px); } }
+@media (orientation: portrait), (max-aspect-ratio: 11/10) {
+  :root .home.coast { flex-direction: column; }
+  .home.coast .hero { flex: 1 0 auto; }
+  .home.coast .howto {
+    align-self: center; width: min(88%, 480px); max-height: none; overflow: visible;
+    margin: clamp(4px, 1.5dvh, 16px) auto calc(24px + env(safe-area-inset-bottom));
+  }
+}

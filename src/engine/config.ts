@@ -39,6 +39,13 @@ export interface RuleConfig {
   canDiscardWild?: boolean;
 }
 
+/**
+ * RULES.md v2 第 6 节（老大 12-13）：13 张版白板不当花，顶替本局得原来那张牌（无赖子版当普通字牌）。
+ * 引擎还没实现（game.ts 里白板仍然一律当花）。界面上的说明（首页卡片、教程、规则页）都看这个开关：
+ * 引擎实现了就改成 true，说明跟着一起变；没实现前保持 false，免得说明和实际打法对不上。
+ */
+export const WHITE_SUB_13 = false;
+
 export const DEFAULT_RULES: RuleConfig = {
   handSize: 16,
   wilds: true,

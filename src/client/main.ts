@@ -26,6 +26,7 @@ import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
 import { SCENES, CLOTHS, SKINS, FINS, nextLook, lookId, readFavorites, mergeFavorites, type Look, type Favorites } from './looks';
 import { handKey } from './hand-key';
 import { syncCue } from './turncue';
+import { howtoCard } from './howto';
 import { claimTap, dropTile, initHand, longPressTile, noteDiscard, syncHand } from './handplay';
 
 declare const ASSETS: string[]; // 构建时写进页面：assets/ 里实际有的可选图片
@@ -449,7 +450,7 @@ function home(): string {
     <div class="hero">${games}<h1 class="logo-h wordmark">${logo}</h1>
       <form class="acts" onsubmit="return false">
         ${acts}
-      </form></div></div>`;
+      </form></div>${room ? '' : howtoCard(lang)}</div>`;
 }
 
 // ---------- 牌桌 ----------

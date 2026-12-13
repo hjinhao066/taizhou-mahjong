@@ -16,7 +16,7 @@ async function lobbyWithTutorial(page: Page, l: 'zh' | 'en' = 'zh') {
 
 test('home: rules -> "beginner tutorial" button opens the tutorial', async ({ page }) => {
   await page.goto('/?lang=zh');
-  await page.click('.home [data-act="rules"]');
+  await page.click('.home .bar [data-act="rules"]');
   await page.click('[data-act="tutOpen"]');
   await expect(page.locator('.sheet.tut')).toBeVisible({ timeout: 3000 });
 });

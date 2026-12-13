@@ -71,8 +71,8 @@ test('十八桌八材，切换保留节点、牌背和英文牌标，刷新恢�
 
 test('英文教程每步都有牌例，翻页从顶部开始', async ({ page }) => {
   await page.goto('/?lang=en');
-  await page.click('.home [data-act=rules]');
-  await page.click('[data-act=tutOpen]');
+  await page.click('.home .bar [data-act=rules]');
+  await page.click('.sheet.rules [data-act=tutOpen]');
   for(let i = 0; i < 6; i++) {
     const body = page.locator('.tut-body');
     await expect(body).not.toContainText(/[\u4e00-\u9fff]/);

@@ -6,6 +6,7 @@ import { morphHTML } from '../morph';
 import { countsOf, deckSize, isRed, rankOf, sortByCount, sortCards, suitOf, RANK_BJ, RANK_SJ } from '../../games/ddz/cards';
 import { parseAll, pickCombo, playAs, type Combo } from '../../games/ddz/combo';
 import { FOUR_ENABLED, rulesFor, type DdzRules } from '../../games/ddz/rules';
+import { HOWTO_PAGES, howtoCard, howtoSheet } from './howto';
 import { detectLang, errText, lang, seatName, setLang, t } from './i18n';
 import { ddzRulesHTML } from './rules';
 import { holdReload, initPwa } from '../pwa';
@@ -39,6 +40,8 @@ const ICON: Record<string, string> = {
   exit: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
   close: '<path d="M18 6L6 18M6 6l12 12"/>',
   globe: '<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.7 3.9 5.9 3.9 9.5s-1.3 6.8-3.9 9.5c-2.6-2.7-3.9-5.9-3.9-9.5S9.4 5.2 12 2.5z"/>',
+  prev: '<path d="M15 5l-7 7 7 7"/>',
+  next: '<path d="M9 5l7 7-7 7"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   bot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M9 16.5h6"/>',
   sort: '<path d="M3 6h13M3 12h9M3 18h5"/><path d="M18 8v12M15 17l3 3 3-3"/>',
@@ -70,7 +73,8 @@ const S = {
   hintAt: 0,
   hintKey: '',
   sort: (store('ddz-sort') === 'count' ? 'count' : 'rank') as 'rank' | 'count',
-  overlay: '' as '' | 'counter' | 'rename' | 'records' | 'rules',
+  overlay: '' as '' | 'counter' | 'rename' | 'records' | 'rules' | 'howto',
+  howto: 0,
   mode: (FOUR_ENABLED && store('ddz-mode') === 'four' ? 'four' : 'classic') as 'classic' | 'four',
   user: null as null | { name: string; score: number; games: number; wins: number },
   records: null as null | { items: any[] },
@@ -209,7 +213,7 @@ function home(): string {
        <form class="join" onsubmit="return false"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="${esc(t('roomCode'))}" aria-label="${esc(t('roomCode'))}"><button type="submit" class="btn ghost" data-act="join">${esc(t('join'))}</button></form>`;
   // 选游戏放标题上面（顶栏 320 宽放不下：名字、登录、规则、语言已经一排）
   return `<div class="home"><header class="bar"><span class="sp"></span>${who}${rulesBtn()}${langBtn()}</header>
-    <main class="hero"><div class="hh">${gameNav()}<h1 class="title">${esc(t('title'))}</h1></div><div class="acts">${acts}</div></main></div>`;
+    <main class="hero${room ? '' : ' has-howto'}"><div class="hh">${gameNav()}<h1 class="title">${esc(t('title'))}</h1></div><div class="acts">${acts}</div>${room ? '' : howtoCard(lang)}</main></div>`;
 }
 const rulesBtn = () => ib('rule', t('rules'), 'rules');
 /** 规则页（DDZ.md 第 1 节）：首页、房间页、牌桌顶栏都能开，/ddz?rules=1 直接开。米黄底深棕字，深色模式也不变（老大 12-13 嫌深底规则页看不清） */
@@ -449,7 +453,7 @@ function render() {
   layout();
   let html: string;
   if (S.screen === 'home') {
-    html = home() + (S.overlay === 'rename' ? renameSheet() : S.overlay === 'records' ? recordsSheet() : S.overlay === 'rules' ? rulesSheet() : '');
+    html = home() + (S.overlay === 'rename' ? renameSheet() : S.overlay === 'records' ? recordsSheet() : S.overlay === 'rules' ? rulesSheet() : S.overlay === 'howto' ? howtoSheet(lang, S.howto, ib('close', t('close'), 'closeOverlay'), svg) : '');
   } else if (!S.view) {
     html = `<div class="loading">${esc(S.status === 'closed' ? errText('noroom') : t('connecting'))}</div>`;
   } else {
@@ -469,6 +473,7 @@ function connect(room: string, watch: boolean, game?: 'ddz' | 'ddz4') {
   S.conn?.close();
   S.watch = watch;
   S.screen = 'room';
+  S.overlay = ''; // 首页的「怎么玩」、战绩之类的弹窗别带进房间
   preloadFx();
   S.view = null;
   S.sel.clear();
@@ -566,8 +571,10 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     } catch { toast(t('err_other')); }
   },
   records() { S.overlay = 'records'; render(); void loadRecords(); },
-  closeOverlay() { closeOverlay(); },
+  closeOverlay() { const was = S.overlay; closeOverlay(); if (was === 'howto') $('[data-act="howtoOpen"]')?.focus(); },
   rules() { S.overlay = 'rules'; render(); $('.sheet.rules .scroll')?.scrollTo(0, 0); $<HTMLElement>('.sheet.rules [data-act="closeOverlay"]')?.focus(); },
+  howtoOpen() { S.howto = 0; S.overlay = 'howto'; render(); howtoFocus('next'); },
+  howtoGo(el) { const v = Number(el.dataset.v) || 0; howtoTurn(v, v > S.howto ? 'next' : 'prev'); },
   leave() {
     if (!S.watch) send({ t: 'leave' });
     S.conn?.close(); S.conn = null; S.view = null; S.screen = 'home'; S.overlay = '';
@@ -626,7 +633,14 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   const el = e.target as HTMLElement;
-  if (e.key === 'Escape' && S.overlay) { closeOverlay(); return; }
+  if (e.key === 'Escape' && S.overlay) { ACTS.closeOverlay(el); return; }
+  if (S.overlay === 'howto' && el.tagName !== 'INPUT' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); howtoTurn(S.howto + (e.key === 'ArrowRight' ? 1 : -1), e.key === 'ArrowRight' ? 'next' : 'prev'); return; }
+  // 「怎么玩」弹窗里 Tab 不跑到后面的页面上
+  if (S.overlay === 'howto' && e.key === 'Tab') {
+    const f = [...document.querySelectorAll<HTMLElement>('.howto-sheet button:not([disabled])')];
+    if (f.length && (e.shiftKey ? el === f[0] || !el.closest('.howto-sheet') : el === f[f.length - 1] || !el.closest('.howto-sheet'))) { e.preventDefault(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
+    return;
+  }
   // 规则页是模态框：Tab 在框里转圈（复审 R4）
   if (e.key === 'Tab' && S.overlay === 'rules') {
     const f = [...document.querySelectorAll<HTMLElement>('.sheet.rules button, .sheet.rules a[href], .sheet.rules [tabindex="0"]')];
@@ -646,6 +660,19 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === ' ') { e.preventDefault(); ACTS.hint(el); }
   else if (e.key === 'Backspace' || e.key === 'p') { if (G().legal.canPass) ACTS.pass(el); }
 });
+
+// 「斗地主怎么玩」翻页：重画后把焦点放回同一侧的按钮（到头了按钮变灰就放到另一侧或「知道了」）
+function howtoFocus(dir: 'next' | 'prev') {
+  const go = (d: number) => $(`.howto-sheet .hw-nav[data-v="${S.howto + d}"]:not([disabled])`);
+  const done = $('.howto-sheet .hw-foot .btn');
+  const pick = (dir === 'next' ? [go(1), done, go(-1)] : [go(-1), go(1), done]).find(Boolean);
+  pick?.focus();
+}
+function howtoTurn(v: number, dir: 'next' | 'prev') {
+  S.howto = Math.max(0, Math.min(HOWTO_PAGES - 1, v));
+  render();
+  howtoFocus(dir);
+}
 
 // ---------- 选牌：点一下选/取消；按住横着滑，一次选一串 ----------
 let drag: { start: number; cur: number; moved: boolean; pointer: number } | null = null;

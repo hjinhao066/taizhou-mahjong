@@ -1,6 +1,8 @@
 // 新手教程：第一次进房间弹一下，6 页，一看就懂（规则细节见 RULES.md 和规则面板）。
 // 牌的 kind：0–8 万，9–17 条，18–26 筒，27 东 28 南 29 西 30 北，31 中 32 发 33 白。
 
+import { WHITE_SUB_13 } from '../engine/config';
+
 export interface TutPage { title: string; body: string }
 
 /** row(kinds, wildAt) 画一排牌；wildAt 是要标「得」角标的位置 */
@@ -11,8 +13,10 @@ const S = (n: number) => 8 + n; // 条
 const P = (n: number) => 17 + n; // 筒
 const E = 27, SO = 28, RED = 31, GREEN = 32, WHITE = 33;
 
-export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, wilds = true): TutPage[] {
+/** sub13：13 张版白板顶替规则（RULES.md v2 第 6 节）上线了没有，默认看引擎开关；13 张版的房间才用得上 */
+export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_13): TutPage[] {
   const nw = !wilds; // 无赖子版（RULES.md 7）
+  const w13 = tiles === 13 && sub13; // 这桌白板不当花
   const sets = tiles === 13 ? 4 : 5, total = tiles + 1;
   const win = `<div class="tut-hand">${row([M(1), M(2), M(3)])}${row([P(5), P(5), P(5)])}${row([S(7), S(8), S(9)])}${row([E, E, E])}${tiles === 13 ? '' : row([RED, RED, RED])}${row([GREEN, GREEN])}</div>`;
   const wild = `<div class="tut-eq">${row([M(3), P(8), M(5)], [1])}<span class="tut-arrow">=</span>${row([M(3), M(4), M(5)])}</div>`;
@@ -28,7 +32,11 @@ export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, 
       <p class="tut-note">The scoring items tied to Wilds don't count here either.</p>` }
     : { title: 'The Wild (De)', body: `<p>At the start one tile is flipped. The other 3 copies of it become <b>Wild</b>: each one can stand in for <b>any tile</b>. This hand's Wild is shown at the top left.</p>${wild}
       <p class="tut-note">Say this hand's Wild is the 8 Dots: 3 + Wild + 5 Characters, and the Wild plays as the 4. Wilds can't be discarded (unless they're all you have left).</p>` },
-    { title: 'White Dragon = Flower', body: `<p>Draw a <b>White Dragon</b> and it is laid out automatically and replaced. Every flower adds points and doubles your score.</p>${flower}
+    w13 ? (nw
+      ? { title: 'White Dragon: an ordinary tile', body: `<p>This table plays 13 tiles without Wilds, so there are no flowers: the <b>White Dragon</b> is an ordinary honour tile, just like Red and Green.</p>${flower}` }
+      : { title: "White Dragon = the Wild's original tile", body: `<p>This table plays 13 tiles, so there are no flowers. The <b>White Dragon</b> stays in your hand and plays as the tile that was flipped for the Wild.</p><div class="tut-eq">${row([WHITE])}<span class="tut-arrow">=</span>${row([M(5)])}</div>
+      <p class="tut-note">Say the flipped tile is the 5 Characters: the other three 5 Characters are Wilds, and every White plays as a 5 Characters. If the flipped tile is a White, the other three Whites are the Wilds and nothing stands in for it.</p>` })
+    : { title: 'White Dragon = Flower', body: `<p>Draw a <b>White Dragon</b> and it is laid out automatically and replaced. Every flower adds points and doubles your score.</p>${flower}
       ${nw ? '' : '<p class="tut-note">If the Wild happens to be the White Dragon, the Red Dragon is the flower instead.</p>'}` },
     { title: 'Chow, Pung, Kong', body: `${claims}<ul><li><b>Chow</b>: take the tile the player on your left just discarded to make a run (number tiles only).</li>
       <li><b>Pung</b>: anyone's discard that makes three of a kind.</li><li><b>Kong</b>: four of a kind.</li></ul>
@@ -49,7 +57,11 @@ export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, 
       <p class="tut-note">跟得（赖子）有关的番和胡这桌也都不算。</p>` }
     : { title: '得 = 赖子（万能牌）', body: `<p>开局翻一张牌，跟它一样的另外 3 张就是「<b>得</b>」，也叫<b>赖子</b>：能当<b>任何一张牌</b>用。这局的得显示在左上角。</p>${wild}
       <p class="tut-note">比如这局的得是八筒：三万 + 得 + 五万，得就当四万用。得不能打出去（只剩得的时候除外）。</p>` },
-    { title: '白板 = 花', body: `<p>摸到<b>白板</b>会自动亮出来、再补一张。每张白板都加分，还翻一倍。</p>${flower}
+    w13 ? (nw
+      ? { title: '白板 = 普通字牌', body: `<p>这桌是 13 张无赖子版，没有花：<b>白板</b>和红中、发财一样，是普通字牌。</p>${flower}` }
+      : { title: '白板 = 得原来那张牌', body: `<p>这桌是 13 张版，没有花：<b>白板</b>不亮出、不补牌，留在手里，当这局翻出来的那张牌用。</p><div class="tut-eq">${row([WHITE])}<span class="tut-arrow">=</span>${row([M(5)])}</div>
+      <p class="tut-note">例：翻出五万，另外三张五万是得，白板都当五万用。翻出的是白板，剩下三张白板就是得，这局没有顶替牌。</p>` })
+    : { title: '白板 = 花', body: `<p>摸到<b>白板</b>会自动亮出来、再补一张。每张白板都加分，还翻一倍。</p>${flower}
       ${nw ? '' : '<p class="tut-note">如果这局的得（赖子）正好是白板，就改成红中当花。</p>'}` },
     { title: '吃、碰、杠', body: `${claims}<ul><li><b>吃</b>：只能吃上家刚打的牌，凑成顺子（字牌不能吃）。</li>
       <li><b>碰</b>：谁打的都能碰，凑成三张一样。</li><li><b>杠</b>：四张一样。</li></ul>

@@ -42,7 +42,7 @@ for (const lang of ['zh', 'en'] as const) {
 
 test('对比度 AA：教程、登录 / 注册弹窗', async ({ page }) => {
   await page.goto('/?lang=zh');
-  await page.click('.home [data-act="rules"]');
+  await page.click('.home .bar [data-act="rules"]');
   await page.click('.sheet.rules [data-act="tutOpen"]');
   await expect(page.locator('.sheet.tut')).toBeVisible();
   await check(page, '.sheet.tut', '教程');

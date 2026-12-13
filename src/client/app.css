@@ -996,3 +996,37 @@ body:has(#app .veil) .predis { display: none; }
 .home .bar .plate, .home .bar .acct-in { background: rgba(31, 59, 45, .92); box-shadow: inset 0 0 0 1.5px #D9AE52, 0 2px 6px rgba(0, 0, 0, .35); color: #FFF6DC; }
 .home .bar .plate.acct .sc { color: #F2C25C; }
 .home .bar .plate.gname svg { opacity: 1; }
+
+/* ---------- 首页「第一次玩？」卡片（老大 12-13）：宽屏在右边场景图上，竖屏收到开始游戏下面 ---------- */
+/* 实底 + 模糊：亮背景上也清楚（字 #F7F1E1 对底 ≥ 12:1，金色序号 ≥ 7:1） */
+.home .howto { grid-column: 2; justify-self: end; align-self: center; width: min(400px, 40vw); margin-right: max(4vw, env(safe-area-inset-right) + 20px);
+  padding: clamp(14px, 2.6vh, 22px) clamp(16px, 2vw, 24px); border-radius: 18px; color: #F7F1E1;
+  background: rgba(6, 28, 22, .8); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+  box-shadow: inset 0 0 0 1px rgba(233, 196, 110, .45), 0 14px 32px rgba(0, 0, 0, .35); }
+.home .howto h2 { margin: 0 0 clamp(8px, 1.6vh, 14px); font: 700 clamp(17px, 2.6vh, 21px)/1.35 var(--font); color: #FBE3A4; }
+.home .howto ol { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(6px, 1.3vh, 11px); }
+.home .howto li { display: flex; gap: 10px; align-items: flex-start; font-size: clamp(14px, 2.1vh, 16px); line-height: 1.45; }
+.home .howto li b { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--num, var(--font));
+  color: #3A2408; background: linear-gradient(180deg, #FBE3A4, #E2AE48); }
+.home .howto-acts { display: flex; gap: 8px; align-items: center; margin-top: clamp(10px, 2vh, 18px); flex-wrap: wrap; }
+.home .howto .btn { height: 44px; font-size: 16px; border-radius: 22px; padding: 0 20px; }
+.home .howto .btn.link { background: none; box-shadow: none; color: #FBE3A4; text-decoration: underline; text-underline-offset: 4px; padding: 0 10px; }
+.home .howto .btn.link:hover { color: #FFF1C7; }
+:lang(en) .home .howto .btn { font-size: 16px; letter-spacing: 0; }
+/* 不管什么尺寸，卡片高不过屏（顶栏下面留出来），真放不下就卡片里面滚 */
+.home .howto { max-height: calc(100vh - 72px - env(safe-area-inset-top)); overflow-y: auto; }
+/* 矮横屏（手机横着、小平板分屏）：卡片小一点，第 4 条（算分）收起，按钮还在 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .home .howto { width: min(360px, 44vw); padding: 12px 14px; }
+  .home .howto h2 { font-size: 15px; margin-bottom: 6px; }
+  .home .howto li { font-size: 13px; line-height: 1.35; }
+  .home .howto li:nth-child(4) { display: none; }
+  .home .howto-acts { margin-top: 8px; }
+}
+/* 很窄的横屏（iPhone SE 横着）：只留前两条 */
+@media (orientation: landscape) and (max-width: 700px) { .home .howto li:nth-child(n+3) { display: none; } }
+/* 竖屏：卡片排在开始游戏下面，整页能上下滑 */
+[data-orient="portrait"] .home { overflow-y: auto; align-content: start; }
+[data-orient="portrait"] .home .howto { grid-column: 1; justify-self: center; width: min(420px, calc(100% - 48px)); max-height: none; overflow: visible; margin: 22px auto calc(24px + env(safe-area-inset-bottom)); }
+/* 第 3 条后面的 13 张版补充：同样字号（不做小字），颜色稍淡，单独一行 */
+.home .howto .howto-note { display: block; margin-top: 2px; color: #E6DCC2; }

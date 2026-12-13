@@ -1,5 +1,5 @@
 // 「规则和算分」页：把 RULES.md 第 1–5 节写成表格。数值全部取自引擎配置，改配置这里跟着变。
-import { DEFAULT_RULES as R } from '../engine/config';
+import { DEFAULT_RULES as R, WHITE_SUB_13 } from '../engine/config';
 import { code, lang } from './i18n';
 import { labelHtml } from './tilelabel';
 
@@ -35,17 +35,19 @@ export function legendHTML(wilds = true): string {
 }
 
 /** tiles：当前房间的牌数版本；不在房间里按默认 16 张说，第 6 节单独讲 13 张版 */
-export function rulesHTML(tiles: 13 | 16 = 16, wilds = true): string {
+/** sub13：13 张版白板顶替规则（RULES.md v2 第 6 节）上线了没有，默认看引擎开关 */
+export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_13): string {
   const nw = !wilds; // 无赖子版（RULES.md 7）
   const h = R.hu, f = R.fan;
   const t13 = tiles === 13;
+  const w13 = t13 && sub13; // 这桌白板不当花
   const sets = t13 ? 4 : 5, total = tiles + 1;
   const s1 = L(
     `<p>136 张：万、条、筒 1–9 各 4 张，东南西北、中发白各 4 张。没有季节花。</p>
-     <p><b>白板是花</b>：抓到就亮出，从牌墙尾补一张；每张 ${h.flower} 胡、${f.flower} 番。</p>
+     ${w13 ? (nw ? '<p><b>这桌是 13 张无赖子版，没有花</b>：白板和红中、发财一样是普通字牌。</p>' : '<p><b>这桌是 13 张版，白板不当花</b>：不亮出、不补牌，当本局得原来那张牌用（翻出五万，白板就当五万）。翻出的是白板时，剩下三张白板就是得，这局没有顶替牌。</p>') : `<p><b>白板是花</b>：抓到就亮出，从牌墙尾补一张；每张 ${h.flower} 胡、${f.flower} 番。</p>`}
      ${nw ? '<p><b>这桌是无赖子版</b>：不翻得（赖子），每张牌只当它自己用；白板固定当花，红中是普通牌。</p>' : '<p><b>得（赖子）</b>（也叫财神）：发完牌从牌墙尾翻一张，同牌面的另外 3 张都是得（赖子），能顶替任何牌凑胡。<b>得（赖子）不能打出</b>，只有能打的牌全是得（赖子）时才能打，打出的得（赖子）别人不能吃碰杠胡。翻出的是白板时，剩下的白板是得（赖子），改由红中当花。</p>'}`,
     `<p>136 tiles: Characters, Bamboo and Dots 1–9, four of each; East, South, West, North, Red, Green and White, four of each. No season or plant flowers.</p>
-     <p><b>White is the flower.</b> Reveal it when you get it and draw a replacement from the tail of the wall. Each flower is worth ${h.flower} Hu points and ${f.flower} Fan.</p>
+     ${w13 ? (nw ? '<p><b>This table plays 13 tiles without Wilds, so there are no flowers.</b> White is an ordinary honour tile, like Red and Green.</p>' : "<p><b>This table plays 13 tiles, so White is not a flower.</b> Keep it in your hand: it plays as the Wild's original tile (flip a 5 Characters and every White plays as a 5 Characters). If the flipped tile is a White, the other three Whites are the Wilds and nothing stands in for it.</p>") : `<p><b>White is the flower.</b> Reveal it when you get it and draw a replacement from the tail of the wall. Each flower is worth ${h.flower} Hu points and ${f.flower} Fan.</p>`}
      ${nw ? '<p><b>This table plays without Wilds.</b> No Wild is flipped and every tile stands only for itself; White is always the flower and Red is an ordinary tile.</p>' : `<p><b>Wild (De)</b>: after dealing, one tile is flipped from the tail. The other three tiles of that face are Wilds and can stand in for any tile. <b>Wilds cannot be discarded</b> unless every tile you could discard is a Wild; a discarded Wild cannot be claimed. If White is flipped, the remaining Whites are Wilds and Red becomes the flower.</p>`}`);
   const s2 = L(
     `<p>东家是庄家（Dealer），出牌顺序东 → 南 → 西 → 北。每局重新洗牌。</p>
@@ -147,14 +149,14 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true): string {
     <h2>${L('4. 胡牌', '4. Winning')}</h2>${s4}
     <h2>${L('5. 算分', '5. Scoring')}</h2>${fanNote}${s5}
     <h2>${L('6. 13 张版（快速）', '6. 13-tile version (quick)')}</h2>${L(
-    `<p>${t13 ? '<b>这桌打的就是 13 张版。</b>' : ''}房主在房间里选「16 张（椒江）」或「13 张（快速）」，默认 16 张；一局中间不能换。和 16 张版只差这几条，其余（得（赖子）、花、吃碰杠、胡数番数、结算）全一样：</p>
+    `<p>${t13 ? '<b>这桌打的就是 13 张版。</b>' : ''}房主在房间里选「16 张（椒江）」或「13 张（快速）」，默认 16 张；一局中间不能换。和 16 张版只差这几条，其余（得（赖子）、${sub13 ? '' : '花、'}吃碰杠、胡数番数、结算）全一样：</p>
      <ul><li>起手每人 13 张，庄家 14 张（抓 3 轮，庄家跳牌拿 2 张，另外三家各拿 1 张）。</li>
      <li>胡牌：4 组加 1 对将，胡的时候 14 张。</li>
-     <li>照样牌墙剩 ${R.reserveTiles} 张流局；起手少抓 12 张，能摸的牌更多。</li></ul>`,
-    `<p>${t13 ? '<b>This table plays the 13-tile version.</b> ' : ''}The host picks "16 tiles (Jiaojiang)" or "13 tiles (quick)" in the room; 16 is the default, and it can't change mid-hand. Only these differ; everything else (Wilds, flowers, claims, Hu points, Fan, payment) is the same:</p>
+     <li>照样牌墙剩 ${R.reserveTiles} 张流局；起手少抓 12 张，能摸的牌更多。</li>${sub13 ? '<li>白板不当花：当本局得原来那张牌用；无赖子版里是普通字牌。</li>' : ''}</ul>`,
+    `<p>${t13 ? '<b>This table plays the 13-tile version.</b> ' : ''}The host picks "16 tiles (Jiaojiang)" or "13 tiles (quick)" in the room; 16 is the default, and it can't change mid-hand. Only these differ; everything else (Wilds, ${sub13 ? '' : 'flowers, '}claims, Hu points, Fan, payment) is the same:</p>
      <ul><li>13 tiles each, 14 for the Dealer (3 rounds of 4; the Dealer jumps for 2, the others take 1 each).</li>
      <li>Win with 4 sets plus 1 pair, 14 tiles in total.</li>
-     <li>The hand is still a draw at ${R.reserveTiles} tiles left; with 12 fewer tiles dealt, there are more draws to go round.</li></ul>`)}
+     <li>The hand is still a draw at ${R.reserveTiles} tiles left; with 12 fewer tiles dealt, there are more draws to go round.</li>${sub13 ? "<li>White is not a flower: it plays as the Wild's original tile; without Wilds it is an ordinary honour tile.</li>" : ''}</ul>`)}
     <h2>${L('7. 无赖子版', '7. No-wilds version')}</h2>${L(
     `<p>${nw ? '<b>这桌打的就是无赖子版。</b>' : ''}房主在房间里选「得（赖子）：有／无」，默认有；和 16／13 张互不影响，一局中间不能换。选「无」时：</p>
      <ul><li>不翻得（赖子），每张牌只当它自己用。</li>

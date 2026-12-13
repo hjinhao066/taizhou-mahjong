@@ -339,3 +339,58 @@ html[data-orient="portrait"] .lb { grid-template-columns: 1fr; align-content: st
 .home .side-b svg { width: 20px; height: 20px; flex: none; }
 @media (orientation: portrait) { .hero .acts { width: min(360px, 100%); } }
 @media (orientation: landscape) and (max-height: 500px) { .hero .acts { width: min(420px, 52vw); } }
+/* ---------- 首页「第一次玩？」卡片 + 「斗地主怎么玩」4 页（老大 12-13） ---------- */
+.howto { width: min(380px, 100%); padding: 16px 20px; border-radius: 18px; color: #F7F1E1; text-align: left;
+  background: rgba(6, 28, 22, .8); -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
+  box-shadow: inset 0 0 0 1px rgba(233, 196, 110, .45), 0 14px 32px rgba(0, 0, 0, .35); }
+.howto h2 { margin: 0 0 10px; font: 700 18px/1.35 var(--font, system-ui); color: #FBE3A4; }
+.howto ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.howto li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.45; }
+.howto li b { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--num, system-ui); color: #3A2408; background: linear-gradient(180deg, #FBE3A4, #E2AE48); }
+.howto-acts { margin-top: 14px; }
+.howto .btn { height: 44px; font-size: 16px; }
+.hero { justify-content: safe center; }
+.home { overflow-y: auto; }
+/* 横屏：标题和开始游戏在左，卡片在右 */
+@media (orientation: landscape) {
+  .hero.has-howto { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 380px); grid-template-rows: auto auto; column-gap: 6vw; row-gap: clamp(14px, 4vh, 28px); align-content: center; justify-content: center; justify-items: center; }
+  .hero.has-howto .hh { grid-column: 1; grid-row: 1; }
+  .hero.has-howto .acts { grid-column: 1; grid-row: 2; }
+  .hero.has-howto .howto { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .hero.has-howto { flex-direction: unset; grid-template-columns: minmax(0, 320px) minmax(0, 340px); column-gap: 5vw; padding-bottom: 0; }
+  .hero.has-howto .acts { width: 100%; }
+  .howto { padding: 12px 14px; }
+  .howto h2 { font-size: 15px; margin-bottom: 6px; }
+  .howto li { font-size: 13px; line-height: 1.35; }
+  .howto li:nth-child(4) { display: none; }
+  .howto-acts { margin-top: 8px; }
+}
+@media (orientation: landscape) and (max-width: 700px) { .howto li:nth-child(n+3) { display: none; } }
+
+.howto-sheet { width: min(560px, calc(100vw - 24px)); }
+.hw-body { overflow-y: auto; padding: 4px 2px 8px; line-height: 1.6; font-size: 16px; }
+.hw-body p { margin: 8px 0; }
+.hw-cards { display: inline-flex; gap: 2px; vertical-align: middle; }
+.hw-cards img { width: 30px; height: 42px; display: block; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+.hw-body > .hw-cards { display: flex; flex-wrap: wrap; gap: 3px; margin: 4px 0 6px; }
+.hw-body > .hw-cards img { width: 28px; height: 39px; }
+.hw-eq { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 4px 0; }
+.hw-ic { width: 52px; height: 52px; }
+.hw-vs { font-weight: 700; color: var(--panel-ink-2); }
+.hw-combos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.hw-combos li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hw-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 6px; border-top: 1px solid var(--panel-line); }
+.hw-foot .btn.sm { height: 44px; padding: 0 20px; }
+.hw-nav { width: 44px; height: 44px; }
+.hw-nav[disabled] { opacity: .35; cursor: default; }
+.hw-dots { display: inline-flex; gap: 6px; }
+.hw-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--panel-line); }
+.hw-dots i.on { background: var(--gold, #E2AE48); }
+@media (max-height: 500px) {
+  .hw-body { font-size: 15px; line-height: 1.5; }
+  .hw-combos { gap: 5px; }
+  .hw-combos .hw-cards img { width: 22px; height: 31px; }
+  .hw-ic { width: 40px; height: 40px; }
+}
