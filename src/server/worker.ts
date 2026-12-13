@@ -505,6 +505,8 @@ function sanitize(m: any): ClientMsg {
     }
     case 'addBot': return { t: 'addBot', seat: m.seat === undefined ? undefined : int(m.seat, 0, 4) };
     case 'removeBot': return { t: 'removeBot', seat: int(m.seat, 0, 4) };
+    case 'sit': return { t: 'sit', seat: int(m.seat, 0, 4) };
+    case 'swapAns': return { t: 'swapAns', ok: m.ok === true };
     case 'setAI': return { t: 'setAI', seat: int(m.seat, 0, 4), model: str(m.model, 80), persona: str(m.persona, 20) };
     case 'unlock': return { t: 'unlock', code: str(m.code, 64) };
     case 'rename': return { t: 'rename', name: str(m.name, 40) };

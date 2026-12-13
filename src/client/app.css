@@ -467,3 +467,15 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .plate .tcd:empty { display: none; }
 .plate .tcd.hot { color: #fff; background: #C8402F; }
 .netbar.voidbar { background: rgba(200,64,47,.94); color: #fff; font-weight: 700; z-index: 60; }
+
+/* 选座换座（老大 12-12） */
+.seat-row .sit { margin-left: auto; flex: none; }
+.swapask { position: fixed; z-index: 90; left: 50%; top: 18%; transform: translateX(-50%); width: min(360px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 14px; background: var(--panel-solid, #FFF8EA); color: #2A1E10; box-shadow: 0 0 0 1px rgba(242,199,107,.7), 0 14px 40px rgba(0,0,0,.45); font: 600 15px/1.5 var(--font); }
+.swapask p { margin: 0 0 10px; }
+.swapask .row { display: flex; gap: 10px; justify-content: flex-end; }
+.swapask .tcd { display: inline-block; min-width: 1.9em; padding: 0 6px; border-radius: 999px; font-style: normal; text-align: center; background: rgba(200,64,47,.12); color: #8A2A1E; font-variant-numeric: tabular-nums; }
+/* 手机竖屏顶栏放不下第 7 个图标：「托管」收进设置面板（MUST-READ 8：320–440 不溢出） */
+.set-auto { margin-top: 12px; }
+.set-auto .btn svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+@media (max-width: 460px) { .top .icons [data-act="autoOn"] { display: none; } }
+@media (min-width: 461px) { .set-auto { display: none; } }

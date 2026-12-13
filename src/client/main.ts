@@ -96,7 +96,7 @@ const S = {
   diceKey: '',
   deadlineAt: 0,
   /** 每家真人出牌/吃碰的截止时刻（本机时钟）；单人局作废时刻 */
-  turnAt: [0, 0, 0, 0] as number[], voidAt: 0,
+  turnAt: [0, 0, 0, 0] as number[], voidAt: 0, swapAt: 0,
   urlLang: new URLSearchParams(location.search).get('lang') ?? '',
   evKey: '', // 本局 code:handNo
   evSeen: 0, // 已经播过动画的事件编号
@@ -463,7 +463,7 @@ function seatsPanel(): string {
     const w = windLabel((s - v.dealer + 4) % 4);
     if (!x) {
       return `<div class="seat-row empty"><span class="wd">${esc(w)}</span><span class="who muted">${esc(host && v.stage === 'lobby' ? t('emptyAuto') : host ? t('empty') : t('waitingJoin'))}</span>
-        ${host ? `<button type="button" class="btn ghost sm" data-act="addBot" data-seat="${s}">${esc(t('addAI'))}</button>` : ''}</div>`;
+        ${sitBtn(s)}${host ? `<button type="button" class="btn ghost sm" data-act="addBot" data-seat="${s}">${esc(t('addAI'))}</button>` : ''}</div>`;
     }
     const tags = [s === v.me ? t('you') : '', x.online === false ? t('offline') : ''].filter(Boolean).map((z) => `<i class="tag">${esc(z)}</i>`).join('');
     let ai = '';
@@ -485,7 +485,7 @@ function seatsPanel(): string {
       }
     }
     const ren = s === v.me ? ib('edit', t('rename'), 'renameOpen') : '';
-    return `<div class="seat-row${s === v.me ? ' mine' : ''}"><span class="wd">${esc(w)}</span>${avatar(s)}${s === v.me ? `<button type="button" class="who nmbtn" data-act="renameOpen" title="${esc(t('rename'))}">${esc(seatName(x.name))}</button>` : `<span class="who">${esc(seatName(x.name))}</span>`}${ren}${tags}${s === v.dealer ? `<i class="dlr" title="${esc(t('dealer'))}" aria-label="${esc(t('dealer'))}">${lang === 'zh' ? '庄' : 'D'}</i>` : ''}<span class="ai">${ai}</span></div>`;
+    return `<div class="seat-row${s === v.me ? ' mine' : ''}"><span class="wd">${esc(w)}</span>${avatar(s)}${s === v.me ? `<button type="button" class="who nmbtn" data-act="renameOpen" title="${esc(t('rename'))}">${esc(seatName(x.name))}</button>` : `<span class="who">${esc(seatName(x.name))}</span>`}${ren}${tags}${s === v.dealer ? `<i class="dlr" title="${esc(t('dealer'))}" aria-label="${esc(t('dealer'))}">${lang === 'zh' ? '庄' : 'D'}</i>` : ''}<span class="ai">${ai}</span>${sitBtn(s)}</div>`;
   }).join('');
   const unlock = host && anyPaid
     ? v.aiUnlocked
@@ -617,7 +617,8 @@ function settleSheet(): string {
   const ai = aiPanel();
   const ready = v.ready?.[v.me];
   const waiting = [0, 1, 2, 3].filter((s) => v.seats[s] && !isReady(s));
-  const foot = S.watch ? '' : `${v.host ? `<button type="button" class="btn ghost sm" data-act="seats">${svg('seats')}${esc(t('seats'))}</button>` : ''}
+  // 「座位」人人都能开：换座、选座在这里（老大 12-12）；房主另外能请电脑离座
+  const foot = S.watch ? '' : `<button type="button" class="btn ghost sm" data-act="seats">${svg('seats')}${esc(t('seats'))}</button>
     ${ready ? `<span class="muted">${esc(waiting.length ? t('waitFor', { names: waiting.map(nameOf).join(lang === 'zh' ? '、' : ', ') }) : t('ready'))}</span>` : `<button type="button" class="btn primary" data-act="next">${esc(t('next'))}</button>`}`;
   void L;
   return `<div class="veil"><section class="sheet" role="dialog" aria-label="${esc(t('settleTitle'))}">
@@ -793,6 +794,26 @@ function autoBtn(): string {
   const v = S.view;
   return v?.stage === 'playing' && v.game && v.game.phase !== 'over' && !S.watch && v.me >= 0 && !v.seats[v.me]?.auto ? ib('bot', t('autoOn'), 'autoOn') : '';
 }
+/** 选座换座按钮（局与局之间，老大 12-12）：空位「坐这里」，电脑「换到这」直接换，真人「换座」要对方同意 */
+function sitBtn(s: number): string {
+  const v = S.view;
+  if (!v || v.stage === 'playing' || S.watch || v.me < 0 || s === v.me) return '';
+  const x = v.seats[s];
+  const q = v.swapReq;
+  if (x && !x.bot) {
+    if (q && q.from === v.me && q.to === s) return `<button type="button" class="btn ghost sm sit" disabled>${esc(t('swapWaiting'))}</button>`;
+    return `<button type="button" class="btn ghost sm sit" data-act="sit" data-seat="${s}"${q ? ' disabled' : ''}>${esc(t('swapAsk'))}</button>`;
+  }
+  return `<button type="button" class="btn ghost sm sit" data-act="sit" data-seat="${s}">${esc(t(x ? 'sitBot' : 'sitHere'))}</button>`;
+}
+/** 被问换座：弹一张小卡，同意 / 拒绝，倒计时 30 秒 */
+function swapAsk(): string {
+  const v = S.view;
+  const q = v?.swapReq;
+  if (!q || q.to !== v.me || S.watch || v.stage === 'playing') return '';
+  return `<div class="swapask" role="alertdialog" aria-labelledby="sw-t"><p id="sw-t">${esc(t('swapPrompt', { name: nameOfSeat(q.from) }))} <i class="tcd" data-swap="1"></i></p>
+    <div class="row"><button type="button" class="btn ghost" data-act="swapNo">${esc(t('swapNo'))}</button><button type="button" class="btn primary" data-act="swapYes">${esc(t('swapYes'))}</button></div></div>`;
+}
 function rulesSheet(): string {
   return `<div class="veil"><section class="sheet rules" role="dialog" aria-label="${esc(t('rules'))}">
     <div class="sh-head"><h2>${esc(t('rules'))}</h2><span class="head-icons">${langBtn()}${ib('close', t('close'), 'closeOverlay')}</span></div>
@@ -807,7 +828,7 @@ function settingsPanel(): string {
   return `<section class="pop set-panel" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>${ib('close', t('close'), 'closeOverlay')}</div>
     <div class="set-body"><h3>${esc(t('setTable'))}</h3><div class="sw-row">${skins}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
-    <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div></div></section>`;
+    <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}</div></section>`;
 }
 function chatPanel(): string {
   return `<section class="pop chat-panel" aria-label="${esc(t('chat'))}"><div class="pop-head"><b>${esc(t('chat'))}</b>
@@ -1147,6 +1168,7 @@ function render() {
     if (S.overlay === 'chat' && !S.watch) html += chatPanel();
     if (S.overlay === 'settings') html += settingsPanel();
     html += emotePick();
+    html += swapAsk();
     if (S.status !== 'open') html += `<div class="netbar" role="status">${esc(S.status === 'connecting' ? t('reconnecting') : t('err_noRoom'))}</div>`;
     else if (S.queued) html += `<div class="netbar queue" role="status">${esc(t('queuedNote'))}</div>`;
   }
@@ -1193,6 +1215,8 @@ function tick() {
     b.textContent = n ? String(n) : '';
     b.classList.toggle('hot', n > 0 && n <= 10);
   });
+  const sw = document.querySelector<HTMLElement>('.tcd[data-swap]');
+  if (sw && S.swapAt) sw.textContent = String(Math.max(0, Math.ceil((S.swapAt - now) / 1000)));
   // 单人局干等：剩 1 分钟提醒一次（顶部条，放在 #app 外面，重画不碰它）
   const vl = S.voidAt && S.screen === 'room' && S.view?.stage === 'playing' ? S.voidAt - now : 0;
   let vb = document.getElementById('voidbar');
@@ -1292,6 +1316,7 @@ function onMsg(m: any) {
       if (S.sel >= 0 && !g.legal?.discard?.includes(S.sel)) S.sel = -1;
     } else { S.deadlineAt = 0; S.turnAt = [0, 0, 0, 0]; }
     S.voidAt = m.voidLeft ? Date.now() + m.voidLeft : 0;
+    S.swapAt = m.swapReq ? Date.now() + m.swapReq.left : 0;
     render();
   } else if (m.t === 'watchers') {
     // 观战人数变了：服务器只发人数，不重发整桌状态
@@ -1310,6 +1335,7 @@ function onMsg(m: any) {
   } else if (m.t === 'notice') {
     // 等太久这局作废（老大 12-12）
     if (m.key === 'handVoid') { S.voidAt = 0; document.getElementById('voidbar')?.remove(); toast(t('handVoid')); }
+    else if (m.key === 'swapDeclined' || m.key === 'swapTimeout') toast(t(m.key));
   } else if (m.t === 'queued') {
     // 坐不下：服务器把这条连接当观战，这局打完（或者有位子了）通知入座
     S.watch = true; S.queued = true;
@@ -1492,6 +1518,9 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   hideHint() { store('mj-hint-off', '1'); $('.hint')?.remove(); },
   unauto() { send({ t: 'unauto' }); },
   autoOn() { send({ t: 'auto' }); },
+  sit(el) { send({ t: 'sit', seat: Number(el.dataset.seat) }); },
+  swapYes() { send({ t: 'swapAns', ok: true }); },
+  swapNo() { send({ t: 'swapAns', ok: false }); },
   say(el) { send({ t: 'say', p: Number(el.dataset.i) }); S.overlay = ''; render(); },
   emotePick(el) { S.emoteAt = Number(el.dataset.seat); if (S.overlay === 'chat') S.overlay = ''; render(); },
   emote(el) { const to = S.emoteAt; S.emoteAt = -1; render(); send({ t: 'emote', e: Number(el.dataset.i), to }); },

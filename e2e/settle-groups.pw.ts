@@ -22,13 +22,20 @@ test.beforeEach(async ({ page }, info) => {
 
 async function toSettle(page: Page, lang: 'zh' | 'en') {
   await roomWithBots(page, lang);
-  for (;;) {
-    const mine = await waitMyTurn(page, true, 180_000);
-    if (!mine) break;
-    await doubleTap(page, '.hand .t.can >> nth=-1');
-    await page.waitForTimeout(150);
+  // 流局的结果没有 players（下面要往里塞胡家的牌）：碰上流局就再打一局
+  for (let hand = 0; hand < 4; hand++) {
+    for (;;) {
+      const mine = await waitMyTurn(page, true, 180_000);
+      if (!mine) break;
+      await doubleTap(page, '.hand .t.can >> nth=-1');
+      await page.waitForTimeout(150);
+    }
+    await expect(page.locator('.sheet .pay')).toBeVisible();
+    if (await page.evaluate(() => !!(window as any).__last?.game?.result?.players)) return;
+    test.setTimeout(test.info().timeout + 180_000); // 多打一局要多给时间
+    await page.evaluate(() => (window as any).__ws.send(JSON.stringify({ t: 'next' }))); // 结算弹层还在动，按钮点不稳
+    await expect(page.locator('.hand .t').first()).toBeVisible();
   }
-  await expect(page.locator('.sheet .pay')).toBeVisible();
 }
 
 /** 东家自摸：碰东风亮在外面；手里 34m+得(当 5m)、567m、456s、789s、将 22z（南风） */

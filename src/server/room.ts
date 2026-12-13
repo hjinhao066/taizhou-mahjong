@@ -126,6 +126,8 @@ export type ClientMsg =
   | { t: 'act'; a: Action }
   | { t: 'addBot'; seat?: number }
   | { t: 'removeBot'; seat: number }
+  | { t: 'sit'; seat: number }
+  | { t: 'swapAns'; ok: boolean }
   | { t: 'setAI'; seat: number; model: string; persona: string }
   | { t: 'unlock'; code: string }
   | { t: 'start' }
@@ -139,6 +141,10 @@ export type ClientMsg =
   | { t: 'rename'; name: string }
   | { t: 'say'; p: number }
   | { t: 'emote'; e: number; to: number };
+
+/** 真人换座请求等对方回应多久，过了算拒绝（老大 12-12） */
+const SWAP_MS = 30_000;
+const SWAP_COOL_MS = 60_000;
 
 export class Room {
   d: RoomData;
@@ -314,6 +320,7 @@ export class Room {
         const err = act(g, s, m.a);
         if (err) return err;
         seat.timeouts = 0; seat.auto = false;
+        this.d.idleFrom = undefined; // 真人动了就清零（复审 20-2）
         this.afterAction();
         return null;
       }
@@ -325,6 +332,30 @@ export class Room {
         this.d.seats[i] = this.makeBot(i, 0);
         this.d.ready[i] = true;
         this.touch(true);
+        return null;
+      }
+      case 'sit': {
+        // 选座、换座（老大 12-12）：只在局与局之间。空位、电脑直接换；真人要对方同意，30 秒不回算拒绝
+        if (this.d.stage === 'playing') return 'notDuringHand';
+        const to = m.seat;
+        if (!Number.isInteger(to) || to < 0 || to > 3 || to === s) return null;
+        const t = this.d.seats[to];
+        if (!t || t.bot) { this.swapSeats(s, to); this.touch(true); return null; }
+        if (this.swapReq) return 'swapBusy';
+        if ((this.swapCool.get(pid + '>' + t.pid) ?? 0) > this.io.now()) return 'swapCool';
+        this.swapReq = { from: s, to, at: this.io.now(), fp: pid, tp: t.pid };
+        this.swapTimer = this.io.setTimer(SWAP_MS, () => { this.swapTimer = null; this.endSwap('swapTimeout'); });
+        this.broadcast();
+        return null;
+      }
+      case 'swapAns': {
+        const q = this.swapReq;
+        if (!q || q.to !== s) return null;
+        const a = this.d.seats[q.from], b = this.d.seats[q.to];
+        const ok = m.ok && this.d.stage !== 'playing' && a?.pid === q.fp && b?.pid === q.tp; // 两边还是原来那两个人
+        if (ok) this.swapSeats(q.from, q.to);
+        this.endSwap(ok ? '' : 'swapDeclined');
+        if (ok) this.touch(true);
         return null;
       }
       case 'removeBot': {
@@ -430,6 +461,7 @@ export class Room {
         return null;
       }
       case 'leave': {
+        if (this.swapReq && (this.swapReq.from === s || this.swapReq.to === s)) this.dropSwap();
         if (this.d.stage === 'lobby') this.d.seats[s] = null;
         else if (this.d.stage === 'result') this.replaceWithBot(s);
         else { seat.online = false; seat.auto = true; this.hurry(s); }
@@ -628,6 +660,8 @@ export class Room {
 
   private startHand(aborted: boolean) {
     this.d.pauseSeq = -1;
+    this.d.idleFrom = undefined; // 上一局留下的干等计时不带进新一局（复审 20-1）
+    this.dropSwap(); // 换座请求不带进牌局（复审 20-5）
     this.tenpai = [false, false, false, false];
     this.tenpaiKey = '';
     this.tenpaiSeat = ['', '', '', ''];
@@ -650,9 +684,10 @@ export class Room {
   private finishHand() {
     const g = this.d.game!;
     const r = g.result!;
+    this.d.idleFrom = undefined; // 结算页停多久都不算干等（复审 20-1）
     r.money.forEach((m, i) => { this.d.seats[i]!.score += m; });
     const cost = (this.d.usage ?? []).reduce((a, u) => a + (u?.cost ?? 0), 0);
-    this.d.history.push({ no: this.d.handNo, winner: r.winner, how: r.how, money: r.money, dealer: this.d.dealer, cost });
+    this.d.history.push({ no: this.d.handNo, winner: r.winner, how: r.how, money: [...r.money], dealer: this.d.dealer, cost });
     if (this.d.history.length > 100) this.d.history.shift();
     this.recordAccounts(g);
     this.d.dealer = r.nextDealer;
@@ -766,6 +801,9 @@ export class Room {
   /** 等太久作废这局：不算分、不记战绩、回大厅；定时器、在想的大模型全停（老大 12-12） */
   private voidHand() {
     this.clearTimer();
+    if (this.d.handNo > 0) this.d.handNo--; // 作废的一局不算局数（不入记录）
+    this.d.usage = [null, null, null, null];
+    this.d.aiLog = [];
     this.thinking.clear();
     this.deadlines = [0, 0, 0, 0];
     this.deadlineKey = '';
@@ -927,6 +965,43 @@ export class Room {
     this.deadlines[s] = Math.min(this.deadlines[s], this.io.now() + this.timing.offlineMs);
   }
 
+  /** 换座请求（不存盘：双方都连着 DO 才醒着；睡过去就当作没发过） */
+  private swapReq: { from: number; to: number; at: number; fp: string; tp: string } | null = null;
+  private swapTimer: unknown = null;
+  /** 静默作废换座请求（开局、有人离座时） */
+  private dropSwap() {
+    this.swapReq = null;
+    if (this.swapTimer !== null) { this.io.clearTimer(this.swapTimer); this.swapTimer = null; }
+  }
+  /** 被拒或超时后，同一个人 60 秒内不能再问同一个人（防刷屏） */
+  private swapCool = new Map<string, number>();
+  private endSwap(why: string) {
+    const q = this.swapReq;
+    if (!q) return;
+    this.dropSwap();
+    if (why) this.swapCool.set(q.fp + '>' + q.tp, this.io.now() + SWAP_COOL_MS);
+    const a = this.d.seats[q.from];
+    if (why && a && !a.bot && a.online) this.io.send(a.pid, JSON.stringify({ t: 'notice', key: why }));
+    this.broadcast();
+  }
+  /** 两个座位对调（或者坐到空位上）：人带着累计分走，庄家和风位跟座位走（RULES：庄家是座位，按座位轮庄）。
+   *  准备状态、往局记录里的输赢也跟着人走 */
+  private swapSeats(a: number, b: number) {
+    const d = this.d;
+    [d.seats[a], d.seats[b]] = [d.seats[b], d.seats[a]];
+    [d.ready[a], d.ready[b]] = [d.ready[b], d.ready[a]];
+    if (d.usage) [d.usage[a], d.usage[b]] = [d.usage[b], d.usage[a]];
+    const m = (i: number) => (i === a ? b : i === b ? a : i);
+    for (const h of d.history) {
+      if (Array.isArray(h.money)) [h.money[a], h.money[b]] = [h.money[b], h.money[a]];
+      if (typeof h.winner === 'number' && h.winner >= 0) h.winner = m(h.winner);
+      h.dealer = m(h.dealer);
+    }
+    for (const l of d.aiLog ?? []) l.seat = m(l.seat);
+    // 换座请求里的座位号也跟着变（被换走的人发出的请求作废）
+    if (this.swapReq && (this.swapReq.from === a || this.swapReq.from === b || this.swapReq.to === a || this.swapReq.to === b)) this.dropSwap();
+  }
+
   private clearTimer() {
     if (this.timer !== null) { this.io.clearTimer(this.timer); this.timer = null; }
   }
@@ -1019,6 +1094,8 @@ export class Room {
       aiUnlocked: !watcher && !!d.aiUnlocked, models: watcher || d.stage === 'playing' ? undefined : models, pace: d.pace ?? 'slow', tiles: d.tiles ?? 16, wilds: d.wilds !== false,
       // 结算页显示上一局实际坐着的人（顶替进来的新人不算这局的付款人）
       // 单人局干等：离作废还剩多少（前端剩 1 分钟时提醒一次）
+      // 换座请求：发起方、被问的人、还剩多少秒
+      swapReq: this.swapReq ? { from: this.swapReq.from, to: this.swapReq.to, left: Math.max(0, this.swapReq.at + SWAP_MS - this.io.now()) } : null,
       voidLeft: d.stage === 'playing' && d.idleFrom !== undefined ? Math.max(0, d.idleFrom + this.timing.voidMs - this.io.now()) : 0,
       played: d.stage === 'result' && d.played ? d.played.map((x, i) => x && { name: x.name, bot: x.bot, moved: x.pid !== d.seats[i]?.pid }) : undefined, // moved：这个座位换人了（改名不算，复审 2）
       playedMe: d.stage === 'result' && d.played ? (watcher ? -1 : d.played.findIndex((x) => !!x && x.pid === d.seats[me]?.pid)) : undefined,
@@ -1053,7 +1130,7 @@ export class Room {
         // 出牌阶段等谁是公开的；吃碰杠胡、抢杠阶段「谁能要这张」是暗牌信息，只告诉本人（dir2b F1）
         waiting: g.phase === 'play' ? waiting : waiting.filter((s) => s === me),
         // 每家真人还剩多少时间（全桌看得见，名牌上显示；电脑、托管、不限时的不发）
-        turnLeft: [0, 1, 2, 3].map((i) => { const x = d.seats[i]; const dl = this.deadlines[i]; return x && !x.bot && !x.auto && x.online && waiting.includes(i) && dl && Number.isFinite(dl) ? Math.max(0, dl - now) : 0; }),
+        turnLeft: [0, 1, 2, 3].map((i) => { const x = d.seats[i]; const dl = this.deadlines[i]; return x && !x.bot && !x.auto && x.online && waiting.includes(i) && (g.phase === 'play' || i === me) && dl && Number.isFinite(dl) ? Math.max(0, dl - now) : 0; }),
         deadline: !watcher && waiting.includes(me) && this.deadlines[me] && Number.isFinite(this.deadlines[me]) && !d.seats[me]?.auto ? Math.max(0, this.deadlines[me] - now) : 0,
         last: g.events.length ? g.events[g.events.length - 1] : null,
         // 暗杠是哪张牌别人看不到：事件里把牌去掉
