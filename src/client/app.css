@@ -596,3 +596,38 @@ li.lit, span.lit { background: rgba(242, 199, 107, .22); border-radius: 4px; }
   .sheet.settle .st-xfer h3, .sheet.settle .st-detail h3 { font-size: 14px; }
   .sheet.settle .sh-hand .grp.lab .gl { font-size: 13px; }
 }
+
+/* 米白弹窗里的次级按钮（老大 12-13：原来的深色半透明底叠在米白上发灰，看着像禁用）。
+   米白底 + 金边 + 深红字：一眼能点，又不抢「开始」那颗实心金色主按钮；只有真禁用才灰 */
+.sheet .btn.ghost, .pop .btn.ghost {
+  color: #6E1A0C; background: linear-gradient(180deg, #FFFDF6, #F8EBC6);
+  box-shadow: inset 0 0 0 1.5px #9C6B1E, 0 1px 2px rgba(110, 70, 10, .18);
+  transition: background .15s, transform .1s;
+}
+.sheet .btn.ghost:hover, .pop .btn.ghost:hover { background: linear-gradient(180deg, #FFF6DA, #F3DC9C); }
+.sheet .btn.ghost:active, .pop .btn.ghost:active { transform: translateY(1px); }
+.sheet .btn.ghost[disabled], .pop .btn.ghost[disabled] {
+  color: #6F675A; background: #E7E2D6; box-shadow: inset 0 0 0 1.5px #CBC2B0; opacity: 1; filter: none; cursor: not-allowed; transform: none;
+}
+.unlock input { background: #FFFDF6; color: var(--panel-ink); border: 1.5px solid #9C6B1E; }
+.unlock input::placeholder { color: #75664F; opacity: 1; }
+[data-theme="dark"] .sheet .btn.ghost, [data-theme="dark"] .pop .btn.ghost { color: #FCEBB8; background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1.5px #E2B65A; }
+[data-theme="dark"] .sheet .btn.ghost:hover, [data-theme="dark"] .pop .btn.ghost:hover { background: rgba(255, 255, 255, .13); }
+[data-theme="dark"] .sheet .btn.ghost[disabled], [data-theme="dark"] .pop .btn.ghost[disabled] { color: #8FA399; background: rgba(255, 255, 255, .03); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .16); }
+[data-theme="dark"] .unlock input { background: rgba(0, 0, 0, .28); color: var(--panel-ink); border-color: #E2B65A; }
+[data-theme="dark"] .unlock input::placeholder { color: #A9C0B5; }
+@media (pointer: coarse) { .sheet .btn.sm { min-height: 44px; } }
+/* 320–440 手机竖屏（MUST-READ 8）：空座位一行放下「坐这里」「加电脑」，提示字省略；牌数/得/出牌的标签不竖着折，选项不折行 */
+.seat-list { grid-template-columns: minmax(0, 1fr); }
+.seat-row.empty { flex-wrap: nowrap; min-width: 0; }
+.seat-row.empty .who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-row.empty .btn { flex: none; }
+.seat-row.empty .btn + .btn { margin-left: 0; }
+.pace-row > .muted { flex: none; white-space: nowrap; }
+.pace-row .seg { white-space: nowrap; }
+@media (max-width: 360px) {
+  .seat-row.empty { gap: 6px; padding: 4px 8px; }
+  .seat-row.empty .btn.sm { padding: 0 11px; }
+  .pace-row { flex-wrap: wrap; row-gap: 4px; }
+  .pace-row .seg { padding: 0 9px; }
+}

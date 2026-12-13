@@ -491,7 +491,7 @@ function seatsPanel(): string {
   const unlock = host && anyPaid
     ? v.aiUnlocked
       ? `<p class="muted ok">${esc(t('unlocked'))}</p>`
-      : `<form class="unlock" onsubmit="return false"><input id="pass" data-keep type="password" autocomplete="off" placeholder="${esc(t('passcodePh'))}" aria-label="${esc(t('passcode'))}"><button type="submit" class="btn ghost sm" data-act="unlock">${esc(t('unlock'))}</button></form>`
+      : `<form class="unlock" onsubmit="return false"><input id="pass" data-keep type="password" autocomplete="off" placeholder="${esc(t('passcodePh'))}" aria-label="${esc(t('passcode'))}"><button type="submit" class="btn ghost sm" data-act="unlock"${($<HTMLInputElement>('#pass')?.value ?? '').trim() ? '' : ' disabled'}>${esc(t('unlock'))}</button></form>`
     : '';
   const links = `<div class="links"><button type="button" class="btn ghost sm" data-act="copyInvite">${svg('link')}${esc(t('invite'))}</button><button type="button" class="btn ghost sm" data-act="copyWatch">${svg('eye')}${esc(t('watchLink'))}</button></div>`;
   const inLobby = v.stage === 'lobby';
@@ -1455,6 +1455,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     if (!c) { i?.focus(); return; }
     send({ t: 'unlock', code: c });
     if (i) i.value = '';
+    passInput();
   },
   copyInvite() { copy(link(false)); },
   copyWatch() { copy(link(true)); },
@@ -1678,6 +1679,13 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && el.id === 'code') { e.preventDefault(); ACTS.join(el); }
   if (e.key === 'Enter' && el.id === 'pass') { e.preventDefault(); ACTS.unlock(el); }
 });
+// 口令框空着时「解锁」是真禁用（灰），输了字才变成能点的样子（老大 12-13）
+function passInput() {
+  const i = $<HTMLInputElement>('#pass');
+  const b = document.querySelector<HTMLButtonElement>('[data-act="unlock"]');
+  if (i && b) b.disabled = !i.value.trim();
+}
+document.addEventListener('input', (e) => { if ((e.target as HTMLElement).id === 'pass') passInput(); });
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLSelectElement;
   const k = el.dataset.change;
