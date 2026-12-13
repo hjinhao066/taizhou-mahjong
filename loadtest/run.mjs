@@ -1,7 +1,8 @@
 // 压测：N 个「真人」机器人客户端走 WebSocket，4 人一桌（全是客户端，没有服务器电脑 —— 这样进 DO 的消息最多，最费额度）。
 // 可选再加 W 个观战连接挂在第一桌上。记录：动作延迟（发出出牌到收到 seq 前进的状态）、观战延迟、错误、计费请求估算。
 //
-// node loadtest/run.mjs --url wss://mahjong.jinhaohu.com --players 200 --duration 120 [--watchers 0] [--ramp 20] [--think 300-1500]
+// node loadtest/run.mjs --url wss://mahjong.jinhaohu.com --players 200 --duration 120 [--watchers 0] [--ramp 20] [--think 300-1500] [--visits 25]
+// --visits N：每个玩家另外每 N 秒发一拍访问统计（POST /api/visit，真页面是 5 分钟一拍），看统计会不会拖慢出牌
 import WebSocket from 'ws';
 import { randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -15,10 +16,13 @@ const DURATION = Number(args.duration ?? 60) * 1000;
 const RAMP = Number(args.ramp ?? Math.min(30, Math.ceil(PLAYERS / 20))) * 1000;
 const [TMIN, TMAX] = (args.think ?? '300-1500').split('-').map(Number);
 const OUT = args.out;
+const VISITS = Number(args.visits ?? 0) * 1000;
+const HTTP = URL.replace(/^ws/, 'http');
 
 const stats = {
   connects: 0, connectFail: 0, closedEarly: 0, errMsgs: {}, msgsSent: 0, msgsRecv: 0, bytesRecv: 0,
   actionLat: [], connectLat: [], watchLat: [], hands: 0, handsDone: 0,
+  visitSent: 0, visitStatus: {}, visitLat: [],
 };
 const now = () => performance.now();
 const pid = () => randomBytes(15).toString('base64url');
@@ -116,6 +120,28 @@ async function table(i) {
 
 const pct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]); };
 
+/** 访问统计的一拍：每个玩家一个访客 id、一个会话 id，各用一个假 IP（不然同一个 IP 每分钟 30 次的防刷会把大部分拍子挡掉） */
+async function visitBeat(v, end) {
+  const t = now();
+  stats.visitSent++;
+  try {
+    const r = await fetch(`${HTTP}/api/visit`, {
+      method: 'POST', headers: { Origin: HTTP, 'Content-Type': 'application/json', 'CF-Connecting-IP': v.ip },
+      body: JSON.stringify({ v: v.vid, s: v.sid, st: v.st, on: Math.round((Date.now() - v.st) / 1000), pl: Math.round((Date.now() - v.st) / 1000), h: 0, va: ['16'], sa: false, dv: 'phone', end }),
+    });
+    stats.visitStatus[r.status] = (stats.visitStatus[r.status] ?? 0) + 1;
+  } catch { stats.visitStatus.err = (stats.visitStatus.err ?? 0) + 1; }
+  stats.visitLat.push(now() - t);
+}
+const visitTimers = [];
+function startVisits(i) {
+  if (!VISITS) return;
+  const v = { vid: pid(), sid: pid(), st: Date.now(), ip: `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}` };
+  void visitBeat(v, false);
+  const h = setInterval(() => { if (!stopping) void visitBeat(v, false); }, VISITS + Math.random() * 2000);
+  visitTimers.push({ h, v });
+}
+
 const tables = Math.ceil(PLAYERS / 4);
 const t0 = Date.now();
 console.log(`players=${PLAYERS} tables=${tables} watchers=${WATCHERS} duration=${DURATION / 1000}s ramp=${RAMP / 1000}s url=${URL}`);
@@ -126,13 +152,15 @@ for (let i = 0; i < tables; i++) {
   await sleep(RAMP / tables);
 }
 await Promise.all(tasks);
+for (let i = 0; i < PLAYERS; i++) startVisits(i);
 const ws = [];
 if (WATCHERS && firstCode) for (let i = 0; i < WATCHERS; i++) { ws.push(await watcher(firstCode)); if (i % 50 === 49) await sleep(200); }
 console.log(`connected in ${((Date.now() - t0) / 1000).toFixed(1)}s, running…`);
 await sleep(DURATION);
 stopping = true;
 for (const s of [...all, ...ws]) s?.close();
-await sleep(500);
+for (const { h, v } of visitTimers) { clearInterval(h); void visitBeat(v, true); }
+await sleep(1500);
 
 const elapsed = (Date.now() - t0) / 1000;
 const errTotal = Object.values(stats.errMsgs).reduce((a, b) => a + b, 0);
@@ -147,6 +175,7 @@ const result = {
   handsStarted: stats.hands, handsFinished: stats.handsDone,
   // 计费：每次连接（升级）算 1 个请求；收到的 WebSocket 消息 20 条算 1 个请求；发出去的不算
   billedRequests: Math.ceil(stats.connects + stats.msgsSent / 20),
+  visits: VISITS ? { everyS: VISITS / 1000, sent: stats.visitSent, status: stats.visitStatus, ms: { p50: pct(stats.visitLat, 50), p95: pct(stats.visitLat, 95), max: pct(stats.visitLat, 100) } } : null,
 };
 console.log(JSON.stringify(result, null, 2));
 if (OUT) writeFileSync(OUT, JSON.stringify(result, null, 2));

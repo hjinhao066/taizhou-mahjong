@@ -42,10 +42,10 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true): string {
   const s1 = L(
     `<p>136 张：万、条、筒 1–9 各 4 张，东南西北、中发白各 4 张。没有季节花。</p>
      <p><b>白板是花</b>：抓到就亮出，从牌墙尾补一张；每张 ${h.flower} 胡、${f.flower} 番。</p>
-     ${nw ? '<p><b>这桌是无赖子版</b>：不翻得（赖子），每张牌只当它自己用；白板固定当花，红中是普通牌。</p>' : '<p><b>得（赖子）</b>（也叫财神）：发完牌从牌墙尾翻一张，同牌面的另外 3 张都是得（赖子），能顶替任何牌凑胡；打出的得（赖子）别人不能吃碰杠胡。翻出的是白板时，剩下的白板是得（赖子），改由红中当花。</p>'}`,
+     ${nw ? '<p><b>这桌是无赖子版</b>：不翻得（赖子），每张牌只当它自己用；白板固定当花，红中是普通牌。</p>' : '<p><b>得（赖子）</b>（也叫财神）：发完牌从牌墙尾翻一张，同牌面的另外 3 张都是得（赖子），能顶替任何牌凑胡。<b>得（赖子）不能打出</b>，只有能打的牌全是得（赖子）时才能打，打出的得（赖子）别人不能吃碰杠胡。翻出的是白板时，剩下的白板是得（赖子），改由红中当花。</p>'}`,
     `<p>136 tiles: Characters, Bamboo and Dots 1–9, four of each; East, South, West, North, Red, Green and White, four of each. No season or plant flowers.</p>
      <p><b>White is the flower.</b> Reveal it when you get it and draw a replacement from the tail of the wall. Each flower is worth ${h.flower} Hu points and ${f.flower} Fan.</p>
-     ${nw ? '<p><b>This table plays without Wilds.</b> No Wild is flipped and every tile stands only for itself; White is always the flower and Red is an ordinary tile.</p>' : `<p><b>Wild (De)</b>: after dealing, one tile is flipped from the tail. The other three tiles of that face are Wilds and can stand in for any tile. A discarded Wild cannot be claimed. If White is flipped, the remaining Whites are Wilds and Red becomes the flower.</p>`}`);
+     ${nw ? '<p><b>This table plays without Wilds.</b> No Wild is flipped and every tile stands only for itself; White is always the flower and Red is an ordinary tile.</p>' : `<p><b>Wild (De)</b>: after dealing, one tile is flipped from the tail. The other three tiles of that face are Wilds and can stand in for any tile. <b>Wilds cannot be discarded</b> unless every tile you could discard is a Wild; a discarded Wild cannot be claimed. If White is flipped, the remaining Whites are Wilds and Red becomes the flower.</p>`}`);
   const s2 = L(
     `<p>东家是庄家（Dealer），出牌顺序东 → 南 → 西 → 北。每局重新洗牌。</p>
      <p><b>掷骰开牌</b>：庄家掷两颗骰子得 N，从庄家数起数到第 N 家；那家再掷得 S，在他门前从右数 N + S 墩开口。${t13 ? '每人每次抓 4 张，抓 3 轮共 12 张；庄家再「跳牌」隔一墩拿上面那张、再拿下一墩上面那张，另外三家各拿 1 张：庄家 14 张，其他人 13 张。' : '每人每次抓 4 张，抓 4 轮共 16 张；庄家再隔一墩「跳牌」抓 1 张凑 17 张。'}${nw ? '无赖子局不翻得（赖子），' : '然后从牌墙尾翻得（赖子），'}按东南西北的顺序补花，庄家先出牌。</p>
@@ -134,7 +134,11 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true): string {
       [L('北 → 西', 'North → West'), '40 ÷ 20', 2],
       [L('北 → 南', 'North → South'), '10 ÷ 20 = 0.5 → 1', 1],
     ])}
-    <p>${L('净输赢：庄 +39，南 −14，西 −9，北 −16。', 'Net: Dealer +39, South −14, West −9, North −16.')}</p>`;
+    <p>${L('净输赢：庄 +39，南 −14，西 −9，北 −16。', 'Net: Dealer +39, South −14, West −9, North −16.')}</p>
+    ${R.rengDanStep ? `<h3>${L('5.6 连庄和扔弹', '5.6 Dealer streak and streak bonus')}</h3>
+    <ul><li>${L('庄家胡了接着坐庄，叫连庄；闲家胡了或者流局，庄家下庄，连庄数清零。', 'If the Dealer wins, they stay Dealer (a streak). If anyone else wins or the hand is a draw, the deal passes on and the streak resets.')}</li>
+    <li>${L(`扔弹 = ${R.rengDanStep} × 连庄数：这一把每家付给胡家的钱都另加扔弹（封顶的 ${capMoney} 也加），未胡家之间互算不加。`, `Streak bonus = ${R.rengDanStep} × streak: this hand, everyone pays the winner the bonus on top (even the capped ${capMoney}); payments between the other players are unchanged.`)}</li>
+    <li>${L(`例：庄家连庄 3 把，第 4 把扔弹 ${R.rengDanStep * 3}。南家胡：庄家付全额 + ${R.rengDanStep * 3}，西、北各付半额 + ${R.rengDanStep * 3}。`, `Example: after a 3-hand streak the bonus is ${R.rengDanStep * 3}. If South wins, the Dealer pays the full amount + ${R.rengDanStep * 3}; West and North each pay half + ${R.rengDanStep * 3}.`)}</li></ul>` : ''}`;
   const fanNote = L('<p class="note">胡数（Hu points）相加，番（Fan）每 1 番乘 2。</p>', '<p class="note">Hu points are added; each Fan doubles the total.</p>');
   return `<h2>${L('1. 牌', '1. Tiles')}</h2>${s1}
     <h2>${L('2. 座位、发牌', '2. Seats and dealing')}</h2>${s2}

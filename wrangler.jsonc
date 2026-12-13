@@ -8,12 +8,16 @@
   "assets": {
     "directory": "public",
     "binding": "ASSETS",
-    "run_worker_first": ["/ws", "/api/*"]
+    "run_worker_first": ["/ws", "/api/*", "/admin/*"]
   },
   "durable_objects": {
     "bindings": [{ "name": "SHARD", "class_name": "Shard" }, { "name": "BUDGET", "class_name": "Budget" }, { "name": "ACCOUNTS", "class_name": "Accounts" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Shard", "Budget"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }],
+  // 隐藏的访问统计（src/server/stats.ts）。部署前：npx wrangler d1 create mahjong-stats，把给出的 database_id 填到这里；
+  // 管理口令、IP 盐是 secret（ADMIN_PASS、IP_SALT），值在本机钥匙串：服务 mahjong-admin / mahjong-ipsalt，账户 mahjong。
+  // 没绑库时统计关着、页面照常；没配 ADMIN_PASS 时 /admin/stats 是 404
+  "d1_databases": [{ "binding": "STATS", "database_name": "mahjong-stats", "database_id": "82e0bbb2-ef4a-4e12-bc45-0e161f4e24cd" }],
   "vars": { "SHARDS": "1", "VERSION": "dev", "DAILY_USD_CAP": "2", "AI_TIMEOUT_MS": "8000" },
   "routes": [{ "pattern": "mahjong.jinhaohu.com", "custom_domain": true }],
   "observability": { "enabled": true }

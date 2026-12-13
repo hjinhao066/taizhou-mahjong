@@ -57,6 +57,8 @@ const zh = {
   watching: '观战中',
   watchers: '{n} 人在看',
   turnOf: '轮到{wind}家',
+  turnCue: '轮到你出牌', turnCueTitle: '【轮到你了】台州椒江麻将',
+  queueTag: '预打', queueBar: '下轮自动打出 {tile}', queueCancel: '取消', queueSame: '摸到{tile}，已取消预打', queueDeBan: '得（赖子）不能打', queueBanNow: '{tile}现在不能打，已取消预打',
   yourTurn: '轮到你出牌：双击一张牌，或把它拖到桌子中间',
   dropTip: '松手打出',
   actDiscard: '打出',
@@ -203,6 +205,7 @@ const zh = {
   tingWait: '听', tingAfter: '打{tile}听', tingLeft: '{tile}剩 {n} 张', twAria: '，打了能听牌',
   rotateTitle: '请把手机横过来', rotateBody: '这个游戏横屏玩，牌更大、看得更清楚。', rotateKeep: '先竖着看',
   diceFlash: '{wind}家 {name} 坐庄，开牌',
+  avatarPick: '换头像', avatarAuto: '自动', avatarMine: '我上传的', avatarN: '头像 {n}', avatarUpload: '上传自己的照片', avatarUploading: '上传中…', avatarLoginToUpload: '登录后可以上传自己的照片', avatarSaved: '头像换好了', err_badAvatar: '这张图用不了，换一张照片试试', err_badPhoto: '读不了这个文件，请选一张照片', err_avatarLimit: '今天换照片次数用完了，明天再换',
   renamePrompt: '新名字（最多 16 个字）', renameSave: '保存', renameDone: '名字改好了', err_guestLen: '名字要 1–16 个字', err_renameLimit: '今天改名次数用完了，明天再改', renameAcctNote: '账号名 3–16 个字，一天最多改 3 次；登录也用新名字',
   bn_chi: '吃', bn_peng: '碰', bn_gang: '杠', bn_agang: '暗杠', bn_bgang: '补杠', bn_hu: '胡', bn_zimo: '自摸', bn_liuju: '流局',
 };
@@ -262,6 +265,8 @@ const en: Record<Key, string> = {
   watching: 'Spectating',
   watchers: '{n} watching',
   turnOf: "{wind}'s turn",
+  turnCue: 'Your turn', turnCueTitle: '● Your turn · Mahjong',
+  queueTag: 'Queued', queueBar: 'Auto-discard next turn: {tile}', queueCancel: 'Cancel', queueSame: 'Drew {tile}: queued discard cancelled', queueDeBan: "The wild tile can't be discarded", queueBanNow: "{tile} can't be discarded now: queue cancelled",
   yourTurn: 'Your turn: double-tap a tile, or drag it to the middle of the table',
   dropTip: 'Release to discard',
   actDiscard: 'Discard',
@@ -402,6 +407,7 @@ const en: Record<Key, string> = {
   tingWait: 'Waits', tingAfter: 'Drop {tile} → waits', tingLeft: '{tile}, {n} left', twAria: ', leaves you ready',
   rotateTitle: 'Turn your phone sideways', rotateBody: 'This game plays in landscape: bigger tiles, easier to read.', rotateKeep: 'Stay in portrait',
   diceFlash: '{wind} {name} deals',
+  avatarPick: 'Change avatar', avatarAuto: 'Auto', avatarMine: 'My photo', avatarN: 'Avatar {n}', avatarUpload: 'Upload a photo', avatarUploading: 'Uploading…', avatarLoginToUpload: 'Log in to upload your own photo', avatarSaved: 'Avatar updated', err_badAvatar: "That image can't be used. Try another photo.", err_badPhoto: "Can't read that file. Please pick a photo.", err_avatarLimit: 'No more photo changes today. Try tomorrow.',
   renamePrompt: 'New name (up to 16 characters)', renameSave: 'Save', renameDone: 'Name changed', err_guestLen: 'Names are 1–16 characters', err_renameLimit: 'No more name changes today. Try tomorrow.', renameAcctNote: 'Usernames are 3–16 characters, up to 3 changes a day; you log in with the new name',
   bn_chi: 'Chow', bn_peng: 'Pung', bn_gang: 'Kong', bn_agang: 'Kong', bn_bgang: 'Kong', bn_hu: 'Win', bn_zimo: 'Self-draw', bn_liuju: 'Draw',
 };

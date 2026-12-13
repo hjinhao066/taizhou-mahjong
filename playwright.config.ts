@@ -41,7 +41,8 @@ export default defineConfig({
     { name: 'desktop', use: { viewport: { width: 1366, height: 820 } } },
   ],
   webServer: remote ? undefined : {
-    command: `npx wrangler dev --port ${PORT} --ip 127.0.0.1 --var FAST_BOTS:1 --persist-to .wrangler/e2e-state`,
+    // ADMIN_PASS / IP_SALT 是测试值，只给本地 e2e（线上用 wrangler secret，钥匙串里取）
+    command: `npx wrangler dev --port ${PORT} --ip 127.0.0.1 --var FAST_BOTS:1 --var ADMIN_PASS:e2e-admin-pass --var IP_SALT:e2e-salt --persist-to .wrangler/e2e-state`,
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: true,
     timeout: 60_000,

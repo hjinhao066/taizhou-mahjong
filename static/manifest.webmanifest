@@ -1,0 +1,16 @@
+{
+  "name": "台州椒江麻将",
+  "short_name": "椒江麻将",
+  "description": "台州椒江麻将，四人联机，可以加电脑",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#123E2C",
+  "theme_color": "#1E5E44",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

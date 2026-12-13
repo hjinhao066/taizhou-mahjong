@@ -33,6 +33,10 @@ export interface RuleConfig {
   loserCountsConcealed: boolean;
   /** 未胡家手里有 3 张及以上得：算这么多胡、加这么多番（老大 12-12：庄家输了手里三个赖子也要算钱） */
   loserWild3: { hu: number; fan: number };
+  /** 扔弹：每连庄一次，每家付给胡家的钱多加这么多（RULES.md 5.6，老大 12-12 定 5）；0 = 关掉 */
+  rengDanStep?: number;
+  /** 得（赖子）能不能打出（RULES.md 1，老大 12-12 定默认不能；能打的牌全是得时例外） */
+  canDiscardWild?: boolean;
 }
 
 export const DEFAULT_RULES: RuleConfig = {
@@ -64,6 +68,8 @@ export const DEFAULT_RULES: RuleConfig = {
   discardPungIsExposed: true,
   loserCountsConcealed: true,
   loserWild3: { hu: 8, fan: 2 },
+  rengDanStep: 5,
+  canDiscardWild: false,
 };
 
 /** 牌数版本：16 张（椒江，默认）或 13 张（快速，RULES.md 第 6 节）。只改起手张数，其余规则全一样 */

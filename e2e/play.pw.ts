@@ -40,19 +40,35 @@ test('出牌：单击选中、拖回不打、拖过阈值打出、非本回合�
   await expect.poll(() => sent(page)).toBe(1);
   await expect.poll(async () => (await st(page)).myTurn).toBe(false);
 
-  // 不是自己的回合：双击和拖动都不打，牌弹回，给提示
+  // 不是自己的回合：双击不打，给提示；拖出去松手不打，牌弹回，设成「下轮必打」（预打，老大 12-12），点取消收回
   await doubleTap(page, '.hand .t >> nth=0');
   await expect(page.locator('#toast.on')).toBeVisible();
-  const c = await center(page, '.hand .t >> nth=1');
+  // 拖一张不是得的（得排在最前面，得不能预打，只会提示）
+  const c = await center(page, '.hand .t:not(:has(.de)) >> nth=1');
   await dragTo(page, c, { x: board.x, y: board.y });
   await page.waitForTimeout(250);
   expect(await sent(page)).toBe(1);
   await expect(page.locator('.t.ghost')).toHaveCount(0);
+  if (!(await st(page)).myTurn) {
+    // 预打标记出来了；或者电脑出得快、已经轮到自己，预打那张 0.42 秒后被自动打出去了（发的出牌多了一条）
+    await expect.poll(async () => (await page.locator('.hand .t.queued').count()) === 1 || (await sent(page)) > 1).toBe(true);
+    // 取消预打。中途来了吃碰（单人局不限时，会一直等）预打条会让开：先点「过」再点取消；已经轮到自己、预打先打出去了也行
+    for (let k = 0; k < 80 && await page.locator('.hand .t.queued').count(); k++) {
+      const pass = page.locator('.actions [data-act="pass"]');
+      if (await pass.isVisible().catch(() => false)) await pass.click({ timeout: 1000 }).catch(() => {});
+      const x = page.locator('#predis [data-act="unqueue"]');
+      if (await x.isVisible().catch(() => false)) await x.click({ timeout: 1000 }).catch(() => {});
+      await page.waitForTimeout(100);
+    }
+    await expect(page.locator('.hand .t.queued')).toHaveCount(0);
+  }
+  await page.waitForTimeout(300);
+  const base = await sent(page); // 1，或者预打抢先打出去了是 2
 
   // 双击：打出
   if (!(await waitMyTurn(page))) return; // 极少数情况别人已经胡了
   await doubleTap(page, '.hand .t.can >> nth=-1');
-  await expect.poll(() => sent(page)).toBe(2);
+  await expect.poll(() => sent(page)).toBe(base + 1);
   // 等服务器回新状态、回合转走，否则下面读到的「轮到我」还是旧的
   await expect.poll(async () => (await st(page)).myTurn).toBe(false);
 
@@ -64,7 +80,7 @@ test('出牌：单击选中、拖回不打、拖过阈值打出、非本回合�
     await expect(page.locator('.hand .t.sel')).toHaveCount(1);
     await page.waitForTimeout(400);
     await page.keyboard.press('Enter');
-    await expect.poll(() => sent(page)).toBe(3);
+    await expect.poll(() => sent(page)).toBe(base + 2);
   }
   await page.screenshot({ path: info.outputPath('table.png') });
 });

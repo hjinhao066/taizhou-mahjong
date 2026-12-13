@@ -23,6 +23,8 @@ export interface SettleCtx {
   aiPanel: () => string;
   /** 标题行后面的附加标记（连庄、扔弹，mahjong-streak-pwa 合进来后传 settleStreakHead） */
   headExtra?: (r: any, nameOf: (s: number) => string) => string;
+  /** 底栏左边语言按钮后面的附加按钮（刷新） */
+  footExtra?: () => string;
 }
 let C: SettleCtx;
 export function initSettle(c: SettleCtx) { C = c; }
@@ -223,6 +225,8 @@ export function settleSheet(): string {
   };
   const order = [0, 1, 2, 3].map((i) => ((r.winner ?? C.me()) + i) % 4);
   const sum = (s: number, kind: string) => r.transfers.filter((x: any) => x.kind === kind && (x.from === s || x.to === s)).reduce((a: number, x: any) => a + (x.to === s ? x.money : -x.money), 0);
+  // 没胡的人按规则连手里的暗刻一起算（RULES 例子），桌上名牌只算亮出来的：两边数字不一样时标一句，免得看着对不上（老大 12-13）
+  const cpung = (s: number) => s !== r.winner && !!r.players?.[s]?.score.items?.some((it: any) => it.k === 'pung:concealed');
   const rows = order.map((s) => {
     const P = r.players?.[s];
     const pts = P ? P.score.points : 0;
@@ -239,7 +243,7 @@ export function settleSheet(): string {
       : `<span class="st-tog st-static">${av}<span class="st-nm">${lbl}</span></span>`;
     const detail = open ? `<tr class="dt" id="st-dt-${s}"><td colspan="6"><div class="st-detail">${scoreBlock(P.score, null, s)}</div></td></tr>` : '';
     return `<tr class="st-row${s === myRow ? ' mine' : ''}${s === r.winner ? ' wr' : ''}${open ? ' open' : ''}" data-seat="${s}"><td class="who"><div>${name}${rdyLine(s, x, swapped)}</div></td>
-      <td>${pts}${P?.score.liezi ? ` <small>${esc(t('capped'))}</small>` : ''}</td>
+      <td>${pts}${P?.score.liezi ? ` <small>${esc(t('capped'))}</small>` : ''}${cpung(s) ? ` <small class="cpung">${esc(L('含暗刻', 'incl. concealed'))}</small>` : ''}</td>
       <td class="${tw > 0 ? 'pos' : tw < 0 ? 'neg' : ''}">${tw ? fmt(tw) : '—'}</td>
       <td class="${mu > 0 ? 'pos' : mu < 0 ? 'neg' : ''}">${mu ? fmt(mu) : '—'}</td>
       <td class="tot ${r.money[s] > 0 ? 'pos' : r.money[s] < 0 ? 'neg' : ''}">${fmt(r.money[s])}</td>
@@ -260,5 +264,5 @@ export function settleSheet(): string {
   return `<div class="veil"><section class="sheet settle" role="dialog" aria-label="${esc(t('settleTitle'))}">
     <div class="sh-head">${head}${big}</div>
     <div class="st-body" data-keep-scroll="settle:${esc(key)}"><div class="st-grid${top ? '' : ' draw'}">${top}<div class="sh-pay">${table}</div>${xfer}${C.aiPanel()}</div></div>
-    <div class="sh-foot"><span class="foot-l">${S.watch ? C.ib('exit', t('leaveWatch'), 'leave') : C.ib('exit', t('leave'), 'leave')}${C.langBtn()}</span>${foot}</div></section></div>`;
+    <div class="sh-foot"><span class="foot-l">${S.watch ? C.ib('exit', t('leaveWatch'), 'leave') : C.ib('exit', t('leave'), 'leave')}${C.langBtn()}${C.footExtra ? C.footExtra() : ''}</span>${foot}</div></section></div>`;
 }

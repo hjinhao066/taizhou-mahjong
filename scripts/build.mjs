@@ -14,7 +14,9 @@ mkdirSync(out, { recursive: true });
 const css = existsSync(p('design/mockup/table.css'))
   ? readFileSync(p('design/mockup/table.css'), 'utf8').replaceAll('../assets/', 'assets/').replaceAll('../tiles/', 'tiles/')
   : '';
-writeFileSync(out + 'app.css', css + '\n' + readFileSync(p('src/client/app.css'), 'utf8'));
+// 功能包各自的样式接在后面（连庄特效、主屏幕应用和二维码）
+const extraCss = ['src/client/streak.css', 'src/client/pwa.css', 'src/client/wild.css'].filter((f) => existsSync(p(f))).map((f) => readFileSync(p(f), 'utf8')).join('\n');
+writeFileSync(out + 'app.css', css + '\n' + readFileSync(p('src/client/app.css'), 'utf8') + '\n' + extraCss);
 
 if (existsSync(p('design/tiles'))) cpSync(p('design/tiles'), out + 'tiles', { recursive: true, filter: (f) => !f.endsWith('.html') });
 if (existsSync(p('design/assets'))) cpSync(p('design/assets'), out + 'assets', { recursive: true, filter: (f) => !f.endsWith('.md') });
@@ -44,15 +46,23 @@ writeFileSync(out + 'index.html', `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#1E5E44">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="椒江麻将">
 <title>台州椒江麻将</title>
 <link rel="icon" href="tiles/dr.svg">
-${EARLY_WS}<link rel="stylesheet" href="app.css?v=${version}">
+${EARLY_WS}<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css?v=${version}">
 </head>
 <body>
 <div id="app"></div>
-<script>window.ASSETS=${JSON.stringify(assets)};</script>
+<script>window.ASSETS=${JSON.stringify(assets)};window.BUILD="${version}";</script>
 <script src="app.js?v=${version}"></script>
 </body>
 </html>
 `);
+// 主屏幕应用比这个构建号判断有没有新版本（/api/health 的 build）
+writeFileSync(out + 'version.json', JSON.stringify({ build: version }));
 console.log('built', version, 'assets:', assets.length);

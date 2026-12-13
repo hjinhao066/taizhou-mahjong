@@ -27,6 +27,7 @@
 | Runs on the Cloudflare Workers **free plan** (the load tests above ran on it) | Cloudflare **免费计划**就能跑（上面的压测就是在免费计划上跑的） |
 | Chinese and English; local Jiaojiang rules: wild tile (得), White Dragon as flower, 16- or 13-tile hands, no-wild variant; spectating, reconnect, accounts and stats | 中英双语；台州椒江地方规则：得（赖子）、白板当花、16 张 / 13 张、无赖子版；观战、断线重连、账号战绩 |
 | Fair shuffle: `crypto.getRandomValues` + Fisher–Yates. 300,000 shuffles pass a chi-square uniformity test (z = −1.33) | 洗牌用 `crypto.getRandomValues`，30 万次洗牌卡方检验均匀（z = −1.33） |
+| Visits and play time are counted anonymously; raw IP addresses are never stored | 匿名统计访问和游玩时长，不记录原始 IP |
 
 Numbers come from [LOADTEST.md](LOADTEST.md) (run against the live site). 数据见 [LOADTEST.md](LOADTEST.md)（对线上实测）。
 

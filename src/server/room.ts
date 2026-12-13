@@ -6,11 +6,12 @@ import { CHAT_COOLDOWN_MS, EMOTES, PHRASES } from '../engine/chat';
 import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat } from './banter';
 import { GREEN, RED, mulberry32 } from '../engine/tiles';
 import { act, canHuWith, isTenpai, legal, newGame, waitingOn, type Action, type Game } from '../engine/game';
+import { beginStreak, settleStreak, streakOfSeat, streakRecord, streakView } from '../engine/streak';
 import { kindOf, seatWind } from '../engine/tiles';
 import { scoreLoser } from '../engine/score';
 import { PERSONAS } from './ai/catalog';
 import { choicesFor, describe } from './ai/prompt';
-import { BOT_NAMES, INVISIBLE, mixedScripts, reservedName, type PlayRecord } from './accounts';
+import { AV_RE, BOT_NAMES, INVISIBLE, mixedScripts, reservedName, type PlayRecord } from './accounts';
 
 export interface AIConf { model: string; persona: string }
 export interface Seat {
@@ -22,13 +23,15 @@ export interface Seat {
   uid?: number;
   /** 这个账号这次登录的会话（服务器内部，不发给客户端）：结算时会话已作废（退出、改密码）就不记战绩（dir2b F8） */
   akey?: string;
+  /** 自己选的头像（accounts.ts AV_RE）；没有 = 按名字自动配 */
+  av?: string;
 }
 /** 登录账号（worker 从 cookie 查出来交给房间）；null 是游客，undefined 是「不知道、别动」 */
 export interface Acct { uid: number; name: string; key?: string }
 export interface Usage { model: string; calls: number; inTok: number; outTok: number; cost: number; fallbacks: number; ms: number }
 /** act：动作和牌（界面按语言渲染）；why/whyEn：模型给的理由；fallback 时 why 是原因代码 */
 export interface AILog { seat: number; act: { type: string; kind: number } | null; why: string; whyEn: string; fallback: boolean }
-export interface HandRecord { no: number; winner: number | null; how: string | null; money: number[]; dealer: number; cost?: number }
+export interface HandRecord { no: number; winner: number | null; how: string | null; money: number[]; dealer: number; cost?: number; streak?: number; rengDan?: number }
 export interface RoomData {
   v: 1;
   code: string;
@@ -64,6 +67,8 @@ export interface RoomData {
   queue?: QueueEntry[];
   /** 上一局谁坐在哪：结算页有人顶替电脑以后，上一局的名字、输赢还归原来的人（dir3 C02） */
   played?: ({ pid: string; name: string; bot: boolean } | null)[];
+  /** 连庄（RULES.md 5.6）：现任庄家连庄数、它属于谁、房间最高连庄；旧存档没有按 0（src/engine/streak.ts） */
+  streak?: number; streakPid?: string; bestStreak?: number;
 }
 export interface QueueEntry { pid: string; name: string; uid?: number; akey?: string }
 
@@ -140,7 +145,8 @@ export type ClientMsg =
   | { t: 'leave' }
   | { t: 'rename'; name: string }
   | { t: 'say'; p: number }
-  | { t: 'emote'; e: number; to: number };
+  | { t: 'emote'; e: number; to: number }
+  | { t: 'avatar'; v: string };
 
 /** 真人换座请求等对方回应多久，过了算拒绝（老大 12-12） */
 const SWAP_MS = 30_000;
@@ -479,6 +485,16 @@ export class Room {
         this.touch(true);
         return null;
       }
+      case 'avatar': {
+        // 换头像（老大 12-13）：内置的谁都能选；上传的只能是自己账号那张（版本号由账号库管，这里只认 uid）
+        const av = typeof m.v === 'string' ? m.v : '';
+        const mm = AV_RE.exec(av);
+        if (av && (!mm || (mm[2] && Number(mm[2]) !== seat.uid))) return 'badAvatar';
+        if ((seat.av ?? '') === av) return null;
+        if (av) seat.av = av; else delete seat.av;
+        this.touch(true);
+        return null;
+      }
       case 'say': {
         if (!Number.isInteger(m.p) || m.p < 0 || m.p >= PHRASES.length) return 'noPhrase';
         const e1 = this.chat(s, { t: 'chat', seat: s, p: m.p });
@@ -665,6 +681,7 @@ export class Room {
     this.tenpai = [false, false, false, false];
     this.tenpaiKey = '';
     this.tenpaiSeat = ['', '', '', ''];
+    beginStreak(this.d);
     this.d.game = newGame(this.d.dealer, this.io.rnd, rulesFor(this.d.tiles, this.rules, this.d.wilds !== false));
     this.d.gid = `${this.d.code}-${this.io.now()}-${this.d.handNo}`;
     this.d.stage = 'playing';
@@ -684,10 +701,11 @@ export class Room {
   private finishHand() {
     const g = this.d.game!;
     const r = g.result!;
+    settleStreak(this.d, g);
     this.d.idleFrom = undefined; // 结算页停多久都不算干等（复审 20-1）
     r.money.forEach((m, i) => { this.d.seats[i]!.score += m; });
     const cost = (this.d.usage ?? []).reduce((a, u) => a + (u?.cost ?? 0), 0);
-    this.d.history.push({ no: this.d.handNo, winner: r.winner, how: r.how, money: [...r.money], dealer: this.d.dealer, cost });
+    this.d.history.push({ no: this.d.handNo, winner: r.winner, how: r.how, money: [...r.money], dealer: this.d.dealer, cost, ...streakRecord(r) });
     if (this.d.history.length > 100) this.d.history.shift();
     this.recordAccounts(g);
     this.d.dealer = r.nextDealer;
@@ -718,7 +736,7 @@ export class Room {
       recs.push({
         uid: x.uid, key: x.akey, gid: this.d.gid ?? `${this.d.code}-${this.d.handNo}`, at: this.io.now(), room: this.d.code,
         tiles: g.rules.handSize === 13 ? 13 : 16, wilds: g.rules.wilds !== false, wind: windOf(s), won, zimo: won && r.how === 'zimo',
-        net: r.money[s], points: r.players?.[s]?.score.points ?? 0,
+        net: r.money[s], points: r.players?.[s]?.score.points ?? 0, streak: streakOfSeat(r, s),
         mates: this.d.seats.flatMap((y, t) => (y && t !== s ? [{ name: y.name, bot: y.bot, wind: windOf(t), ...(y.uid && !y.bot ? { uid: y.uid } : {}) }] : [])),
       });
     });
@@ -1083,7 +1101,7 @@ export class Room {
     const watcher = me < 0;
     const models = ctx?.models ?? this.modelList();
     const seats = d.seats.map((x) => x && {
-      name: x.name, bot: x.bot, online: x.online, score: x.score, auto: x.auto,
+      name: x.name, bot: x.bot, online: x.online, score: x.score, auto: x.auto, av: x.av ?? '',
       ai: x.ai ? { model: x.ai.model, label: models.find((m) => m.id === x.ai!.model)?.label ?? x.ai.model, persona: x.ai.persona } : null,
     });
     const base = {
@@ -1091,7 +1109,7 @@ export class Room {
       stage: d.stage, handNo: d.handNo, dealer: d.dealer, ready: d.ready,
       // 房间历史前端不用，不发；模型目录只在准备、结算时发（打牌中不能换电脑，前端记着上一次的）（dir4 P2-05）
       watchers: ctx?.watchers ?? this.io.watchers(),
-      aiUnlocked: !watcher && !!d.aiUnlocked, models: watcher || d.stage === 'playing' ? undefined : models, pace: d.pace ?? 'slow', tiles: d.tiles ?? 16, wilds: d.wilds !== false,
+      aiUnlocked: !watcher && !!d.aiUnlocked, models: watcher || d.stage === 'playing' ? undefined : models, pace: d.pace ?? 'slow', tiles: d.tiles ?? 16, wilds: d.wilds !== false, ...streakView(d, this.rules),
       // 结算页显示上一局实际坐着的人（顶替进来的新人不算这局的付款人）
       // 单人局干等：离作废还剩多少（前端剩 1 分钟时提醒一次）
       // 换座请求：发起方、被问的人、还剩多少秒
@@ -1122,7 +1140,7 @@ export class Room {
         players: g.p.map((p, s) => ({
           handCount: p.hand.length,
           hand: reveal(s) ? p.hand : null,
-          melds: p.melds.map((m) => (m.type === 'agang' && !reveal(s) ? { type: m.type, kind: -1, tiles: [-1, -1, -1, -1], from: -1 } : { type: m.type, kind: m.kind, tiles: m.tiles, from: m.from })),
+          melds: p.melds.map((m) => (m.type === 'agang' && !reveal(s) ? { type: m.type, kind: -1, tiles: [-1, -1, -1, -1], from: -1, claimed: -1 } : { type: m.type, kind: m.kind, tiles: m.tiles, from: m.from, claimed: m.claimed })),
           flowers: p.flowers, discards: p.discards,
         })),
         drawn: !watcher && g.turn === me ? g.drawn : -1,

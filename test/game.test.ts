@@ -121,6 +121,7 @@ describe('得', () => {
       '9p 123s 456s 789s 1m 3m 5m 5z 6z'.replace(' 9p', '').replace('9p ', '99m '),
       '1z 2z 3z 4z 5z 6z 11m 23p 88p 9s',
     ], { turn: 0, de: '9p' });
+    g.rules = { ...g.rules, canDiscardWild: true }; // 得默认不能打（RULES 1，12-12）；这里测的是打出去的得别人不能要
     act(g, 0, { type: 'discard', tile: tileOf(g, 0, '9p') });
     expect(g.phase).toBe('play');
     expect(g.turn).toBe(1);

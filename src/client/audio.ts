@@ -152,6 +152,26 @@ export function clack(strength = 1) {
   o2.connect(g3).connect(sfxBus);
   o2.start(t); o2.stop(t + 0.14);
 }
+/** 轮到你了：很轻的两声「叮」（n=2 吃碰杠胡时再快一点、高一点）。跟打牌声音开关走，响了返回 true */
+export function chime(n: 1 | 2 = 1): boolean {
+  const c = ctx;
+  if (!c || !unlocked || !prefs.sound || !sfxBus || c.state !== 'running') return false; // 后台被挂起时不算响过
+  const t0 = c.currentTime + 0.01;
+  const notes = n === 2 ? [[1046.5, 0], [1396.9, 0.09]] : [[784, 0], [1174.7, 0.13]];
+  for (const [f, at] of notes) {
+    const o = c.createOscillator();
+    o.type = 'sine';
+    o.frequency.value = f;
+    const g = c.createGain();
+    const t = t0 + at;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    o.connect(g).connect(sfxBus);
+    o.start(t); o.stop(t + 0.5);
+  }
+  return true;
+}
 /** 胡牌：一声锣 + 亮的钟 */
 export function gong() {
   const c = ctx;

@@ -13,7 +13,15 @@ import * as audio from './audio';
 import { tutorialPages } from './tutorial';
 import { dotMarks, tingBar } from './ting';
 import { fitDismissed, dismissFit, lostTopNow, safeInsets } from './fit';
+import { initStats } from './stats';
+import { holdReload, initPwa, refreshBtn, refreshSetting, refreshNow } from './pwa';
+import { closeQr, qrButton, qrPanel, toggleQr } from './share';
+import { isWildBan, wildBanText, wildIntro, wildTipEnd, wildTipSetting } from './wild';
+import { headerRengDan, histStreak, initStreakFx, plateStreak, settleStreakHead, statBestStreak, streakFx } from './streak';
 import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
+import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
+import { syncCue } from './turncue';
+import { claimTap, dropTile, initHand, longPressTile, noteDiscard, syncHand } from './handplay';
 
 declare const ASSETS: string[]; // 构建时写进页面：assets/ 里实际有的可选图片
 
@@ -79,13 +87,17 @@ const S = {
   queued: false,
   /** 改名：错误提示、等服务器确认的新名字、「我的战绩」里的改名表单开没开 */
   renErr: '', renPending: '' as string, renOpen: false,
+  /** 头像（avatars.ts）：上传中；这条连接上已经报过的头像（服务器拒了也不反复发） */
+  avBusy: false, avSent: '',
+  /** 登录状态问过服务器了（问清之前不报头像，免得把账号里上传的照片当成空的冲掉，复审 24-1） */
+  meKnown: false,
   sel: -1,
   keepPortrait: false,
   chiOpen: false,
   dismissed: -1, // 自己回合点了「过」（不胡不杠）的 seq
-  overlay: '' as '' | 'rules' | 'chat' | 'seats' | 'dice' | 'settings' | 'tut' | 'acct' | 'me' | 'rename',
+  overlay: '' as '' | 'rules' | 'chat' | 'seats' | 'dice' | 'settings' | 'tut' | 'acct' | 'me' | 'rename' | 'avatar',
   // 账号：登录了才有；游客照旧
-  user: null as null | { name: string; score: number; games: number; wins: number; zimo: number; best: number },
+  user: null as null | { name: string; score: number; games: number; wins: number; zimo: number; best: number; av: string },
   acctTab: 'login' as 'login' | 'register',
   acctErr: '',
   acctBusy: false,
@@ -151,11 +163,13 @@ function avatarNo(s: number): number {
   const taken = new Set<number>();
   const got: number[] = [];
   const hash = (name: string) => (Array.from(name).reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7) % 8) + 1;
-  // 先给电脑按性格配，再给真人按名字配
+  // 自己选了内置头像的先占上（老大 12-13：可以自选，两个人选同一个也照给）
+  for (let i = 0; i < 4; i++) { const p = avPreset(seats[i]?.av); if (p) { taken.add(p); got[i] = p; } }
+  // 再给电脑按性格配，再给真人按名字配
   for (const bots of [true, false]) {
     for (let i = 0; i < 4; i++) {
       const x = seats[i];
-      if (!x || !!x.ai !== bots) continue;
+      if (!x || !!x.ai !== bots || got[i]) continue;
       const cand = x.ai ? PERSONA_AV[x.ai.persona] ?? [1] : [hash(String(x.name))];
       let n = cand.find((c) => !taken.has(c)) ?? cand[0];
       while (taken.has(n)) n = (n % 8) + 1;
@@ -168,6 +182,9 @@ function avatarNo(s: number): number {
 
 function avatar(s: number): string {
   const n = avatarNo(s);
+  // 上传的照片：加载不出来（删了、断网）就换回自动配的那张
+  const up = avUpload(S.view?.seats?.[s]?.av);
+  if (up) return `<img class="av" src="${avUploadSrc(up)}" data-fb="assets/avatar-${n}.webp" alt="">`;
   if (has(`avatar-${n}.webp`)) return `<img class="av" src="assets/avatar-${n}.webp" alt="">`;
   const x = S.view?.seats?.[s];
   const ch = x ? Array.from(seatName(x.name))[0] ?? '' : '';
@@ -247,8 +264,9 @@ function home(): string {
     : (has('logo-en.svg') ? `<img class="logo logo-en-img" src="assets/logo-en.svg" alt="${esc(t('title'))}">` : esc(t('title')));
   const who = S.user
     ? `<button type="button" class="plate acct" data-act="me" aria-label="${esc(t('myRecord') + ' · ' + S.user.name)}" title="${esc(t('myRecord'))}"><b class="nm">${esc(S.user.name)}</b><span class="sc num">${S.user.score > 0 ? '+' : ''}${S.user.score}</span></button>`
-    : `<button type="button" class="plate gname" data-act="renameOpen" aria-label="${esc(t('rename') + ' · ' + ensureName())}" title="${esc(t('rename'))}"><b class="nm">${esc(ensureName())}</b>${svg('edit')}</button><button type="button" class="btn ghost acct-in" data-act="acct">${esc(t('acctEntry'))}</button>`;
-  return `<div class="home"><div class="bar">${who}${ib('rule', t('rules'), 'rules')}${langBtn()}</div>
+    : `<button type="button" class="plate gname" data-act="renameOpen" aria-label="${esc(t('rename') + ' · ' + ensureName())}" title="${esc(t('rename'))}"><b class="nm">${esc(ensureName())}</b>${svg('edit')}</button><button type="button" class="btn ghost acct-in" data-act="acct" data-short="${esc(t('login'))}">${esc(t('acctEntry'))}</button>`;
+  const avBtn = `<button type="button" class="avpick" data-act="avatarOpen" aria-label="${esc(t('avatarPick'))}" title="${esc(t('avatarPick'))}"><img src="${esc(myAvSrc())}" alt=""></button>`;
+  return `<div class="home"><div class="bar">${avBtn}${who}${ib('rule', t('rules'), 'rules')}${langBtn()}${refreshBtn()}</div>
     <div class="hero"><h1 class="logo-h title">${logo}</h1>
       <form class="acts" onsubmit="return false">
         ${acts}
@@ -266,17 +284,21 @@ function plate(s: number, turnSeats: number[], withFl = true): string {
   const canThrow = !S.watch && !isMe && x;
   const av = canThrow
     ? `<button type="button" class="avw avb" data-act="emotePick" data-seat="${s}" aria-label="${esc(t('throwAt', { name: nameOf(s) }))}" title="${esc(t('throwAt', { name: nameOf(s) }))}">${inner}</button>`
-    : `<span class="avw">${inner}</span>`;
+    : isMe && !S.watch && x
+      ? `<button type="button" class="avw avme" data-act="avatarOpen" aria-label="${esc(t('avatarPick'))}" title="${esc(t('avatarPick'))}">${inner}</button>`
+      : `<span class="avw">${inner}</span>`;
   const ting = S.view.game?.tenpai?.[s] && S.view.game?.phase !== 'over' ? `<i class="tingtag" title="${esc(t('tenpaiTip'))}" aria-label="${esc(t('tenpaiTip'))}">${esc(t('tenpai'))}</i>` : '';
-  const tags = ting + [x?.online === false ? t('offline') : '', x?.auto ? t('auto') : ''].filter(Boolean).map((z) => `<i class="tag">${esc(z)}</i>`).join('')
+  const tags = ting + plateStreak(S.view, s) + [x?.online === false ? t('offline') : '', x?.auto ? t('auto') : ''].filter(Boolean).map((z) => `<i class="tag">${esc(z)}</i>`).join('')
     + (!isMe && turnSeats.includes(s) && S.view.game?.phase === 'play' && !S.turnAt[s] ? '<i class="think" aria-hidden="true"><b></b><b></b><b></b></i>' : '')
     // 真人还剩几秒：全桌都看得见（老大 12-12），数字由 tick() 每半秒改
     + (S.turnAt[s] ? `<i class="tcd" data-cd="${s}" role="timer" aria-label="${esc(t('timeLeft'))}"></i>` : '');
   const nm = `${esc(nameOf(s))}${lang === 'en' ? `<span class="en"><span class="wl">${windWord(w)}</span><span class="ws" aria-hidden="true">${'ESWN'[w]}</span></span>` : ''}`;
   return `<div class="plate${turnSeats.includes(s) ? ' turn' : ''}" data-seat="${p}">${av}
     <div class="pi"><span class="nm">${isMe && !S.watch ? `<button type="button" class="nmbtn" data-act="renameOpen" aria-label="${esc(t('rename') + ' · ' + nameOf(s))}" title="${esc(t('rename'))}">${nm}</button>` : `<span>${nm}</span>`}${withFl ? flowersOf(s) : ''}${tags}</span>
-    <span class="sc ${(x?.score ?? 0) >= 0 ? 'pos' : 'neg'}">${fmt(x?.score ?? 0)}</span>${pubChip(s)}</div></div>`;
+    <span class="sc ${(x?.score ?? 0) >= 0 ? 'pos' : 'neg'}">${fmt(x?.score ?? 0)}</span>${pubChip(s)}</div>${isMe && !S.watch ? chatBtn() : ''}</div>`;
 }
+/** 快捷语按钮：紧挨着自己的名牌（老大 12-12：原来在顶栏，每次要把手伸到屏幕顶上） */
+const chatBtn = () => ib('chat', t('chat'), 'chat', `aria-expanded="${S.overlay === 'chat'}" data-chatb="1"`).replace('class="ib"', 'class="ib chatb"');
 /** 明面牌点：亮出来的碰、明杠和花算出的点数（暗杠、手里暗刻不算） */
 function pubChip(s: number): string {
   const g = S.view.game;
@@ -293,9 +315,23 @@ function flowersOf(s: number): string {
   const lbl = `${tileName(k)} ×${n}`;
   return `<span class="fl${n ? '' : ' zero'}" title="${esc(lbl)}" aria-label="${esc(lbl)}">${T(k * 4, 'nod')}×${n}</span>`;
 }
+// 亮出的牌组（老大 12-13）：吃按从小到大排，吃进来的那张横过来放（侧家本来就横着，那张就竖起来）；
+// 碰、明杠照旧三四张一排；暗杠三张背面一张正面（别人看时服务器只给背面，局后才亮）
 function meldsOf(s: number, rot = ''): string {
   const P = S.view.game.players[s];
-  return P.melds.map((m: any) => `<div class="meld">${m.tiles.map((id: number) => T(id, rot)).join('')}</div>`).join('');
+  const turned = rot ? '' : 'sd';
+  return P.melds.map((m: any) => {
+    if (m.type === 'agang') {
+      const ids: number[] = m.tiles;
+      return `<div class="meld agang">${ids.map((id, i) => (i === 2 && id >= 0 ? T(id, `${rot} up`) : B(rot))).join('')}</div>`;
+    }
+    if (m.type === 'chi') {
+      const ids = [...(m.tiles as number[])].sort((a, b) => a - b);
+      const cl = m.claimed ?? -1;
+      return `<div class="meld chi">${ids.map((id) => T(id, id === cl ? `${turned} took` : rot)).join('')}</div>`;
+    }
+    return `<div class="meld">${m.tiles.map((id: number) => T(id, rot)).join('')}</div>`;
+  }).join('');
 }
 function oppTop(turn: number[]): string {
   const s = seatAt('top');
@@ -431,8 +467,8 @@ function soundBtns(): string {
 function header(turn: number[]): string {
   const v = S.view;
   const icons = S.watch
-    ? `<div class="icons">${soundBtns()}${guideBtn()}${ib('gear', t('settings'), 'settings')}${ib('exit', t('leaveWatch'), 'leave')}</div>`
-    : `<div class="icons">${soundBtns()}${ib('chat', t('chat'), 'chat')}${autoBtn()}${guideBtn()}${ib('gear', t('settings'), 'settings')}${ib('exit', t('leave'), 'leave')}</div>`;
+    ? `<div class="icons">${soundBtns()}${guideBtn()}${ib('gear', t('settings'), 'settings')}${refreshBtn()}${ib('exit', t('leaveWatch'), 'leave')}</div>`
+    : `<div class="icons">${soundBtns()}${autoBtn()}${guideBtn()}${ib('gear', t('settings'), 'settings')}${refreshBtn()}${ib('exit', t('leave'), 'leave')}</div>`;
   const watchBadge = S.watch
     ? `<span class="watching" aria-label="${esc(t('watching') + ' · ' + t('watchers', { n: v.watchers }))}">${svg('eye')}${esc(t('watching'))}<b class="num">${v.watchers}</b></span>`
     : v.watchers > 0 ? `<span class="watching" title="${esc(t('watchers', { n: v.watchers }))}" aria-label="${esc(t('watchers', { n: v.watchers }))}">${svg('eye')}<b class="num">${v.watchers}</b></span>` : '';
@@ -440,7 +476,7 @@ function header(turn: number[]): string {
   const wall = g ? `<span class="wallc" title="${esc(t('wallTitle'))}" aria-label="${esc(t('wallAria', { n: g.wallLeft }))}">${svg('wall')}<b class="num">${g.wallLeft}</b></span>` : '';
   const deLbl = g ? t('wildIs', { tile: tileName(g.deKind) }) : '';
   const de = g && g.deKind >= 0 ? `<span class="dehd" title="${esc(deLbl)}" aria-label="${esc(deLbl)}">${T(g.deTile, 'nod')}<b>${lang === 'zh' ? '得<i>·</i>赖' : 'Wild'}</b></span>` : '';
-  const room = `<div class="room"><b>${esc(t('hand', { n: Math.max(1, v.handNo) }))}</b><span class="vtag" title="${esc(t(v.tiles === 13 ? 'tiles_13' : 'tiles_16'))}">${esc(t('tilesTag', { n: v.tiles === 13 ? 13 : 16 }))}</span>${noWilds() ? `<span class="vtag nw">${esc(t('noWildsTag'))}</span>` : ''}${de}<span class="code">${esc(t('room', { code: v.code }))}</span>${wall}${watchBadge}</div>`;
+  const room = `<div class="room"><b>${esc(t('hand', { n: Math.max(1, v.handNo) }))}</b><span class="vtag" title="${esc(t(v.tiles === 13 ? 'tiles_13' : 'tiles_16'))}">${esc(t('tilesTag', { n: v.tiles === 13 ? 13 : 16 }))}</span>${noWilds() ? `<span class="vtag nw">${esc(t('noWildsTag'))}</span>` : ''}${headerRengDan(v)}${de}<span class="code">${esc(t('room', { code: v.code }))}</span>${wall}${watchBadge}</div>`;
   if (root.dataset.orient === 'portrait') return `<header class="top">${room}${icons}</header>${v.game ? oppTop(turn) : ''}`;
   return `<header class="top">${room}${v.game ? oppTop(turn) : '<div class="spacer"></div>'}${icons}</header>`;
 }
@@ -501,7 +537,7 @@ function seatsPanel(): string {
       ? `<p class="muted ok">${esc(t('unlocked'))}</p>`
       : `<form class="unlock" onsubmit="return false"><input id="pass" data-keep type="password" autocomplete="off" placeholder="${esc(t('passcodePh'))}" aria-label="${esc(t('passcode'))}"><button type="submit" class="btn ghost sm" data-act="unlock"${($<HTMLInputElement>('#pass')?.value ?? '').trim() ? '' : ' disabled'}>${esc(t('unlock'))}</button></form>`
     : '';
-  const links = `<div class="links"><button type="button" class="btn ghost sm" data-act="copyInvite">${svg('link')}${esc(t('invite'))}</button><button type="button" class="btn ghost sm" data-act="copyWatch">${svg('eye')}${esc(t('watchLink'))}</button></div>`;
+  const links = `<div class="links"><button type="button" class="btn ghost sm" data-act="copyInvite">${svg('link')}${esc(t('invite'))}</button><button type="button" class="btn ghost sm" data-act="copyWatch">${svg('eye')}${esc(t('watchLink'))}</button>${qrButton()}</div>${qrPanel(link(false), v.code)}`;
   const inLobby = v.stage === 'lobby';
   const pace = (['slow', 'normal', 'fast'] as const).map((p) => host
     ? `<button type="button" class="seg${v.pace === p ? ' on' : ''}" data-act="pace" data-v="${p}" aria-pressed="${v.pace === p}">${esc(t(('pace_' + p) as Key))}</button>`
@@ -524,13 +560,13 @@ function seatsPanel(): string {
     : `<button type="button" class="btn primary" data-act="closeOverlay">${esc(t('close'))}</button>`;
   return `<div class="veil"><section class="sheet lobby" role="dialog" aria-label="${esc(t('seats'))}">
     <div class="sh-head"><h2>${esc(t('room', { code: v.code }))}</h2>${v.watchers ? `<span class="watching">${svg('eye')}<b class="num">${v.watchers}</b></span>` : ''}
-      <span class="head-icons">${inLobby ? '' : ib('close', t('close'), 'closeOverlay')}${inLobby ? ib('rule', t('rules'), 'rules') + langBtn() + ib('exit', t('leave'), 'leave') : ''}</span></div>
+      <span class="head-icons">${inLobby ? '' : ib('close', t('close'), 'closeOverlay')}${inLobby ? ib('rule', t('rules'), 'rules') + langBtn() + refreshBtn() + ib('exit', t('leave'), 'leave') : ''}</span></div>
     <div class="seat-list">${rows}</div>${tilesRow}${wildsRow}${paceRow}${unlock}${links}
     <div class="sh-foot">${foot}</div></section></div>`;
 }
 
 // ---------- 结算（页面在 settle.ts，老大 12-12 重做） ----------
-initSettle({ S, me, windOf, nameOfSeat, avatar, T, sortTiles, ib, svg, langBtn, aiPanel });
+initSettle({ S, me, windOf, nameOfSeat, avatar, T, sortTiles, ib, svg, langBtn, aiPanel, headExtra: settleStreakHead, footExtra: refreshBtn });
 
 function aiPanel(): string {
   const v = S.view;
@@ -641,7 +677,7 @@ function meSheet(): string {
   const rows = (h?.items ?? []).map((x) => `<tr>
     <td>${esc(when(x.at))}</td><td class="num">${esc(x.room)}</td><td class="num">${x.tiles}${x.wilds === false ? ` · ${esc(t('noWildsTag'))}` : ''}</td>
     <td>${esc(windWord(x.wind))}${x.dealer ? ` <i class="tag">${esc(t('dealer'))}</i>` : ''}</td>
-    <td>${esc(t(x.won ? (x.zimo ? 'resZimo' : 'resWin') : 'resLose'))}${x.won ? ` <span class="muted num">${x.points}</span>` : ''}</td>
+    <td>${esc(t(x.won ? (x.zimo ? 'resZimo' : 'resWin') : 'resLose'))}${x.won ? ` <span class="muted num">${x.points}</span>` : ''}${histStreak(x)}</td>
     <td class="num ${x.net > 0 ? 'up' : x.net < 0 ? 'down' : ''}">${signed(x.net)}</td>
     <td class="mates">${x.mates.map((m: any) => `${esc(seatName(m.name))}${m.bot ? ` <i class="tag">${esc(t('botTag'))}</i>` : ''}`).join('、')}</td></tr>`).join('');
   const table = !h ? '' : h.total === 0 ? `<p class="muted">${esc(t('histEmpty'))}</p>`
@@ -650,7 +686,7 @@ function meSheet(): string {
   return `<div class="veil"><section class="sheet record" role="dialog" aria-modal="true" aria-labelledby="me-t">
     <div class="sh-head"><h2 id="me-t"><small>${esc(t('myRecord'))}</small>${esc(u.name)}</h2><span class="head-icons">${ib('exit', t('logout'), 'logout')}${ib('close', t('close'), 'closeOverlay')}</span></div>
     <div class="me-body">
-      <div class="stats">${stat('totalScore', signed(u.score))}${stat('statGames', u.games)}${stat('statWins', u.wins)}${stat('statZimo', u.zimo)}${stat('statBest', u.best)}</div>
+      <div class="stats">${stat('totalScore', signed(u.score))}${stat('statGames', u.games)}${stat('statWins', u.wins)}${stat('statZimo', u.zimo)}${stat('statBest', u.best)}${statBestStreak(u)}</div>
       ${table}
       <div class="pw"><button type="button" class="btn ghost pw-tog" data-act="renToggle" aria-expanded="${S.renOpen}">${esc(t('rename'))}</button>${!S.renOpen ? '' : `<form class="acct-form" onsubmit="return false">
         <label><span>${esc(t('acctName'))}</span><input id="rn2" data-keep autocomplete="username" maxlength="16" autocapitalize="off" spellcheck="false" value="${esc(u.name)}"></label>
@@ -680,10 +716,83 @@ async function refreshMe() {
   if (gen !== acctGen) return; // 这期间登录、退出过：旧响应作废（dir3 04）
   if (r.err === 'net') return; // 断网：留着上次的账号信息，不当成已退出（dir3 03）
   S.user = r.user ?? null;
+  S.meKnown = true;
+  syncAv();
   if (!S.user && S.overlay === 'me') S.overlay = '';
 }
 
 /** 游客改名：首页、房间页、牌桌上点自己的名字（老大 12-12） */
+// ---------- 头像（老大 12-13）----------
+/** 我选的头像：登录了以账号为准（换设备也跟着），游客存在浏览器里 */
+// 游客只认内置头像：退出登录后浏览器里留着的上传头像（u…）游客用不了
+const myAv = (): string => (S.user ? S.user.av ?? '' : avPreset(store('mj-av')) ? store('mj-av')! : '');
+/** 入座后把我选的头像报给房间（每条连接报一次；服务器拒了也不反复发）。登录状态没问清前不报 */
+function syncAv() {
+  const m = S.view;
+  if (!m || S.screen !== 'room' || S.watch || m.me < 0 || !(S.meKnown || S.user)) return;
+  const v = myAv();
+  if ((m.seats?.[m.me]?.av ?? '') !== v && S.avSent !== v) { S.avSent = v; send({ t: 'avatar', v }); }
+}
+const hashAv = (name: string) => (Array.from(name).reduce((h, c) => (h * 31 + c.codePointAt(0)!) >>> 0, 7) % 8) + 1;
+function myAvSrc(): string {
+  const av = myAv(), up = avUpload(av), p = avPreset(av);
+  if (up) return avUploadSrc(up);
+  return `assets/avatar-${p || hashAv(S.user?.name ?? ensureName())}.webp`;
+}
+function avatarSheet(): string {
+  const cur = myAv();
+  const cell = (v: string, img: string, label: string) =>
+    `<button type="button" class="avc${cur === v ? ' on' : ''}" data-act="avatarSet" data-v="${v}" aria-pressed="${cur === v}" aria-label="${esc(label)}"${S.avBusy ? ' disabled' : ''}>${img}</button>`;
+  const autoN = hashAv(S.user?.name ?? ensureName());
+  const cells = [cell('', `<img src="assets/avatar-${autoN}.webp" alt=""><i class="avauto">${esc(t('avatarAuto'))}</i>`, t('avatarAuto'))];
+  const up = avUpload(S.user?.av);
+  if (up) cells.push(cell(S.user!.av, `<img src="${avUploadSrc(up)}" alt="">`, t('avatarMine')));
+  for (let n = 1; n <= AV_N; n++) if (has(`avatar-${n}.webp`)) cells.push(cell(`p${n}`, `<img src="assets/avatar-${n}.webp" alt="" loading="lazy">`, t('avatarN', { n })));
+  const upload = S.user
+    ? `<label class="btn ghost avup${S.avBusy ? ' busy' : ''}">${svg('edit')}<span>${esc(S.avBusy ? t('avatarUploading') : t('avatarUpload'))}</span><input id="avfile" type="file" accept="image/*" hidden${S.avBusy ? ' disabled' : ''}></label>`
+    : `<p class="avnote">${esc(t('avatarLoginToUpload'))}</p>`;
+  return `<div class="veil"><section class="sheet avsheet" role="dialog" aria-modal="true" aria-labelledby="av-t">
+    <div class="sh-head"><h2 id="av-t">${esc(t('avatarPick'))}</h2><span class="head-icons">${ib('close', t('close'), 'closeOverlay')}</span></div>
+    <div class="avgrid" role="group" aria-label="${esc(t('avatarPick'))}">${cells.join('')}</div>
+    <div class="avfoot">${upload}</div></section></div>`;
+}
+/** 选好了：游客存浏览器；登录的存进账号（服务器确认了才算）；在房间里就告诉全桌 */
+async function setMyAv(v: string, user?: typeof S.user) {
+  if (user) S.user = user;
+  else if (S.user) {
+    S.avBusy = true; render();
+    const r = await authApi('avatar', { av: v });
+    S.avBusy = false;
+    if (!r.user) { toast(authErr(r)); render(); return; }
+    S.user = r.user;
+  }
+  store('mj-av', v);
+  if (S.screen === 'room' && S.view && S.view.me >= 0 && !S.watch) { S.avSent = v; send({ t: 'avatar', v }); }
+  S.overlay = ''; toast(t('avatarSaved')); render();
+}
+async function uploadAv(file: File) {
+  if (!S.user || S.avBusy) return;
+  S.avBusy = true; render();
+  let r: any;
+  try {
+    const blob = await shrinkPhoto(file);
+    const res = await fetch('/api/auth/avatarImg', { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob, credentials: 'same-origin' });
+    r = await res.json().catch(() => ({ err: 'net' }));
+  } catch (e) { r = { err: String((e as Error)?.message) === 'tooBig' ? 'badAvatar' : 'badPhoto' }; }
+  S.avBusy = false;
+  if (!r.user) { toast(authErr(r)); render(); return; }
+  await setMyAv(r.user.av, r.user);
+}
+document.addEventListener('change', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el?.id === 'avfile' && el.files?.[0]) { const f = el.files[0]; el.value = ''; void uploadAv(f); }
+});
+// 上传的照片加载失败：换回自动配的那张（不在 HTML 里写 onerror）
+document.addEventListener('error', (e) => {
+  const el = e.target as HTMLImageElement;
+  if (el?.tagName === 'IMG' && el.dataset.fb && el.src.indexOf(el.dataset.fb) < 0) el.src = el.dataset.fb;
+}, true);
+
 function renameSheet(): string {
   const cur = S.view && S.view.me >= 0 && !S.watch ? S.view.seats[S.view.me]?.name ?? '' : ensureName();
   return `<div class="veil"><section class="sheet rename" role="dialog" aria-modal="true" aria-labelledby="rn-t">
@@ -734,7 +843,7 @@ function settingsPanel(): string {
   return `<section class="pop set-panel" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>${ib('close', t('close'), 'closeOverlay')}</div>
     <div class="set-body"><h3>${esc(t('setTable'))}</h3><div class="sw-row">${skins}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
-    <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}</div></section>`;
+    <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}${wildTipSetting()}${refreshSetting()}</div></section>`;
 }
 function chatPanel(): string {
   return `<section class="pop chat-panel" aria-label="${esc(t('chat'))}"><div class="pop-head"><b>${esc(t('chat'))}</b>
@@ -752,6 +861,28 @@ function emotePick(): string {
   return `<section class="pop emote-pick" data-for="${s}" aria-label="${esc(t('throwAt', { name: nameOf(s) }))}"><div class="pop-head"><b>${esc(windShort(windOf(s)) + ' · ' + nameOf(s))}</b>
     <span><button type="button" class="ib${muted ? ' on' : ''}" data-act="muteSeat" data-seat="${s}" aria-pressed="${muted}" aria-label="${esc(muted ? t('unmute') : t('mute'))}" title="${esc(muted ? t('unmute') : t('mute'))}">${svg(muted ? 'mute' : 'sound')}</button>${ib('close', t('close'), 'closeOverlay')}</span></div>
     <div class="emo-grid">${EMOTES.map((_, i) => `<button type="button" data-act="emote" data-i="${i}" aria-label="${esc(emoteLabel(i))}" title="${esc(emoteLabel(i))}">${emoteImg(i)}</button>`).join('')}</div></section>`;
+}
+/** 快捷语面板从名牌旁的按钮往上展开：不挡手牌，也不挡手牌上方的「轮到你出牌」 */
+function placeChat() {
+  const p = $('.chat-panel') as HTMLElement | null;
+  const btn = $('.chatb');
+  if (!p || !btn) return;
+  const r = btn.getBoundingClientRect();
+  const hand = $('.me .hand')?.getBoundingClientRect();
+  const cue = document.getElementById('turncue');
+  const cr = cue && !cue.hidden && getComputedStyle(cue).display !== 'none' ? cue.getBoundingClientRect() : null;
+  let bottom = Math.min(r.top, hand?.top ?? r.top) - 8; // 面板底边：在按钮和手牌上面
+  const pw = Math.min(300, innerWidth - 16);
+  const left = clamp(8, r.left, innerWidth - pw - 8);
+  // 和提示条左右有重叠：面板整个放到提示条上面
+  if (cr && left < cr.right && left + pw > cr.left) bottom = Math.min(bottom, cr.top - 8);
+  // 吃碰胡杠、托管这些按钮也一样：左右重叠就放到它们上面（找虫二轮：竖屏面板盖住「吃」「过」）
+  for (const b of document.querySelectorAll<HTMLElement>('.actions .ab, .actions .claim-note')) {
+    const br = b.getBoundingClientRect();
+    if (br.width && left < br.right && left + pw > br.left && br.top < bottom) bottom = Math.min(bottom, br.top - 8);
+  }
+  const top0 = Math.max(8, $('.top')?.getBoundingClientRect().bottom ?? 8);
+  p.style.cssText = `top:auto;right:auto;left:${left}px;bottom:${innerHeight - bottom}px;width:${pw}px;max-height:${Math.max(120, Math.min(440, bottom - top0))}px`;
 }
 function placeEmotePick() {
   const p = $('.emote-pick') as HTMLElement | null;
@@ -855,8 +986,9 @@ function noteEvents(m: any) {
     }
     else if (e.type === 'hu') {
       callout(g.result?.how === 'zimo' ? 'zimo' : 'hu', e.seat, g);
-      S.holdSettle = Date.now() + 2300;
-      setTimeout(render, 2350);
+      const sk = streakFx(g); // 连庄 / 破庄特效（src/client/streak.ts）
+      S.holdSettle = Date.now() + Math.max(2300, sk);
+      setTimeout(render, Math.max(2300, sk) + 50);
     } else if (e.type === 'liuju') {
       callout('liuju', -1, g);
       S.holdSettle = Date.now() + 1500;
@@ -914,6 +1046,7 @@ function callout(type: string, seat: number, g: any) {
   }
 }
 (window as any).__mjCallout = (type: string, seat: number) => callout(type, seat, S.view.game); // 测试用
+initStreakFx({ center: () => { const b = $('.board'); return b ? center(b) : { x: innerWidth / 2, y: innerHeight / 2 }; }, nameOf: (s) => `${windLabel(windOf(s))} · ${S.view?.played?.[s] ? seatName(S.view.played[s].name) : nameOf(s)}`, voiceOf: (s) => voiceOf(s), femaleSeat: (s) => femaleSeat(s), reduceMotion: () => reduceMotion() });
 /** 整页重画以后再播：新出的牌从出牌人头像飞进牌河，新亮的牌弹一下 */
 /** 出牌提示放在手牌上方，选中抬起的牌也不挡 */
 function placeHint() {
@@ -1090,7 +1223,7 @@ function render() {
   const app = $('#app')!;
   let html = '';
   if (S.screen === 'home' || !S.view) {
-    html = home() + fitHint() + (S.overlay === 'rename' ? renameSheet() : S.overlay === 'rules' ? rulesSheet() : S.overlay === 'tut' ? tutSheet() : S.overlay === 'acct' ? acctSheet() : S.overlay === 'me' ? meSheet() : '');
+    html = home() + fitHint() + (S.overlay === 'avatar' ? avatarSheet() : S.overlay === 'rename' ? renameSheet() : S.overlay === 'rules' ? rulesSheet() : S.overlay === 'tut' ? tutSheet() : S.overlay === 'acct' ? acctSheet() : S.overlay === 'me' ? meSheet() : '');
     // 点了开房/加入、第一份状态还没到就断了：也要提示正在重连，不然像没反应（dir3 12）
     if (S.screen === 'room' && S.conn && S.status !== 'open') html += `<div class="netbar" role="status">${esc(S.status !== 'connecting' ? t('err_noRoom') : S.conn.retrying ? t('reconnecting') : t('connecting'))}</div>`;
   } else {
@@ -1098,6 +1231,7 @@ function render() {
     html = tableView() + fitHint();
     if (v.stage !== 'lobby' && phonePortrait() && !S.keepPortrait) html += rotateSheet();
     else if (S.overlay === 'rename') html += renameSheet();
+    else if (S.overlay === 'avatar' && !S.watch) html += avatarSheet();
     else if (S.overlay === 'me' && S.user) html += meSheet();
     else if (S.overlay === 'tut') html += tutSheet();
     else if (S.overlay === 'rules') html += rulesSheet();
@@ -1120,6 +1254,10 @@ function render() {
   playPending();
   placeHint();
   tick();
+  const tv = S.screen === 'home' ? null : S.view;
+  const autoPlay = syncHand(tv, S.watch); // 吃碰高亮、预打（handplay.ts）
+  syncCue(tv, S.watch, autoPlay); // 轮到你提示（turncue.ts）
+  placeChat();
 }
 
 /** 对家那一排（名牌 + 牌背 + 亮牌）放不下时把牌背叠起来，不让它往左压到房间信息、往右压到图标 */
@@ -1182,6 +1320,7 @@ function connect(room: string, watch: boolean) {
   if (S.overlay === 'chat' || S.overlay === 'seats' || S.overlay === 'dice') S.overlay = '';
   lastDiscKind = -1;
   const name = store('mj-name');
+  S.avSent = '\u0000'; // 新连接：头像要重新报
   S.conn = new Conn(room, (): Record<string, string> => (watch ? { watch: '1' } : { pid, name: store('mj-name') || name }), onMsg, (st) => {
     S.status = st;
     if (st === 'open' && !S.watch) {
@@ -1220,6 +1359,8 @@ function onMsg(m: any) {
       }
     }
     S.view = m;
+    // 入座后把我选的头像报给房间（每条连接报一次；服务器拒了也不反复发）
+    syncAv();
     if (Array.isArray(m.models)) S.models = m.models;
     const g = m.game;
     // 新手：第一次进房间弹一下教程（没勾「下次不再显示」的话，每次打开网页进房间都会弹）
@@ -1241,10 +1382,11 @@ function onMsg(m: any) {
       if (S.diceKey !== key) {
         S.diceKey = key;
         // 不再弹掷骰窗口挡着（老大：点了下一局就直接开打），只在牌桌中间闪一下骰子
-        if (sawSwitch || fresh) { setTimeout(() => diceFlash(g), 60); preloadVoices(); }
+        if (sawSwitch || fresh) { setTimeout(() => diceFlash(g), 60); preloadVoices(); wildIntro(m, (id) => T(id, 'nod')); }
       }
     }
     if (g) noteEvents(m);
+    wildTipEnd(m);
     if (S.overlay === 'dice' && (!g || m.stage !== 'playing')) S.overlay = '';
     if (S.overlay === 'seats' && m.stage === 'playing') S.overlay = '';
     if (g) {
@@ -1293,7 +1435,7 @@ function onMsg(m: any) {
     if (m.msg === 'nameSame') S.overlay = ''; else S.renErr = renErrText(m.msg);
     render();
   } else if (m.t === 'err') {
-    toast(errText(m.msg));
+    toast(m.msg === 'wildBan' ? wildBanText() : errText(m.msg));
     // 打牌被拒（比如刚好超时）：手里先藏起来的那张放回来
     document.querySelectorAll('.hand .t.going').forEach((x) => x.classList.remove('going'));
     if (m.code === 'noroom' || m.code === 'full' || m.msg === 'left') {
@@ -1338,6 +1480,7 @@ const link = (watch: boolean) => `${location.origin}/?room=${S.view.code}${watch
 function discard(id: number) {
   // 断线发不出去：牌留在手里、照样能点，只提示在重连（dir3 07）
   if (!send({ t: 'act', a: { type: 'discard', tile: id } })) return;
+  noteDiscard();
   S.sel = -1;
   // 手里那张立刻收起来，不等服务器回话（不重画整页，免得一抖）
   const el = $(`.hand .t[data-id="${id}"]`);
@@ -1357,6 +1500,9 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     if (r.user) {
       acctGen++; S.hist = null;
       S.user = r.user; S.overlay = ''; S.acctErr = '';
+      // 当游客时选过内置头像、账号里还没有：带进账号（先选头像再注册的不会被打回自动）
+      const local = store('mj-av') ?? '';
+      if (!r.user.av && avPreset(local)) void authApi('avatar', { av: local }).then((x) => { if (x.user && S.user?.name === x.user.name) { S.user = x.user; render(); } });
       for (const id of ['an', 'ap']) { const i = $<HTMLInputElement>('#' + id); if (i) i.value = ''; }
     } else S.acctErr = authErr(r);
     render();
@@ -1392,6 +1538,8 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     ensureName();
     connect(c, false);
   },
+  avatarOpen() { S.overlay = 'avatar'; S.emoteAt = -1; render(); },
+  avatarSet(el) { void setMyAv(el.dataset.v ?? ''); },
   renameOpen(el) {
     // 登录用户改账号名：在「我的战绩」里
     if (S.user) { ACTS.me(el); S.renOpen = true; render(); $<HTMLInputElement>('#rn2')?.focus(); return; }
@@ -1477,6 +1625,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   leave() {
     if (S.view?.stage === 'playing' && !S.watch && !confirm(t('leaveConfirm'))) return;
     document.querySelectorAll('.bubble').forEach((b) => b.remove()); // 别把桌上的气泡带回首页
+    closeQr();
     if (!S.watch) send({ t: 'leave' });
     S.conn?.close();
     S.conn = null;
@@ -1500,6 +1649,8 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   },
   copyInvite() { copy(link(false)); },
   copyWatch() { copy(link(true)); },
+  qrToggle() { toggleQr(); render(); },
+  refresh() { void refreshNow(); },
   start() { send({ t: 'start' }); },
   next() { send({ t: 'next' }); },
   skipDice() { S.overlay = ''; clearTimeout(diceTimer); render(); },
@@ -1526,13 +1677,13 @@ function canDiscard(id: number): string | null {
   const g = S.view?.game;
   if (!g || S.watch) return 'notYourTurn';
   if (!(g.phase === 'play' && g.turn === S.view.me && g.legal)) return 'notYourTurn';
-  if (!g.legal.discard.includes(id)) return 'chiBan';
+  if (!g.legal.discard.includes(id)) return isWildBan(g, id) ? 'wildBan' : 'chiBan';
   return null;
 }
 function tryDiscard(id: number, el?: HTMLElement | null): boolean {
   const err = canDiscard(id);
   if (err) {
-    toast(errText(err));
+    toast(err === 'wildBan' ? wildBanText() : errText(err));
     el?.classList.remove('shake'); void el?.offsetWidth; el?.classList.add('shake');
     return false;
   }
@@ -1540,6 +1691,8 @@ function tryDiscard(id: number, el?: HTMLElement | null): boolean {
   return true;
 }
 function selectTile(id: number) {
+  // 得（赖子）不能打：点它也不选中，抖一下提示（RULES.md 1）
+  if (isWildBan(S.view?.game, id)) { tryDiscard(id, $(`.hand .t[data-id="${id}"]`)); return; }
   S.sel = S.sel === id ? -1 : id;
   render();
 }
@@ -1547,7 +1700,10 @@ function selectTile(id: number) {
 let lastTap = { id: -1, at: 0, key: '' };
 /** 两下点击要在同一个牌局时刻（同一局、同一步、轮到同一人）才算双击：别人回合点的一下不能和自己回合的一下凑成双击（dir3 08） */
 const tapKey = () => { const g = S.view?.game; return g ? `${S.view.handNo}:${g.seq}:${g.phase}:${g.turn}` : ''; };
-interface Drag { id: number; x0: number; y0: number; el: HTMLElement; ghost: HTMLElement | null; th: number; over: boolean; pointer: number; vy: number; lt: number; ly: number }
+interface Drag { id: number; x0: number; y0: number; el: HTMLElement; ghost: HTMLElement | null; th: number; over: boolean; pointer: number; vy: number; lt: number; ly: number; long?: boolean }
+/** 长按 0.5 秒、手指不动：没轮到自己时设成预打（handplay.ts） */
+let lpTimer = 0;
+const LONG_PRESS = 500;
 let drag: Drag | null = null;
 const DRAG_START = 8;
 
@@ -1582,6 +1738,9 @@ document.addEventListener('pointerdown', (e) => {
   if (!el || S.watch || !S.view?.game || e.button > 0) return;
   e.preventDefault();
   drag = { id: Number(el.dataset.id), x0: e.clientX, y0: e.clientY, el, ghost: null, th: el.getBoundingClientRect().height, over: false, pointer: e.pointerId, vy: 0, lt: e.timeStamp, ly: e.clientY };
+  clearTimeout(lpTimer);
+  const d0 = drag;
+  lpTimer = window.setTimeout(() => { if (drag === d0 && !d0.ghost && longPressTile(d0.id)) d0.long = true; }, LONG_PRESS);
 });
 document.addEventListener('pointermove', (e) => {
   const d = drag;
@@ -1591,6 +1750,8 @@ document.addEventListener('pointermove', (e) => {
   const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
   if (!d.ghost) {
     if (Math.hypot(dx, dy) < DRAG_START) return;
+    clearTimeout(lpTimer);
+    if (d.long) return; // 已经长按设了预打：再动也不拖
     const r = d.el.getBoundingClientRect();
     const gh = d.el.cloneNode(true) as HTMLElement;
     gh.className = 't ghost';
@@ -1616,8 +1777,10 @@ document.addEventListener('pointermove', (e) => {
 function pointerUp(e: PointerEvent) {
   const d = drag;
   if (!d || e.pointerId !== d.pointer) return;
+  clearTimeout(lpTimer);
+  if (d.long) { endDrag(); lastTap = { id: -1, at: 0, key: '' }; return; }
   if (d.ghost) {
-    const over = e.type === 'pointerup' && overDrop(d, e.clientX, e.clientY);
+    let over = e.type === 'pointerup' && overDrop(d, e.clientX, e.clientY);
     const gh = d.ghost;
     d.ghost = null;
     endDrag();
@@ -1634,6 +1797,8 @@ function pointerUp(e: PointerEvent) {
       discard(d.id);
       return;
     }
+    // 没轮到自己时拖出去松手：设成下轮必打（预打），不打
+    if (over && canDiscard(d.id) === 'notYourTurn' && dropTile(d.id)) over = false;
     if (over) tryDiscard(d.id, $(`.hand .t[data-id="${d.id}"]`));
     // 没过阈值或不能打：牌弹回原位
     document.body.appendChild(gh);
@@ -1644,6 +1809,8 @@ function pointerUp(e: PointerEvent) {
   }
   endDrag();
   if (e.type !== 'pointerup') return;
+  // 吃碰阶段直接点手里的牌选吃法（handplay.ts）
+  if (claimTap(d.id)) { lastTap = { id: -1, at: 0, key: '' }; return; }
   const now = performance.now();
   if (lastTap.id === d.id && now - lastTap.at < 350 && lastTap.key === tapKey()) {
     lastTap = { id: -1, at: 0, key: '' };
@@ -1656,6 +1823,7 @@ function pointerUp(e: PointerEvent) {
   selectTile(d.id);
 }
 function cancelDrag() {
+  clearTimeout(lpTimer);
   const d = drag;
   if (!d) return;
   const gh = d.ghost;
@@ -1760,12 +1928,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) S.co
 addEventListener('online', () => S.conn?.kick());
 
 // ---------- 启动 ----------
+initHand({
+  discard(id) { const el = $(`.hand .t[data-id="${id}"]`); if (el) noteFly(el.getBoundingClientRect()); discard(id); },
+  chi(pair) { S.chiOpen = false; send({ t: 'act', a: { type: 'chi', tiles: pair } }); },
+  toast,
+});
 setLang(detectLang());
+initStats({ view: () => S.view, watch: () => !!S.watch, loggedIn: () => !!S.user }); // 隐藏的访问统计（src/client/stats.ts）
+initPwa({ inGame: () => S.view?.stage === 'playing', hold: () => S.avBusy || S.overlay === 'avatar' || holdReload(S.view, { watch: S.watch, settleUntil: (S.holdSettle ?? 0) + 4000, now: Date.now() }), onNew: () => render() }); // 主屏幕应用自己更新（src/client/pwa.ts）；胡牌特效和结算页先看几秒再刷新
 document.title = t('title');
 {
   const q = new URLSearchParams(location.search);
   const room = q.get('room') ?? '';
   if (/^[1-9]\d{4}$/.test(room) && q.get('watch') === '1') connect(room, true);
-  else if (/^[1-9]\d{4}$/.test(room)) { ensureName(); connect(room, false); }
+  else if (/^[1-9]\d{4}$/.test(room)) { ensureName(); connect(room, false); void refreshMe().then(render); }
   else { render(); void refreshMe().then(() => { if (S.screen === 'home') render(); }); }
 }

@@ -42,7 +42,7 @@ describe('账号', () => {
     const { s, tick } = store();
     const r = await s.register('Tester', 'secret1', 'ip');
     if (!r.ok) throw new Error(r.err);
-    expect(r.user).toEqual({ name: 'Tester', score: 0, games: 0, wins: 0, zimo: 0, best: 0 });
+    expect(r.user).toEqual({ name: 'Tester', score: 0, games: 0, wins: 0, zimo: 0, best: 0, bestStreak: 0, av: '' });
     expect(await s.session(r.token)).toEqual({ uid: 1, name: 'Tester', key: expect.stringMatching(/^[0-9a-f]{64}$/) });
     const l = await s.login('TESTER', 'secret1', 'ip');
     if (!l.ok) throw new Error(l.err);
@@ -110,7 +110,7 @@ describe('账号', () => {
     s.record([rec(1, 'g1', { won: true, zimo: true, net: 120, points: 130 })]);
     s.record([rec(1, 'g2', { won: true, net: 40, points: 60, tiles: 13 })]);
     s.record([rec(1, 'g3'), rec(99, 'g3')]);
-    expect(s.me(1)).toEqual({ name: 'Tester', score: 155, games: 3, wins: 2, zimo: 1, best: 130 });
+    expect(s.me(1)).toEqual({ name: 'Tester', score: 155, games: 3, wins: 2, zimo: 1, best: 130, bestStreak: 0, av: '' });
     for (let i = 4; i <= 25; i++) s.record([rec(1, 'g' + i, { room: String(10000 + i) })]);
     const p1 = s.history(1, 1);
     expect(p1.total).toBe(25);

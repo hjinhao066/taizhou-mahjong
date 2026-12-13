@@ -25,7 +25,7 @@ export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, 
     nw ? { title: 'No Wilds at this table', body: `<p>The host turned Wilds off: no tile is flipped, and <b>every tile stands only for itself</b>.</p>${row([M(3), M(4), M(5)])}
       <p class="tut-note">The scoring items tied to Wilds don't count here either.</p>` }
     : { title: 'The Wild (De)', body: `<p>At the start one tile is flipped. The other 3 copies of it become <b>Wild</b>: each one can stand in for <b>any tile</b>. This hand's Wild is shown at the top left.</p>${wild}
-      <p class="tut-note">Say this hand's Wild is the 8 Dots: 3 + Wild + 5 Characters, and the Wild plays as the 4. Nobody can claim a Wild someone discards.</p>` },
+      <p class="tut-note">Say this hand's Wild is the 8 Dots: 3 + Wild + 5 Characters, and the Wild plays as the 4. Wilds can't be discarded (unless they're all you have left).</p>` },
     { title: 'White Dragon = Flower', body: `<p>Draw a <b>White Dragon</b> and it is laid out automatically and replaced. Every flower adds points and doubles your score.</p>${flower}
       ${nw ? '' : '<p class="tut-note">If the Wild happens to be the White Dragon, the Red Dragon is the flower instead.</p>'}` },
     { title: 'Chow, Pung, Kong', body: `<ul><li><b>Chow</b>: take the tile the player on your left just discarded to make a run (number tiles only).</li>
@@ -46,7 +46,7 @@ export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, 
     nw ? { title: '这桌没有得（无赖子）', body: `<p>房主选了无赖子：不翻得（赖子），<b>每张牌只当它自己用</b>。</p>${row([M(3), M(4), M(5)])}
       <p class="tut-note">跟得（赖子）有关的番和胡这桌也都不算。</p>` }
     : { title: '得 = 赖子（万能牌）', body: `<p>开局翻一张牌，跟它一样的另外 3 张就是「<b>得</b>」，也叫<b>赖子</b>：能当<b>任何一张牌</b>用。这局的得显示在左上角。</p>${wild}
-      <p class="tut-note">比如这局的得是八筒：三万 + 得 + 五万，得就当四万用。别人打出来的得不能吃、碰、胡。</p>` },
+      <p class="tut-note">比如这局的得是八筒：三万 + 得 + 五万，得就当四万用。得不能打出去（只剩得的时候除外）。</p>` },
     { title: '白板 = 花', body: `<p>摸到<b>白板</b>会自动亮出来、再补一张。每张白板都加分，还翻一倍。</p>${flower}
       ${nw ? '' : '<p class="tut-note">如果这局的得（赖子）正好是白板，就改成红中当花。</p>'}` },
     { title: '吃、碰、杠', body: `<ul><li><b>吃</b>：只能吃上家刚打的牌，凑成顺子（字牌不能吃）。</li>

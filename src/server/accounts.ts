@@ -42,7 +42,19 @@ export function reservedName(name: string, strict = true): boolean {
   return strict && RESERVED_PARTS.some((p) => raw.includes(p));
 }
 
-export interface PublicUser { name: string; score: number; games: number; wins: number; zimo: number; best: number }
+export interface PublicUser { name: string; score: number; games: number; wins: number; zimo: number; best: number; /** 最高连庄（RULES.md 5.6） */ bestStreak: number; av: string }
+/** 头像（老大 12-13）：p1–p28 是内置头像，u<uid>v<版本> 是自己上传的；空 = 按名字自动配 */
+export const AV_PRESETS = 28;
+export const AV_RE = /^(?:p([1-9]|1\d|2[0-8])|u([1-9]\d{0,8})v([1-9]\d{0,5}))$/;
+export const AV_MAX_BYTES = 40_000;
+export const AV_PER_DAY = 5;
+/** 上传的图只收 JPEG、WebP（前端先缩成 128px 的 JPEG 再传；iPad Safari 的画布存不了 WebP），看文件头，不信 Content-Type */
+export function isWebp(b: Uint8Array): boolean {
+  const s = (i: number, n: number) => String.fromCharCode(...b.subarray(i, i + n));
+  return b.length >= 16 && s(0, 4) === 'RIFF' && s(8, 4) === 'WEBP';
+}
+export const isJpeg = (b: Uint8Array) => b.length >= 16 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+export const imageType = (b: Uint8Array) => (isJpeg(b) ? 'image/jpeg' : isWebp(b) ? 'image/webp' : '');
 /** 同桌：登录用户带 uid（存库用，读战绩时换成他现在的名字，不发给前端） */
 export interface Mate { name: string; bot: boolean; wind: number; uid?: number }
 /** 一局里一个登录用户的记录（房间在结算时发过来） */
@@ -52,10 +64,12 @@ export interface PlayRecord {
   key?: string;
   /** 这局坐哪家：0 东 1 南 2 西 3 北（东就是庄） */
   wind: number; won: boolean; zimo: boolean; net: number; points: number; mates: Mate[];
+  /** 这局我坐庄胡、连到了几庄（不是就 0） */
+  streak?: number;
 }
-export interface HistoryItem { at: number; room: string; tiles: number; wilds: boolean; wind: number; dealer: boolean; won: boolean; zimo: boolean; net: number; points: number; mates: Mate[] }
+export interface HistoryItem { at: number; room: string; tiles: number; wilds: boolean; wind: number; dealer: boolean; won: boolean; zimo: boolean; net: number; points: number; mates: Mate[]; streak: number }
 
-export type AuthErr = 'nameLen' | 'nameChars' | 'nameReserved' | 'nameTaken' | 'pwLen' | 'badLogin' | 'locked' | 'badOld' | 'noSession' | 'regLimit' | 'renameLimit';
+export type AuthErr = 'nameLen' | 'nameChars' | 'nameReserved' | 'nameTaken' | 'pwLen' | 'badLogin' | 'locked' | 'badOld' | 'noSession' | 'regLimit' | 'renameLimit' | 'badAvatar' | 'avatarLimit';
 export type AuthResult = { ok: true; user: PublicUser; token: string } | { ok: false; err: AuthErr; retryAfter?: number };
 
 const enc = new TextEncoder();
@@ -110,11 +124,18 @@ export class AccountStore {
     sql.exec(`DROP INDEX IF EXISTS history_uid`);
     // 无赖子版（RULES.md 7）加的列：线上旧表补上，已有的记录都是有得局
     try { sql.exec(`ALTER TABLE history ADD COLUMN wilds INTEGER NOT NULL DEFAULT 1`); } catch { /* 已经有这列 */ }
+    // 连庄（RULES.md 5.6）加的列：旧记录都按 0
+    try { sql.exec(`ALTER TABLE history ADD COLUMN streak INTEGER NOT NULL DEFAULT 0`); } catch { /* 已经有这列 */ }
+    try { sql.exec(`ALTER TABLE users ADD COLUMN best_streak INTEGER NOT NULL DEFAULT 0`); } catch { /* 已经有这列 */ }
+    // 头像（老大 12-13）：选的哪个、上传的图和版本号（版本号进图片地址，换图后浏览器不读旧缓存）
+    for (const col of [`av TEXT NOT NULL DEFAULT ''`, `img BLOB`, `imgv INTEGER NOT NULL DEFAULT 0`]) {
+      try { sql.exec(`ALTER TABLE users ADD COLUMN ${col}`); } catch { /* 已经有这列 */ }
+    }
   }
 
   private row(q: string, ...b: unknown[]) { return this.sql.exec(q, ...b).toArray()[0] as Record<string, any> | undefined; }
   private pub(u: Record<string, any>): PublicUser {
-    return { name: u.name, score: Number(u.score), games: Number(u.games), wins: Number(u.wins), zimo: Number(u.zimo), best: Number(u.best) };
+    return { name: u.name, score: Number(u.score), games: Number(u.games), wins: Number(u.wins), zimo: Number(u.zimo), best: Number(u.best), bestStreak: Number(u.best_streak ?? 0), av: String(u.av ?? '') };
   }
 
   // ---------- 限速：同一个用户名或同一个 IP 连续错 5 次，锁 10 分钟 ----------
@@ -237,6 +258,41 @@ export class AccountStore {
     return { ok: true, user: this.pub(u), token: String(token) };
   }
 
+  /** 选头像：内置的随便换；上传的只能选自己那张、当前版本；空 = 回到自动 */
+  async setAvatarByToken(token: unknown, avRaw: unknown): Promise<AuthResult> {
+    const s = await this.session(token);
+    if (!s) return { ok: false, err: 'noSession' };
+    if (typeof avRaw !== 'string') return { ok: false, err: 'badAvatar' };
+    const av = avRaw;
+    const m = AV_RE.exec(av);
+    const u0 = this.row('SELECT imgv FROM users WHERE id = ?', s.uid);
+    if (av && (!m || (m[2] && (Number(m[2]) !== s.uid || Number(m[3]) !== Number(u0?.imgv ?? 0))))) return { ok: false, err: 'badAvatar' };
+    this.sql.exec('UPDATE users SET av = ? WHERE id = ?', av, s.uid);
+    return { ok: true, user: this.pub(this.row('SELECT * FROM users WHERE id = ?', s.uid)!), token: String(token) };
+  }
+
+  /** 上传头像：JPEG 或 WebP、不超过 AV_MAX_BYTES；一天最多 AV_PER_DAY 次；传完就换成这张 */
+  async uploadAvatarByToken(token: unknown, bytes: Uint8Array): Promise<AuthResult> {
+    const s = await this.session(token);
+    if (!s) return { ok: false, err: 'noSession' };
+    if (bytes.length > AV_MAX_BYTES || !imageType(bytes)) return { ok: false, err: 'badAvatar' };
+    const rk = 'av:' + s.uid;
+    const left = this.lockedFor(rk);
+    if (left) return { ok: false, err: 'avatarLimit', retryAfter: Math.ceil(left / 1000) };
+    const DAY = 24 * 3600 * 1000;
+    this.fail(rk, AV_PER_DAY, DAY, DAY);
+    const v = Number(this.row('SELECT imgv FROM users WHERE id = ?', s.uid)?.imgv ?? 0) + 1;
+    this.sql.exec('UPDATE users SET img = ?, imgv = ?, av = ? WHERE id = ?', bytes, v, `u${s.uid}v${v}`, s.uid);
+    return { ok: true, user: this.pub(this.row('SELECT * FROM users WHERE id = ?', s.uid)!), token: String(token) };
+  }
+
+  /** 上传的头像图（给 /api/av/<uid> 用） */
+  avatarImage(uid: number): { img: Uint8Array<ArrayBuffer>; v: number } | null {
+    const r = this.row('SELECT img, imgv FROM users WHERE id = ?', uid);
+    if (!r?.img) return null;
+    return { img: new Uint8Array(r.img as ArrayBuffer) as Uint8Array<ArrayBuffer>, v: Number(r.imgv) };
+  }
+
   me(uid: number): PublicUser | null {
     const u = this.row('SELECT * FROM users WHERE id = ?', uid);
     return u ? this.pub(u) : null;
@@ -254,7 +310,7 @@ export class AccountStore {
     const show = (m: Mate): Mate => ({ name: (m.uid !== undefined && names.get(m.uid)) || m.name, bot: m.bot, wind: m.wind });
     const items = rows.map((r: Record<string, any>, i: number) => ({
       at: Number(r.at), room: String(r.room), tiles: Number(r.tiles), wilds: r.wilds === undefined || r.wilds === null ? true : !!Number(r.wilds), wind: Number(r.wind), dealer: Number(r.wind) === 0,
-      won: !!Number(r.won), zimo: !!Number(r.zimo), net: Number(r.net), points: Number(r.points), mates: mates[i].map(show),
+      won: !!Number(r.won), zimo: !!Number(r.zimo), net: Number(r.net), points: Number(r.points), mates: mates[i].map(show), streak: Number(r.streak ?? 0),
     }));
     return { items, total, page: p, pages };
   }
@@ -266,8 +322,10 @@ export class AccountStore {
       // 入座后退出了、或者改了密码（旧会话全删）：这条连接不再代表本人，不记（dir2b F8）
       if (r.key && !this.row('SELECT uid FROM sessions WHERE token = ? AND uid = ? AND expires > ?', r.key, r.uid, this.now())) continue;
       if (this.row('SELECT id FROM history WHERE uid = ? AND gid = ?', r.uid, r.gid)) continue;
-      this.sql.exec('INSERT INTO history (uid, gid, at, room, tiles, wilds, wind, won, zimo, net, points, mates) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        r.uid, r.gid, r.at, r.room, r.tiles, r.wilds === false ? 0 : 1, r.wind, r.won ? 1 : 0, r.zimo ? 1 : 0, r.net, r.points, JSON.stringify(r.mates.slice(0, 3)));
+      const streak = typeof r.streak === 'number' && Number.isFinite(r.streak) && r.streak > 0 ? Math.min(999, Math.floor(r.streak)) : 0;
+      this.sql.exec('INSERT INTO history (uid, gid, at, room, tiles, wilds, wind, won, zimo, net, points, mates, streak) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        r.uid, r.gid, r.at, r.room, r.tiles, r.wilds === false ? 0 : 1, r.wind, r.won ? 1 : 0, r.zimo ? 1 : 0, r.net, r.points, JSON.stringify(r.mates.slice(0, 3)), streak);
+      if (streak) this.sql.exec('UPDATE users SET best_streak = MAX(best_streak, ?) WHERE id = ?', streak, r.uid);
       this.sql.exec('UPDATE users SET score = score + ?, games = games + 1, wins = wins + ?, zimo = zimo + ?, best = MAX(best, ?) WHERE id = ?',
         r.net, r.won ? 1 : 0, r.zimo ? 1 : 0, r.won ? r.points : 0, r.uid);
     }

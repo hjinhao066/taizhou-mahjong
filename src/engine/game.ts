@@ -217,6 +217,8 @@ export function legal(g: Game, seat: number): Legal {
     const pl = g.p[seat];
     let ds = pl.hand.filter((t) => kindOf(t) !== pl.chiBan);
     if (!ds.length) ds = pl.hand.slice();
+    // 得（赖子）默认不能打；能打的牌全是得时才放行（RULES.md 1）
+    if (!g.rules.canDiscardWild && g.deKind >= 0) { const nw = ds.filter((t) => kindOf(t) !== g.deKind); if (nw.length) ds = nw; }
     L.discard = ds;
     L.hu = (g.drawn >= 0 || g.firstTurn) && canHuWith(g, seat, null);
     if (g.wall.length > g.rules.reserveTiles) {
@@ -278,7 +280,7 @@ export function act(g: Game, seat: number, a: Action): string | null {
 
 function doDiscard(g: Game, seat: number, tile: number): string | null {
   const pl = g.p[seat];
-  if (!legal(g, seat).discard.includes(tile)) return pl.hand.includes(tile) ? 'chiBan' : 'noTile';
+  if (!legal(g, seat).discard.includes(tile)) return !pl.hand.includes(tile) ? 'noTile' : kindOf(tile) === g.deKind ? 'wildBan' : 'chiBan';
   removeTiles(pl.hand, [tile]);
   pl.discards.push(tile);
   pl.chiBan = -1;

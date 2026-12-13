@@ -1,6 +1,7 @@
 // Cloudflare Worker 入口 + Durable Object（一个 DO 分片装很多桌，WebSocket Hibernation）+ 全局花费闸
+import { adminApi, visitApi, type StatsEnv } from './stats';
 import { DurableObject } from 'cloudflare:workers';
-import { AccountStore, type AuthResult, type PlayRecord, SESSION_DAYS } from './accounts';
+import { AV_MAX_BYTES, AccountStore, imageType, type AuthResult, type PlayRecord, SESSION_DAYS } from './accounts';
 import { MAX_NAME, PassGate, Room, cleanName, type Acct, type ClientMsg, type ModelEntry, type RoomData, type RoomIO, type ThinkReq, type ThinkRes } from './room';
 import { cryptoRandom } from '../engine/tiles';
 import { DEFAULT_RULES, DEFAULT_TIMING, type TimingConfig } from '../engine/config';
@@ -9,7 +10,7 @@ import { callModel, hasKey, type Keys } from './ai/providers';
 import { parseReply, personaPrompt, systemPrompt } from './ai/prompt';
 import { PERSONA_PROMPTS } from './ai/prompts.gen';
 
-export interface Env extends Keys {
+export interface Env extends Keys, StatsEnv {
   SHARD: DurableObjectNamespace<Shard>;
   BUDGET: DurableObjectNamespace<Budget>;
   ACCOUNTS: DurableObjectNamespace<Accounts>;
@@ -52,8 +53,18 @@ async function authApi(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ err: 'notFound' }, 404);
   }
   if (req.method !== 'POST') return json({ err: 'method' }, 405);
-  // 只收本站页面发的 JSON（跨站表单带不了 Origin 也设不了 Content-Type）
   const origin = req.headers.get('Origin');
+  // 上传头像：本站页面发的 JPEG/WebP 原始字节（前端先缩成 128px）；文件头在账号库里再验一遍
+  if (op === 'avatarImg') {
+    if (!origin || origin !== url.origin || !/^image\/(jpeg|webp)$/.test(req.headers.get('Content-Type') ?? '')) return json({ err: 'origin' }, 403);
+    const len = Number(req.headers.get('Content-Length') ?? '0');
+    if (len > AV_MAX_BYTES) return json({ err: 'badAvatar' }, 413);
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (buf.length > AV_MAX_BYTES) return json({ err: 'badAvatar' }, 413);
+    const r = await acc.uploadAvatarByToken(token, buf);
+    return r.ok ? json({ user: r.user }) : json({ err: r.err, retryAfter: r.retryAfter }, r.err === 'avatarLimit' ? 429 : r.err === 'noSession' ? 401 : 400);
+  }
+  // 只收本站页面发的 JSON（跨站表单带不了 Origin 也设不了 Content-Type）
   if (!origin || origin !== url.origin || !(req.headers.get('Content-Type') ?? '').includes('application/json')) return json({ err: 'origin' }, 403);
   const text = await req.text();
   if (text.length > 1000) return json({ err: 'tooBig' }, 413);
@@ -73,6 +84,10 @@ async function authApi(req: Request, env: Env, url: URL): Promise<Response> {
       const r = await acc.renameByToken(token, b.name, ip);
       return r.ok ? json({ user: r.user }) : json({ err: r.err, retryAfter: r.retryAfter }, r.err === 'renameLimit' ? 429 : r.err === 'noSession' ? 401 : 400);
     }
+    case 'avatar': {
+      const r = await acc.setAvatarByToken(token, b.av);
+      return r.ok ? json({ user: r.user }) : json({ err: r.err }, r.err === 'noSession' ? 401 : 400);
+    }
     case 'guestname': {
       // 游客在首页改名：只校验（和房间里改名同一套规则），不存东西；名字存在浏览器里
       const raw = typeof b.name === 'string' ? b.name : '';
@@ -86,6 +101,18 @@ async function authApi(req: Request, env: Env, url: URL): Promise<Response> {
 const PID_RE = /^[A-Za-z0-9_-]{16,40}$/;
 const shardCount = (env: Env) => Math.max(1, Math.min(64, Number(env.SHARDS ?? '1') || 1));
 const shardOfCode = (code: string, n: number) => Number(code) % n;
+
+/** 前端资源构建号：资源和 Worker 一起部署，同一个实例里不会变，读到一次就记住 */
+let assetBuildCache: string | null = null;
+async function assetBuild(env: Env, origin: string): Promise<string | null> {
+  if (assetBuildCache) return assetBuildCache;
+  try {
+    const r = await env.ASSETS.fetch(new Request(origin + '/version.json'));
+    const b = r.ok ? ((await r.json()) as { build?: unknown }).build : null;
+    if (typeof b === 'string' && b) assetBuildCache = b;
+  } catch { /* 读不到就不给，前端只比 VERSION */ }
+  return assetBuildCache;
+}
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -114,8 +141,20 @@ export default {
       return stub.fetch(new Request(fwd.toString(), req));
     }
     if (url.pathname.startsWith('/api/auth/')) return authApi(req, env, url);
+    // 隐藏的访问统计（src/server/stats.ts）：页面每 5 分钟发一拍；/admin/stats 只有管理口令能看
+    if (url.pathname === '/api/visit') return visitApi(req, env, url, async () => { const tk = tokenOf(req); const w = tk ? await accounts(env).session(tk) : null; return w ? { uid: w.uid, name: w.name } : null; });
+    if (url.pathname.startsWith('/admin/')) return adminApi(req, env, url);
+    // 上传的头像图：地址带版本号（?v=），换图就是新地址，所以可以长缓存
+    const avm = /^\/api\/av\/([1-9]\d{0,8})$/.exec(url.pathname);
+    if (avm && req.method === 'GET') {
+      const r = await accounts(env).avatarImage(Number(avm[1]));
+      if (!r) return new Response('not found', { status: 404 });
+      const fresh = url.searchParams.get('v') === String(r.v);
+      return new Response(r.img, { headers: { 'Content-Type': imageType(r.img) || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': fresh ? 'public, max-age=31536000, immutable' : 'no-store' } });
+    }
     if (url.pathname === '/api/health') {
-      return Response.json({ ok: true, version: env.VERSION ?? 'dev', shards: shardCount(env) });
+      // build：这次部署的前端资源构建号（public/version.json），主屏幕应用拿它判断要不要刷新（src/client/pwa.ts）
+      return Response.json({ ok: true, version: env.VERSION ?? 'dev', build: await assetBuild(env, url.origin), shards: shardCount(env) });
     }
     if (url.pathname === '/api/stats') {
       const n = shardCount(env);
@@ -146,6 +185,9 @@ export class Accounts extends DurableObject<Env> {
   async historyByToken(token: string, page: number) { const s = await this.store.session(token); return s ? this.store.history(s.uid, page) : null; }
   record(recs: PlayRecord[]) { this.store.record(recs); }
   renameByToken(token: string, name: unknown, ip: string) { return this.store.renameByToken(token, name, ip); }
+  setAvatarByToken(token: string, av: unknown) { return this.store.setAvatarByToken(token, av); }
+  uploadAvatarByToken(token: string, bytes: Uint8Array) { return this.store.uploadAvatarByToken(token, bytes); }
+  avatarImage(uid: number) { return this.store.avatarImage(uid); }
   nameOf(uid: number) { return this.store.me(uid)?.name ?? null; }
 }
 
@@ -489,7 +531,7 @@ function timingSafeEqual(a: string, b: string): boolean {
 }
 
 /** 入口校验：只放行认识的字段和类型 */
-function sanitize(m: any): ClientMsg {
+export function sanitize(m: any): ClientMsg {
   const int = (x: unknown, lo: number, hi: number) => (Number.isInteger(x) && (x as number) >= lo && (x as number) < hi ? (x as number) : -1);
   const str = (x: unknown, n: number) => (typeof x === 'string' ? x.slice(0, n) : '');
   switch (m.t) {
@@ -517,6 +559,7 @@ function sanitize(m: any): ClientMsg {
     case 'auto': return { t: 'auto' };
     case 'say': return { t: 'say', p: int(m.p, 0, 100) };
     case 'emote': return { t: 'emote', e: int(m.e, 0, 100), to: int(m.to, 0, 4) };
+    case 'avatar': return { t: 'avatar', v: str(m.v, 24) };
     case 'start': case 'next': case 'leave': return { t: m.t };
   }
   return { t: 'noop' } as any;

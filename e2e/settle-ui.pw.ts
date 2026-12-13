@@ -194,6 +194,12 @@ for (const lang of ['zh', 'en'] as const) {
     });
     expect(lift).toBeGreaterThanOrEqual(4);
 
+    // 1b. 牌点一列：没胡的人里只有西家手里有暗刻（333z），只有他那一格标「含暗刻」；胡家不标
+    const cp = page.locator('table.pay .cpung');
+    await expect(cp).toHaveCount(1);
+    await expect(cp).toHaveText(zh ? '含暗刻' : 'incl. concealed');
+    if (zh) await expect(page.locator('tr.st-row:has(.cpung) .st-nm')).toContainText('西');
+
     // 2. 胡家明细：番名能点
     const fan = page.locator('.sh-calc .kvr.go[data-v="fan-mixed"]');
     await expect(fan).toContainText(zh ? '混一色' : 'Half flush');

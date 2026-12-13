@@ -1,0 +1,35 @@
+/* 得（赖子）保护（RULES.md 1）：开局提示卡、手里的得高亮。build.mjs 接在 app.css 后面 */
+.wildtip { position: fixed; z-index: 60; left: 50%; top: calc(env(safe-area-inset-top) + var(--top, 52px) + 8px); transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+  width: min(440px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 10px 6px 10px 12px; border-radius: 14px;
+  background: var(--panel-solid, #FBF5E6); color: var(--panel-ink, #2B2014); box-shadow: 0 0 0 1px rgba(201, 151, 58, .7), 0 12px 30px rgba(0, 0, 0, .35); animation: wt-in .32s cubic-bezier(.2, .8, .3, 1.1) backwards; }
+/* 入场动画用 backwards 填充：结束后不再钉住 opacity，淡出和让位才生效 */
+.wildtip.out { opacity: 0; transform: translate(-50%, -8px); transition: opacity .25s, transform .25s; }
+.wt-tile .t { --w: 40px; margin: 0; }
+.wt-tile .t::before { display: none; }
+.wt-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.wt-body b { font: 700 16px/1.3 var(--font); }
+.wt-body > span { font-size: 13px; line-height: 1.35; color: var(--panel-ink-2, #5A4A32); }
+.wt-body > .wt-fl { font: 600 13px/1.35 var(--font); color: #9E2414; }
+.wt-off { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; color: var(--panel-ink-2, #5A4A32); cursor: pointer; }
+.wt-off input { width: 18px; height: 18px; margin: 0; accent-color: #9E2414; }
+.wt-x { flex: none; color: var(--panel-ink, #2B2014); }
+@media (prefers-color-scheme: dark) {
+  .wildtip { background: #1B2A22; color: #F7F3E8; box-shadow: 0 0 0 1px rgba(242, 199, 107, .55), 0 12px 30px rgba(0, 0, 0, .5); }
+  .wt-body > span, .wt-off { color: #CFE0D6; }
+  .wt-body > .wt-fl { color: #FFD27A; }
+  .wt-x { color: #F7F3E8; }
+}
+/* 碰、杠、胡的大字横幅（和连庄特效）出来时提示让位，不叠在一起 */
+html:has(.callout:not(.k-dice)) .wildtip, html:has(.streakfx) .wildtip { opacity: 0; pointer-events: none; transition: opacity .2s; }
+.wildtip { cursor: pointer; }
+.wildtip .wt-off { cursor: pointer; }
+@keyframes wt-in { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* 手里的得：金光闪三下、往上跳一下 */
+.de-flash .hand .t:has(> .de) { animation: de-glow .8s ease-in-out 3; z-index: 3; }
+@keyframes de-glow { 0%, 100% { filter: none; translate: 0 0; } 45% { filter: drop-shadow(0 0 6px rgba(255, 210, 90, .95)) drop-shadow(0 0 14px rgba(255, 170, 40, .8)); translate: 0 -8px; } }
+.set-check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; color: var(--panel-ink); cursor: pointer; }
+.set-check input { width: 20px; height: 20px; margin: 0; accent-color: #9E2414; }
+@media (prefers-reduced-motion: reduce) {
+  .wildtip { animation: none; }
+  .de-flash .hand .t:has(> .de) { animation: none; filter: drop-shadow(0 0 6px rgba(255, 210, 90, .95)); }
+}

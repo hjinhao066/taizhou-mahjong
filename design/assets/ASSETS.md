@@ -12,6 +12,26 @@
 | avatar-6.webp | 256×256 | 7.9 KB (q82) | 玩家/AI 头像（裁圆）：银发盘头改良旗袍奶奶 | 3D 风格化人物胸像、正面略侧、深石板蓝→墨绿渐变背景、人设见下表；统一风格词 premium stylized 3D game art / soft studio lighting + rim light / subtle bloom / city-fashion / NOT watercolor/painterly/photoreal / no text（选 a 稿） |
 | avatar-7.webp | 256×256 | 8.0 KB (q82) | 玩家/AI 头像（裁圆）：反戴棒球帽的大学生 | 3D 风格化人物胸像、正面略侧、深石板蓝→墨绿渐变背景、人设见下表；统一风格词 premium stylized 3D game art / soft studio lighting + rim light / subtle bloom / city-fashion / NOT watercolor/painterly/photoreal / no text（选 b 稿） |
 | avatar-8.webp | 256×256 | 11.3 KB (q82) | 玩家/AI 头像（裁圆）：系围裙的海鲜摊老板娘 | 3D 风格化人物胸像、正面略侧、深石板蓝→墨绿渐变背景、人设见下表；统一风格词 premium stylized 3D game art / soft studio lighting + rim light / subtle bloom / city-fashion / NOT watercolor/painterly/photoreal / no text（选 a 稿） |
+| avatar-9.webp（12-13 加） | 256×256 | 9.1 KB (q82) | 玩家可选头像（裁圆）：茶馆说书老先生（长衫、折扇） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-10.webp（12-13 加） | 256×256 | 6.8 KB (q82) | 玩家可选头像（裁圆）：短发干练女老板（西装、珍珠项链） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-11.webp（12-13 加） | 256×256 | 11.0 KB (q82) | 玩家可选头像（裁圆）：码头渔夫小伙（橙色工作马甲、背草帽） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-12.webp（12-13 加） | 256×256 | 10.5 KB (q82) | 玩家可选头像（裁圆）：双麻花辫女大学生（圆框眼镜） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-13.webp（12-13 加） | 256×256 | 12.1 KB (q82) | 玩家可选头像（裁圆）：光头笑面大叔（花衬衫、金链） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-14.webp（12-13 加） | 256×256 | 13.3 KB (q82) | 玩家可选头像（裁圆）：广场舞阿姨（红外套、舞扇） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-15.webp（12-13 加） | 256×256 | 8.0 KB (q82) | 玩家可选头像（裁圆）：出租车司机（鸭舌帽） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-16.webp（12-13 加） | 256×256 | 8.3 KB (q82) | 玩家可选头像（裁圆）：温柔女老师（米色围巾） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-17.webp（12-13 加） | 256×256 | 8.2 KB (q82) | 玩家可选头像（裁圆）：程序员小伙（连帽衫、挂耳机） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-18.webp（12-13 加） | 256×256 | 7.7 KB (q82) | 玩家可选头像（裁圆）：丸子头奶茶店店员（薄荷绿围裙） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-19.webp（12-13 加） | 256×256 | 6.8 KB (q82) | 玩家可选头像（裁圆）：白眉中山装老爷爷 | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-20.webp（12-13 加） | 256×256 | 11.2 KB (q82) | 玩家可选头像（裁圆）：时髦卷发奶奶（墨镜推在头上） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-21.webp（12-13 加） | 256×256 | 7.5 KB (q82) | 玩家可选头像（裁圆）：健身教练（运动背心、搭毛巾） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-22.webp（12-13 加） | 256×256 | 8.5 KB (q82) | 玩家可选头像（裁圆）：汉服姑娘（浅粉汉服、发簪） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-23.webp（12-13 加） | 256×256 | 7.3 KB (q82) | 玩家可选头像（裁圆）：厨师（白色高帽） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-24.webp（12-13 加） | 256×256 | 12.3 KB (q82) | 玩家可选头像（裁圆）：户外运动女生（头带、冲锋衣） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-25.webp（12-13 加） | 256×256 | 10.4 KB (q82) | 玩家可选头像（裁圆）：文艺青年（贝雷帽、络腮胡） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-26.webp（12-13 加） | 256×256 | 12.3 KB (q82) | 玩家可选头像（裁圆）：采茶阿婆（花头巾、竹茶篓） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-27.webp（12-13 加） | 256×256 | 8.7 KB (q82) | 玩家可选头像（裁圆）：中年老板（西装、端茶杯） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
+| avatar-28.webp（12-13 加） | 256×256 | 8.7 KB (q82) | 玩家可选头像（裁圆）：朋克女生（不对称短发挑染、皮夹克） | 同 avatar-1～8：以 avatar-1、avatar-2 为风格参照图出图；单号男、双号女 |
 | start-bg.webp（12-12 重做） | 1920×1080 | 155 KB (q80) | 开始页背景（横屏） | 暖金加翡翠、月洞窗格里挂灯笼、窗外湖上亭子和城市天际线、金边翡翠牌桌（桌面空）加奶油色扶手椅；樱花只在左上、左下角；左 40% 暗墙加云纹给字标留位；无字、无界面、无牌、无人。codex-cli 出图，原 1672×941，放大到 1920×1080。|
 | ~~start-bg.webp 旧版~~ | 1920×1080 | 123.3 KB (q78) | 开始页背景（横屏） | 明亮暖光的高级都市麻将馆一角、亮绿呢布+金色细线+浅木桌边、牌背朝上、无人物无文字、左侧（竖版为中上部）留干净区放标题；同一套 3D 风格词 |
 | start-bg-portrait.webp（12-12 重做） | 1080×1920 | 144 KB (q80) | 开始页背景（竖屏） | 同横图风格，上方 45% 暗而静，樱花在左上、右上角 |
@@ -31,4 +51,4 @@
 - 第一轮水彩国风稿（felt、wood、start-bg 椒江夜景、8 个水彩头像、emblem）：按美术方向调整整体作废，未压缩进本目录。
 - 第二轮暗色 3D 开始页、table-bg / table-bg-portrait：方向再调整（桌面改由矢量绘制）后取消，未生成或未导出。
 - felt.webp、wood.webp、emblem.webp：不再需要（Logo 由人工矢量制作）。
-- 风格参照只用文字风格关键词，提示词里未点名任何现有游戏，人物与图形均为原创。
+- 风格参照只用文字风格关键词（12-13 加的 20 个头像另以本目录 avatar-1、avatar-2 作参照图），提示词里未点名任何现有游戏，人物与图形均为原创。
