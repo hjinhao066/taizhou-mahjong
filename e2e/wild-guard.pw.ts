@@ -23,6 +23,16 @@ async function hookWs(page: Page) {
     };
   });
 }
+/** 牌局定住：不再收服务器推送，塞一份没有吃碰杠胡可选的状态（真的吃碰按钮会让提示让位、点不到） */
+async function pinTable(page: Page) {
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__freeze = true;
+    const m = JSON.parse(JSON.stringify(w.__last));
+    m.game.legal = null;
+    w.__inject(m);
+  });
+}
 /** 轮到我出牌时，把手里第一张的牌面当成得：服务器给的 legal 里去掉它（和真服务器一样），停住真消息 */
 async function rigWild(page: Page): Promise<number> {
   return page.evaluate(() => {
@@ -85,6 +95,7 @@ test('真服务器：轮到我时，手里的得不在能打的牌里', async ({
 });
 
 test('开局弹「本局得（赖子）」、手里的得高亮；勾了不再提示，下一局不弹；设置里重新打开又弹', async ({ page }) => {
+  await hookWs(page);
   await page.goto('/?lang=zh');
   await page.evaluate(() => localStorage.setItem('mj-name', 'Wd'));
   await page.click('[data-act="quick"]');
@@ -111,10 +122,12 @@ test('开局弹「本局得（赖子）」、手里的得高亮；勾了不再�
   const box = (await tip.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(vp!.width);
+  await pinTable(page); // 电脑打出能吃碰的牌时提示会让位、勾不到（12-13 时过时不过）
   await tip.locator('[data-wildtip-off]').check();
   expect(await page.evaluate(() => localStorage.getItem('mj-wildtip-off'))).toBe('1');
   // 勾上以后 0.8 秒自己收起
   await expect(tip).toHaveCount(0, { timeout: 1500 });
+  await page.evaluate(() => { (window as any).__freeze = false; });
   // 下一局（新开一个房间）：不弹，得照样高亮
   await page.locator('.top [data-act="leave"]').click();
   page.once('dialog', (d) => d.accept());
@@ -213,6 +226,7 @@ test('开局 2 秒内就结束：还没弹出来的提示不再弹', async ({ pa
 });
 
 test('提示的交互：不挡选牌、碰杠胡横幅出来时让位、5 秒自己收起、点一下就关；观战只报本局得', async ({ page, browser }) => {
+  await hookWs(page);
   await page.goto('/?lang=zh');
   await page.evaluate(() => localStorage.setItem('mj-name', 'Ix'));
   await page.click('[data-act="quick"]');
@@ -229,6 +243,10 @@ test('提示的交互：不挡选牌、碰杠胡横幅出来时让位、5 秒自
   const tip = page.locator('.wildtip');
   await expect(tip).toBeVisible({ timeout: 6000 });
   const shownAt = Number(await tip.getAttribute('data-at'));
+  // 牌局定住：提示出来后不再收服务器推送，塞一份没有吃碰杠胡可选的状态。
+  // 不然电脑打出我能吃碰的牌，真的吃碰按钮出来，提示一直让位，后面「横幅走了再回来」时过时不过（12-13 wild-guard:215 竖屏）
+  await pinTable(page);
+  await expect(page.locator('.actions:not(.autobar), .callout:not(.k-dice)')).toHaveCount(0);
   // 观战：只报本局得是哪张，不报白板张数
   const wt = w.locator('.wildtip');
   await expect(wt).toBeVisible({ timeout: 6000 });
@@ -257,6 +275,7 @@ test('提示的交互：不挡选牌、碰杠胡横幅出来时让位、5 秒自
   if (left > 0) { await page.waitForTimeout(left); expect(await tip.count()).toBe(1); }
   await expect(tip).toHaveCount(0, { timeout: Math.max(500, 6500 - (Date.now() - shownAt)) });
   await w.close();
+  await page.evaluate(() => { (window as any).__freeze = false; });
   // 点一下就关：再开一局，提示出来后点卡片正文；勾选框没被碰
   page.once('dialog', (d) => d.accept());
   await page.locator('.top [data-act="leave"]').click();
@@ -264,6 +283,7 @@ test('提示的交互：不挡选牌、碰杠胡横幅出来时让位、5 秒自
   await page.click('[data-act="start"]');
   if (vp.height > vp.width && vp.width < 600) await page.locator('[data-act="keepPortrait"]').click({ timeout: 3000 }).catch(() => {}); // 同一页面选过一次就不再问
   await expect(tip).toBeVisible({ timeout: 6000 });
+  await pinTable(page);
   await tip.locator('.wt-body > span').first().click();
   await expect(tip).toHaveCount(0, { timeout: 1000 });
   expect(await page.evaluate(() => localStorage.getItem('mj-wildtip-off'))).toBeNull();

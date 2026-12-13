@@ -1130,10 +1130,11 @@ function settingsPanel(): string {
   return `<section class="pop set-panel" data-keep-scroll="settings" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>
     <label class="theme-switch"><span>${esc(t('themeRotate'))}</span><input type="checkbox" data-act="rotateThemes"${rotateThemes ? ' checked' : ''}></label>
     ${ib('close', t('close'), 'closeOverlay')}</div>
-    <div class="set-body"><div class="looks">${lookControls()}</div><div class="theme-row"><h3>${esc(t('setTable'))}</h3><span class="theme-next" role="status">${esc(themeNote())}</span></div><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
+    <div class="set-body"><div class="theme-row"><h3>${esc(t('setTable'))}</h3><span class="theme-next" role="status">${esc(themeNote())}</span></div><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
     <div class="sw-row cloths">${CLOTHS.map(swatch).join('')}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
     <h3>${esc(t('setBack'))}</h3><div class="sw-row back-row">${backs}</div>
+    <div class="looks">${lookControls()}</div>
     <h3>${esc(t('setRiver'))}</h3><div class="segs set-river" role="group" aria-label="${esc(t('setRiver'))}">${(['tidy', 'nat'] as const).map((k) => `<button type="button" class="seg${root.dataset.river === k ? ' on' : ''}" data-act="setRiver" data-v="${k}" aria-pressed="${root.dataset.river === k}">${esc(t(('river_' + k) as Key))}</button>`).join('')}</div>
     <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${tileLabelSetting()}
     <h3>${esc(t('setPlay'))}</h3>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}<label class="set-check"><input type="checkbox" data-act="autoHu"${S.autoHu ? ' checked' : ''}><span>${esc(t('autoHu'))}</span></label>${wildTipSetting()}${wishForm()}${refreshSetting()}</div></section>`;

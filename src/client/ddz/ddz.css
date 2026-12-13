@@ -394,3 +394,11 @@ html[data-orient="portrait"] .lb { grid-template-columns: 1fr; align-content: st
   .hw-combos .hw-cards img { width: 22px; height: 31px; }
   .hw-ic { width: 40px; height: 40px; }
 }
+/* 矮横屏（568×320 这类小手机横着）：语言、规则两个按钮收成方形图标放在快速开始同一行，加入留在第一屏（12-13 ddz-integ） */
+@media (orientation: landscape) and (max-height: 430px) {
+  .go-row { flex-wrap: nowrap; }
+  .home .side { flex: none; }
+  .home .side-b { flex: none; width: 52px; padding: 0; }
+  .home .side-b span { display: none; }
+  .go-row .go { padding: 0 12px; }
+}

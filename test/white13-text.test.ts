@@ -14,6 +14,17 @@ const CJK = /[㐀-鿿]/;
 const strip = (h: string) => h.replace(/<[^>]+>/g, ' ');
 
 describe('13 张版白板说明', () => {
+  it('13 张房间的规则页（有得、无得两种）胡表、番表都没有「每张花」；16 张照旧有（12-13 遗留）', () => {
+    for (const lng of ['zh', 'en'] as const) {
+      setLang(lng);
+      const flower = lng === 'zh' ? '每张花' : 'Each flower';
+      expect(strip(rulesHTML(13, true, true)), `${lng} 13 张有得`).not.toContain(flower);
+      expect(strip(rulesHTML(13, false, true)), `${lng} 13 张无得`).not.toContain(flower);
+      expect(strip(rulesHTML(16, true, true)), `${lng} 16 张`).toContain(flower);
+      expect(strip(rulesHTML(13, true, false)), `${lng} 13 张、开关关着（白板还是花）`).toContain(flower);
+    }
+    setLang('zh');
+  });
   it('RULES v2 和引擎一起上线，开关打开：默认参数下首页卡片补一句，13 张房间的教程和规则页不再说白板是花', () => {
     expect(WHITE_SUB_13).toBe(true);
     expect(howtoCard('zh')).toContain('13 张版');

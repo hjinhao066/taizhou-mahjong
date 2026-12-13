@@ -46,6 +46,7 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_1
   const h = R.hu, f = R.fan;
   const t13 = tiles === 13;
   const w13 = t13 && sub13; // 这桌白板不当花
+  const noFlower = t13 && (sub13 || nw); // 13 张版没有花（白板顶替得，或无赖子版白板是普通字牌）：番表、胡表不列「每张花」
   const sets = t13 ? 4 : 5, total = tiles + 1;
   const s1 = L(
     `<p>136 张：万、条、筒 1–9 各 4 张，东南西北、中发白各 4 张。没有季节花。</p>
@@ -86,7 +87,7 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_1
   const huExtra: Cell[][] = [
     [N('自家门风的将', 'Pair of your seat wind', 'hu-pair-seat', '将是自己座位的风。例：南家拿一对南风做将。', 'Your pair is your own seat wind. E.g. South holds a pair of South.'), h.pairSeatWind],
     [N(t13 && nw ? '中、发、白的将' : '中、发的将', t13 && nw ? 'Pair of Red, Green or White' : 'Pair of Red or Green', 'hu-pair-dragon', '将是一对红中或一对发财。', 'Your pair is two Red or two Green.'), h.pairDragon],
-    [N('每张花', 'Each flower', 'hu-flower', `白板（花）抓到就亮出来。例：亮了 2 张 = ${2 * h.flower} 胡。`, `Every White (flower) you revealed. E.g. 2 flowers = ${2 * h.flower} Hu.`), h.flower],
+    ...(noFlower ? [] : [[N('每张花', 'Each flower', 'hu-flower', `白板（花）抓到就亮出来。例：亮了 2 张 = ${2 * h.flower} 胡。`, `Every White (flower) you revealed. E.g. 2 flowers = ${2 * h.flower} Hu.`), h.flower]]),
     [N('单吊', 'Single wait (pair)', 'hu-single', '只差将牌的一张就胡。例：手里单张七条，胡七条。', 'You were waiting on one tile to make your pair. E.g. holding one 7B, you win on 7B.'), h.singleWait],
     [N('嵌档（胡顺子中间张）', 'Middle wait', 'hu-closed', '胡的是顺子中间那张。例：手里 4、6 万，胡 5 万。', 'You won on the middle tile of a run. E.g. holding 4C and 6C, you win on 5C.'), h.closedWait],
     [N('靠柄（12 胡 3、89 胡 7）', 'Edge wait (12 for 3, 89 for 7)', 'hu-edge', '手里 1、2 胡 3，或 8、9 胡 7。', 'Holding 1 and 2 you win on 3, or holding 8 and 9 you win on 7.'), h.edgeWait],
@@ -96,7 +97,7 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_1
   ];
   const w = f.wildCount;
   const fanRows: Cell[][] = [
-    [N('每张花', 'Each flower', 'fan-flower', `每亮一张白板（花）加 1 番。例：亮了 2 张 = ${2 * f.flower} 番，牌点乘 ${2 ** (2 * f.flower)}。`, `Each revealed White (flower) adds a Fan. E.g. 2 flowers = ${2 * f.flower} Fan, points × ${2 ** (2 * f.flower)}.`), f.flower],
+    ...(noFlower ? [] : [[N('每张花', 'Each flower', 'fan-flower', `每亮一张白板（花）加 1 番。例：亮了 2 张 = ${2 * f.flower} 番，牌点乘 ${2 ** (2 * f.flower)}。`, `Each revealed White (flower) adds a Fan. E.g. 2 flowers = ${2 * f.flower} Fan, points × ${2 ** (2 * f.flower)}.`), f.flower]]),
     [N('自家门风的刻、杠', 'Pung or kong of your seat wind', 'fan-seatwind', '自己座位的风凑成刻子或杠（东家是东风，南家是南风）；别家的风不算番。例：南家碰南风加 1 番，碰东风不加。', 'Three or four of your own seat wind (East seat: East). Other winds give no Fan. E.g. South pungs South: +1 Fan; pungs East: nothing.'), f.seatWindPung],
     [N(t13 && nw ? '中、发、白的刻、杠' : '中、发的刻、杠', t13 && nw ? 'Pung or kong of Red, Green or White' : 'Pung or kong of Red or Green', 'fan-dragon', '红中或发财凑成刻子或杠。例：碰发财加 1 番。', 'Three or four Red or Green. E.g. a pung of Green: +1 Fan.'), f.dragonPung],
     [N('清一色', 'Full flush (one suit only)', 'fan-pure', '整手牌只有一种花色（万、条、筒里的一种），一张字牌都没有。例：吃碰的和手里的全是条子。' + (t13 && !nw ? '13 张版：白板做了将、刻、杠只算混一色，白板在顺子里照算清一色。' : ''), 'Every tile, exposed or hidden, is from one suit and there are no honors. E.g. all Bamboo.' + (t13 && !nw ? ' 13 tiles: a White in a pair, pung or kong makes it only a half flush; a White inside a run still counts.' : '')), f.pureSuit],

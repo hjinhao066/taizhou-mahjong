@@ -183,7 +183,14 @@ test('320 宽的小手机竖屏：叫分四个键、地主 20 张都不溢出', 
 test('英文模式：首页、大厅、牌桌没有汉字', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('mj-lang', 'en'));
   await page.goto('/ddz?lang=en');
-  const cjk = () => page.evaluate(() => (document.body.innerText.match(/[㐀-鿿]/g) ?? []).join(''));
+  // 唯一允许的汉字：首页切语言按钮写的「中文」（按钮写要切到的语言，和麻将首页一样）
+  const cjk = () => page.evaluate(() => {
+    const b = document.body.cloneNode(true) as HTMLElement;
+    b.querySelectorAll('[data-act="homeLang"] span[lang="zh"]').forEach((e) => e.remove());
+    document.body.appendChild(b); b.style.cssText = 'position:absolute;left:-99999px';
+    const txt = b.innerText; b.remove();
+    return (txt.match(/[㐀-鿿]/g) ?? []).join('');
+  });
   await page.evaluate(() => localStorage.setItem('mj-name', 'Tester'));
   await page.reload();
   expect(await cjk()).toBe('');

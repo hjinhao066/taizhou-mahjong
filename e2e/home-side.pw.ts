@@ -7,6 +7,7 @@ import { contrastIssues } from './contrast';
 const SIZES: [string, number, number, boolean][] = [
   ['320 竖屏', 320, 568, true],
   ['390 竖屏', 390, 844, true],
+  ['小手机横屏', 568, 320, true],
   ['手机横屏', 844, 390, true],
   ['iPad 竖屏', 820, 1180, true],
   ['1440 桌面', 1440, 900, false],
