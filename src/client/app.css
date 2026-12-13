@@ -1051,3 +1051,9 @@ body:has(#app .veil) .predis { display: none; }
 .set-river .seg { min-height: 44px; }
 /* 写实牌河里只有全桌最新那张醒目（橙红外圈 + 箭头）；别家各自刚打的那张只留一个小的米白点、深色细描边、不发光，不和真正的最后一张抢眼 */
 [data-river="nat"] .river .t.recent::after { left: -6%; top: -5%; width: max(7px, calc(var(--w) * .22)); background: #F3E7C9; box-shadow: 0 0 0 1.5px rgba(40,26,8,.6); opacity: .85; }
+/* 侧边两家名字（12-13：390 竖屏英文「Xiao Ling」只剩「Xiac」、「Ah Fu」只剩「h Fu」，没有省略号）：
+   竖屏名牌放宽（旁边是空的天空），名字和风位各自一行，放不下用省略号，不再从两头被裁 */
+[data-orient="portrait"] .opp-side .pi { max-width: min(120px, 30vw); }
+.opp-side .nm > span:first-child, .opp-side .nm > .nmbtn { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opp-side .nm .en { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+[data-orient="portrait"] .opp-right .nm > span:first-child { text-align: right; }

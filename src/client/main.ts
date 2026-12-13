@@ -1372,7 +1372,6 @@ function placeHint() {
   // 用 innerHeight 减会差 62pt，提示压到手牌上（模拟器实测）
   const sc = ($('.scene') ?? document.documentElement).getBoundingClientRect();
   const bottom = Math.max(8, sc.bottom - r.top + th * 0.3 + 10) + 'px';
-  if (h) h.style.bottom = bottom;
   // 听牌条：贴着手牌左边、在抬起的牌上面；竖屏手牌上面还有一行名牌，放到名牌上面
   if (tb) {
     const row = root.dataset.orient === 'portrait' ? $('.me .row1') : null;
@@ -1381,6 +1380,21 @@ function placeHint() {
     tb.style.bottom = row ? Math.max(8, sc.bottom - a.top + 8) + 'px' : bottom;
     tb.style.left = left + 'px'; tb.style.maxWidth = Math.max(160, sc.width - left - 8) + 'px';
     fitTing(tb);
+  }
+  if (h) { h.style.bottom = bottom; avoidControls(h, sc); }
+}
+/** 提示条自动避让（12-13：390 竖屏英文提示条压住聊天按钮和自己的名牌，点不到）：压到名牌、按钮、可点的东西或听牌条，
+ *  就挪到它们上面；最多挪 4 次（挪上去又碰到别的再挪） */
+function avoidControls(h: HTMLElement, sc: DOMRect) {
+  const big = sc.width * sc.height * 0.25;
+  const els = [...document.querySelectorAll<HTMLElement>('.scene .plate, .scene button, .scene [data-act], .scene > .ting')]
+    .filter((e) => !h.contains(e) && !e.closest('.hand') && e.offsetParent !== null)
+    .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.width * r.height < big);
+  for (let k = 0; k < 4; k++) {
+    const hr = h.getBoundingClientRect();
+    const hit = els.filter((r) => r.left < hr.right - 1 && hr.left < r.right - 1 && r.top < hr.bottom - 1 && hr.top < r.bottom - 1);
+    if (!hit.length) return;
+    h.style.bottom = Math.max(8, sc.bottom - Math.min(...hit.map((r) => r.top)) + 6) + 'px';
   }
 }
 /** 宽条压到自己牌河就从后往前收，收掉的算进「+N」，最少留一种（找虫 12-13：等 9 种的条盖住 12 张牌河里的 9 张） */
