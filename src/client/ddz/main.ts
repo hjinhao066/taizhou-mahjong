@@ -6,6 +6,7 @@ import { countsOf, deckSize, isRed, rankOf, sortByCount, sortCards, suitOf, RANK
 import { parseAll, pickCombo, playAs, type Combo } from '../../games/ddz/combo';
 import { FOUR_ENABLED, rulesFor, type DdzRules } from '../../games/ddz/rules';
 import { detectLang, errText, lang, seatName, setLang, t } from './i18n';
+import { ddzRulesHTML } from './rules';
 import { holdReload, initPwa } from '../pwa';
 import { initStats } from '../stats';
 
@@ -49,6 +50,7 @@ const ICON: Record<string, string> = {
   sit: '<path d="M7 21v-6h10v6"/><path d="M6 15V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v8"/>',
   hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5"/><path d="M14 11.5V6a1.5 1.5 0 0 1 3 0v8"/><path d="M8 13l-1.6-1.6a1.6 1.6 0 0 0-2.3 2.3L8 18c1.3 1.6 3 3 5.5 3H14a5 5 0 0 0 5-5v-5a1.5 1.5 0 0 0-3 0"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  rule: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
 };
 const svg = (k: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 const ib = (icon: string, label: string, act: string, extra = '') =>
@@ -67,7 +69,7 @@ const S = {
   hintAt: 0,
   hintKey: '',
   sort: (store('ddz-sort') === 'count' ? 'count' : 'rank') as 'rank' | 'count',
-  overlay: '' as '' | 'counter' | 'rename' | 'records',
+  overlay: '' as '' | 'counter' | 'rename' | 'records' | 'rules',
   mode: (FOUR_ENABLED && store('ddz-mode') === 'four' ? 'four' : 'classic') as 'classic' | 'four',
   user: null as null | { name: string; score: number; games: number; wins: number },
   records: null as null | { items: any[] },
@@ -203,8 +205,25 @@ function home(): string {
     ? `<button type="button" class="btn primary go" data-act="joinCode" data-code="${room}">${esc(t('join'))} ${room}</button>`
     : `${FOUR_ENABLED ? seg : ''}<button type="button" class="btn primary go" data-act="quick">${esc(t('quickStart'))}</button>
        <form class="join" onsubmit="return false"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="${esc(t('roomCode'))}" aria-label="${esc(t('roomCode'))}"><button type="submit" class="btn ghost" data-act="join">${esc(t('join'))}</button></form>`;
-  return `<div class="home"><header class="bar">${gameNav()}<span class="sp"></span>${who}${langBtn()}</header>
-    <main class="hero"><h1 class="title">${esc(t('title'))}</h1><div class="acts">${acts}</div></main></div>`;
+  // 选游戏放标题上面（顶栏 320 宽放不下：名字、登录、规则、语言已经一排）
+  return `<div class="home"><header class="bar"><span class="sp"></span>${who}${rulesBtn()}${langBtn()}</header>
+    <main class="hero"><div class="hh">${gameNav()}<h1 class="title">${esc(t('title'))}</h1></div><div class="acts">${acts}</div></main></div>`;
+}
+const rulesBtn = () => ib('rule', t('rules'), 'rules');
+/** 规则页（DDZ.md 第 1 节）：首页、房间页、牌桌顶栏都能开，/ddz?rules=1 直接开。米黄底深棕字，深色模式也不变（老大 12-13 嫌深底规则页看不清） */
+function rulesSheet(): string {
+  const inRoom = S.screen === 'room' && S.view;
+  const R = inRoom ? rules() : rulesFor('classic');
+  return `<div class="veil" data-key="rules-veil" data-act="closeOverlay"></div><div class="sheet rules" data-key="rules" role="dialog" aria-modal="true" aria-label="${esc(t('rules'))}">
+    <div class="sh-top"><b>${esc(t('rules'))}</b><span class="sp"></span>${langBtn()}${ib('close', t('close'), 'closeOverlay')}</div>
+    <div class="scroll rules-body" tabindex="0">${ddzRulesHTML(R, inRoom ? R.bidMode : undefined)}</div></div>`;
+}
+/** 关弹窗；关的是规则页就把焦点还给打开它的规则键（复审 R4） */
+function closeOverlay() {
+  const was = S.overlay;
+  S.overlay = '';
+  render();
+  if (was === 'rules') $<HTMLElement>('.bar [data-act="rules"], .tbar [data-act="rules"]')?.focus({ preventScroll: true });
 }
 function renameSheet(): string {
   return `<div class="veil" data-act="closeOverlay"></div><div class="sheet sm" role="dialog" aria-label="${esc(t('rename'))}">
@@ -277,7 +296,7 @@ function topBar(): string {
     <span class="sp"></span>${bot}${mult}<span class="sp"></span>
     ${g && !S.watch ? ib('counter', t('counter'), 'counter', `aria-pressed="${S.overlay === 'counter'}"`) : ''}
     ${g && !S.watch ? ib(S.sort === 'rank' ? 'sortCount' : 'sort', S.sort === 'rank' ? t('sortCount') : t('sortRank'), 'sort') : ''}
-    ${auto}${langBtn()}</header>`;
+    ${auto}${rulesBtn()}${langBtn()}</header>`;
 }
 
 function handHTML(): string {
@@ -425,14 +444,16 @@ function render() {
   layout();
   let html: string;
   if (S.screen === 'home') {
-    html = home() + (S.overlay === 'rename' ? renameSheet() : S.overlay === 'records' ? recordsSheet() : '');
+    html = home() + (S.overlay === 'rename' ? renameSheet() : S.overlay === 'records' ? recordsSheet() : S.overlay === 'rules' ? rulesSheet() : '');
   } else if (!S.view) {
     html = `<div class="loading">${esc(S.status === 'closed' ? errText('noroom') : t('connecting'))}</div>`;
   } else {
-    html = (S.view.stage === 'lobby' ? lobby() : table()) + (S.overlay === 'rename' ? renameSheet() : '');
+    html = (S.view.stage === 'lobby' ? lobby() : table()) + (S.overlay === 'rename' ? renameSheet() : S.overlay === 'rules' ? rulesSheet() : '');
   }
   if (S.screen === 'room' && S.view && S.status !== 'open') html += `<div class="netbar">${esc(S.conn?.retrying ? t('reconnecting') : t('connecting'))}</div>`;
-  if (S.callout && S.fx) html += `<div class="fx fx-${S.fx}" data-n="${S.fxN}" style="--d:${FX_MS[S.fx]}ms" aria-live="polite"><img src="ddz/fx/${S.fx}.webp" alt=""><span class="word">${esc(S.callout)}</span></div>`;
+  // 规则页开着时不放大字特效（特效层在规则页上面，会盖住文字，复审 R5）
+  if (S.overlay === 'rules') { /* 不画 */ }
+  else if (S.callout && S.fx) html += `<div class="fx fx-${S.fx}" data-n="${S.fxN}" style="--d:${FX_MS[S.fx]}ms" aria-live="polite"><img src="ddz/fx/${S.fx}.webp" alt=""><span class="word">${esc(S.callout)}</span></div>`;
   else if (S.callout) html += `<div class="callout" aria-live="polite">${esc(S.callout)}</div>`;
   if (S.toast) html += `<div class="toast" role="status">${esc(S.toast)}</div>`;
   morphHTML(app, html);
@@ -538,7 +559,8 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     } catch { toast(t('err_other')); }
   },
   records() { S.overlay = 'records'; render(); void loadRecords(); },
-  closeOverlay() { S.overlay = ''; render(); },
+  closeOverlay() { closeOverlay(); },
+  rules() { S.overlay = 'rules'; render(); $('.sheet.rules .scroll')?.scrollTo(0, 0); $<HTMLElement>('.sheet.rules [data-act="closeOverlay"]')?.focus(); },
   leave() {
     if (!S.watch) send({ t: 'leave' });
     S.conn?.close(); S.conn = null; S.view = null; S.screen = 'home'; S.overlay = '';
@@ -597,10 +619,21 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   const el = e.target as HTMLElement;
-  if (e.key === 'Escape' && S.overlay) { S.overlay = ''; render(); return; }
+  if (e.key === 'Escape' && S.overlay) { closeOverlay(); return; }
+  // 规则页是模态框：Tab 在框里转圈（复审 R4）
+  if (e.key === 'Tab' && S.overlay === 'rules') {
+    const f = [...document.querySelectorAll<HTMLElement>('.sheet.rules button, .sheet.rules a[href], .sheet.rules [tabindex="0"]')];
+    if (f.length) {
+      const i = f.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && (i < 0 || i === f.length - 1)) { e.preventDefault(); f[0].focus(); }
+    }
+    return;
+  }
   if (e.key === 'Enter' && el.id === 'code') { e.preventDefault(); ACTS.join(el); return; }
   if (e.key === 'Enter' && el.id === 'nm') { e.preventDefault(); void ACTS.renameSave(el); return; }
   if (el.tagName === 'INPUT') return;
+  if (S.overlay && S.overlay !== 'counter') return; // 规则页、改名盖在牌桌上时，回车、空格不去出牌
   if (S.screen !== 'room' || !G()?.legal || G().phase !== 'play') return;
   if (e.key === 'Enter') { e.preventDefault(); ACTS.play(el); }
   else if (e.key === ' ') { e.preventDefault(); ACTS.hint(el); }
@@ -664,6 +697,13 @@ initPwa({ inGame: () => S.view?.stage === 'playing', hold: () => holdReload(S.vi
   const q = new URLSearchParams(location.search);
   const room = q.get('room') ?? '';
   if (/^[1-9]\d{4}$/.test(room)) connect(room, q.get('watch') === '1');
-  else { render(); void refreshMe().then(() => { if (S.screen === 'home') render(); }); }
+  // 深链 /ddz?rules=1：直接打开规则（可以和 room 一起带）；打开后把参数从地址栏去掉，刷新不会再弹
+  if (q.get('rules') === '1') {
+    S.overlay = 'rules';
+    q.delete('rules');
+    history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  if (S.screen !== 'room') { render(); void refreshMe().then(() => { if (S.screen === 'home') render(); }); }
+  else render();
 }
 (window as any).__ddz = () => ({ view: S.view, sel: [...S.sel] });

@@ -1,6 +1,6 @@
 // 部署前的闸（12-12 事故：从没有 design/ 的 worktree 部署，public/ 缺牌面和素材、app.css 只有 32KB，线上整页没样式）
 // wrangler.jsonc 的 build.command 会在 wrangler deploy / dev 之前跑它；不满足就退出非 0，wrangler 拒绝继续
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 
 const p = (f) => new URL('../public/' + f, import.meta.url);
 const bad = [];
@@ -26,8 +26,15 @@ if (existsSync(new URL('../static/voice', import.meta.url))) {
   const miss = missingVoice(new URL('../public/voice', import.meta.url).pathname);
   if (miss.length) bad.push(`public/voice 缺 ${miss.length} 个配音文件，比如 ${miss.slice(0, 5).join('、')}`);
 }
+// 斗地主（/ddz）：页面三件、牌面（54 张 + 牌背）、地主/农民图标、特效（复审 25 提的：以前这里不查斗地主）
+for (const f of ['ddz.html', 'ddz.js', 'ddz.css', 'ddz/cards/back.svg', 'ddz/cards/bj.svg', 'ddz/icons/landlord.svg', 'ddz/icons/farmer.svg', 'ddz/fx/bomb.webp']) {
+  if (!existsSync(p(f))) bad.push(`public/${f} 不存在`);
+}
+const ddzCards = existsSync(p('ddz/cards')) ? readdirSync(p('ddz/cards')).filter((f) => f.endsWith('.svg')).length : 0;
+if (ddzCards < 55) bad.push(`public/ddz/cards 只有 ${ddzCards} 张 SVG（要 54 张牌面 + 牌背）`);
+if (existsSync(p('ddz.js')) && !/ddzRulesHTML|rules-body/.test(readFileSync(p('ddz.js'), 'utf8'))) bad.push('public/ddz.js 里没有规则页（构建不是最新的）');
 if (bad.length) {
   console.error('拒绝部署：public/ 不完整。先在有 design/ 的主仓库里 npm run build。\n- ' + bad.join('\n- '));
   process.exit(1);
 }
-console.log(`public/ 检查通过：tiles ${readdirSync(p('tiles')).length} 个，assets ${readdirSync(p('assets')).length} 个，app.css ${Math.round(css / 1024)}KB`);
+console.log(`public/ 检查通过：tiles ${readdirSync(p('tiles')).length} 个，assets ${readdirSync(p('assets')).length} 个，app.css ${Math.round(css / 1024)}KB，斗地主牌面 ${ddzCards} 张`);

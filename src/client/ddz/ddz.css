@@ -72,6 +72,8 @@ a { color: inherit; }
 .games { display: inline-flex; gap: 2px; background: rgba(0, 0, 0, .3); border-radius: 18px; padding: 3px; }
 .games a { height: 30px; padding: 0 12px; display: grid; place-items: center; border-radius: 15px; text-decoration: none; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
 .games a[aria-current] { color: #2B1A06; background: var(--gold); }
+.hh { display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 3vh, 22px); }
+@media (pointer: coarse) { .games { border-radius: 25px; } .games a { height: 44px; padding: 0 18px; border-radius: 22px; } }
 .who { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 18px; background: var(--plate); box-shadow: inset 0 0 0 1px var(--plate-line); max-width: 46vw; }
 .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who svg { width: 15px; height: 15px; flex: none; }
@@ -87,8 +89,14 @@ html[lang="en"] .title { font: 700 clamp(40px, 11vh, 76px)/1 Georgia, "Times New
 .join input { flex: 1; min-width: 0; height: 46px; border-radius: 23px; border: 1.5px solid rgba(242, 199, 107, .55); background: rgba(4, 36, 20, .5); color: #FFF; font-size: 17px; padding: 0 18px; }
 .join input::placeholder { color: rgba(247, 238, 214, .62); }
 @media (orientation: landscape) and (max-height: 500px) {
-  .hero { flex-direction: row; gap: 6vw; padding-bottom: 0; }
+  .hero { flex-direction: row; gap: 5vw; padding-bottom: 0; }
+  .hero .hh { flex: none; }
+  .hero .acts { width: min(360px, 50vw); }
 }
+/* 标题一行放下，不掉字（320 宽竖屏「主」掉到第二行；568×320 英文标题折两行） */
+.title { white-space: nowrap; font-size: min(clamp(56px, 16vh, 108px), 26vw); }
+html[lang="en"] .title { font-size: min(clamp(40px, 11vh, 76px), 12vw); }
+@media (orientation: landscape) and (max-height: 500px) { html[lang="en"] .title { font-size: min(clamp(36px, 11vh, 76px), 7vw); } }
 
 /* ---------- 弹出层 ---------- */
 .veil { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 40; }
@@ -262,8 +270,14 @@ html[data-orient="portrait"] .kitty.many .cd + .cd { margin-left: -7px; box-shad
 html[data-orient="portrait"] .code .w { display: none; }
 html[data-orient="portrait"] .code { padding: 0 4px; font-size: 13px; }
 html[data-orient="portrait"] .mult { margin: 0 4px; font-size: 18px; }
-html[data-orient="portrait"] .tbar .ib { width: 38px; }
+/* 竖屏牌桌顶栏（加了规则键后 320 宽放不下，复审 R1）：打牌时房间号收起（大厅、横屏还在），坐着的人不显示围观人数；
+   按钮 44px 宽，只有不到 360 宽的小手机收成 38px */
+html[data-orient="portrait"] .tbar:has(.kitty) .code { display: none; }
+html[data-orient="portrait"] .tbar:has(.kitty):has([data-act="sort"]) .watch { display: none; }
+@media (max-width: 359px) { html[data-orient="portrait"] .tbar .ib { width: 38px; } }
 @media (max-width: 360px) { .tbar .lang { display: none; } }
+/* 竖屏牌桌顶栏放了底牌、倍数、记牌器、理牌、托管、规则，语言键收起（规则页里能切，大厅顶栏也还在） */
+html[data-orient="portrait"] .tbar:has(.kitty) .lang { display: none; }
 
 /* ---------- 大厅 ---------- */
 .lb { position: absolute; top: 44px; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); align-content: center; max-width: 980px; margin: 0 auto; }
@@ -279,3 +293,37 @@ html[data-orient="portrait"] .tbar .ib { width: 38px; }
 html[data-orient="portrait"] .lb { grid-template-columns: 1fr; align-content: start; }
 
 @media (prefers-reduced-motion: reduce) { .hand .cd { transition: none; } .callout { animation: none; } }
+
+/* ---------- 规则页（DDZ.md 第 1 节）：米黄底深棕字，深色模式也保持（老大 12-13：麻将规则页深底浅字看不清）。
+   对比度：正文 #2B2014、说明 #65533A、标题 #7A3E0C 在 #FBF5E6 上都过 AA，e2e 逐字量 ---------- */
+.sheet.rules { --panel: #FBF5E6; --panel-ink: #2B2014; --panel-ink-2: #65533A; --panel-line: rgba(120, 85, 30, .26); --pos: #B5311C; --neg: #2F6B4F;
+  color-scheme: light; width: min(720px, calc(100vw - 24px)); height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: 900px; padding: 4px 6px 0 16px; }
+.sheet.rules .sh-top { padding-right: 8px; border-bottom: 1px solid var(--panel-line); }
+.sheet.rules .ib.lang { color: #6E1A0C; }
+/* 焦点圈：金色在米黄底上看不见（复审 R3），换深棕 */
+.sheet.rules :focus-visible { outline: 2px solid #7A3E0C; outline-offset: 2px; }
+.rules-body:focus-visible { outline-offset: -2px; }
+.rules-body { flex: 1; min-height: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 10px 18px 0; font-size: 15px; line-height: 1.6; }
+.rules-body h2 { font-size: 18px; line-height: 1.3; margin: 18px 0 6px; color: #7A3E0C; }
+.rules-body h3 { font-size: 15px; margin: 12px 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rules-body ul { margin: 4px 0; padding-left: 1.2em; }
+.rules-body li + li { margin-top: 3px; }
+.rules-body p { margin: 6px 0; }
+.rules-body .note { color: var(--panel-ink-2); font-size: 14px; }
+.rules-body .cur { font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 10px; background: rgba(176, 120, 30, .16); color: #5A3608; }
+.rules-body .hd { display: inline-block; white-space: nowrap; font-weight: 700; color: #2B2014; letter-spacing: .02em; }
+.rules-body .rt { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 14px; }
+.rules-body .rt th { text-align: left; font-size: 13px; font-weight: 600; color: var(--panel-ink-2); padding: 4px 8px 4px 0; white-space: nowrap; }
+.rules-body .rt td { padding: 7px 8px 7px 0; border-top: 1px solid var(--panel-line); vertical-align: top; }
+.rules-body .rt-combo td:first-child { white-space: nowrap; }
+.rules-body .rt-combo td:nth-child(2) { width: 34%; }
+.rules-body .rt-mult td:last-child, .rules-body .rt-pay td + td { white-space: nowrap; }
+.rules-body .rt-mult td:last-child, .rules-body .rt-mult th:last-child { text-align: right; }
+.rules-body .rt-mult td:last-child { padding-left: 12px; }
+.rules-body .rt-pay td + td, .rules-body .rt-pay th + th { text-align: right; width: 7em; }
+@media (max-width: 440px) {
+  .sheet.rules { width: calc(100vw - 12px); height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); padding-left: 12px; }
+  .rules-body .rt-combo td:first-child { white-space: normal; width: 5.2em; }
+  .rules-body .rt-combo td:nth-child(2) { width: auto; }
+  .rules-body .rt-mult td:last-child { white-space: normal; }
+}
