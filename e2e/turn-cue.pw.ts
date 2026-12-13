@@ -2,7 +2,7 @@
 // 后台时标题闪「轮到你了」，回来恢复；关掉动画时只有静态高亮和文字；没有震动 API 不报错。
 import { expect, test, type Page } from '@playwright/test';
 import { doubleTap, roomWithBots, st } from './helpers';
-
+import { openTable } from './seeded-table';
 const SHOTS = process.env.TURN_CUE_SHOTS; // 设了就把截图存到这个目录
 
 test.beforeEach(async ({ page }) => {
@@ -117,20 +117,33 @@ test('自己回合有提示、别人回合没有；只在进入时响一次、�
   expect(errs).toEqual([]);
 });
 
-test('打牌声音关掉后不响', async ({ page }, info) => {
+for (const muted of [true, false]) test(muted ? '打牌声音关掉后不响' : '打出的牌被碰走，下一回合仍响一次', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', '桌面跑一次就够');
-  await roomWithBots(page);
+  // 21 下家吃走摸牌，41 对手碰走。两局中间都没有自己的吃碰提示来打断去重。
+  const table = await openTable(page, { first: muted ? 21 : 41 });
   const seen = { claim: 0, other: 0 };
   expect(await playUntilMine(page, seen)).toBe(true);
   const a = await snap(page);
   expect(a.stats.chimes, '开着声音时进入要响').toBeGreaterThan(0);
-  await page.click('[data-act="sound"]');
-  expect(await page.evaluate(() => (window as any).__mjAudio().prefs.sound)).toBe(false);
+  if (muted) {
+    await page.click('[data-act="sound"]');
+    expect(await page.evaluate(() => (window as any).__mjAudio().prefs.sound)).toBe(false);
+  }
   await discardOne(page);
+  table.playBots();
   expect(await playUntilMine(page, seen)).toBe(true);
   const b = await snap(page);
-  expect(b.stats.fired).toBeGreaterThan(a.stats.fired);
-  expect(b.stats.chimes).toBe(a.stats.chimes);
+  const taken = await page.evaluate(() => {
+    const v = (window as any).__mj.view;
+    return v.game.players.flatMap((p: any) => p.melds.filter((m: any) => m.from === v.me).map((m: any) => m.type));
+  });
+  expect(taken).toEqual([muted ? 'chi' : 'peng']);
+  expect((await st(page)).discards).toBe(0);
+  expect(b.bar).toBe(true);
+  expect(b.barText).toBe('轮到你出牌');
+  expect(b.stats.fired).toBe(a.stats.fired + 1);
+  expect(b.stats.chimes).toBe(a.stats.chimes + (muted ? 0 : 1));
+  expect(b.vib).toBe(a.vib + 1);
 });
 
 test('切到后台：标题闪「轮到你了」，回来恢复', async ({ page }, info) => {

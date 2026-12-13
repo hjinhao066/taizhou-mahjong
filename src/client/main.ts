@@ -23,6 +23,7 @@ import { clearStreakFx, headerRengDan, histStreak, initStreakFx, plateStreak, se
 import { editWish, sendWish, syncWish, wishForm } from './wish';
 import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
 import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
+import { SCENES, CLOTHS, SKINS, FINS, nextLook, lookId, readFavorites, mergeFavorites, type Look, type Favorites } from './looks';
 import { handKey } from './hand-key';
 import { syncCue } from './turncue';
 import { claimTap, dropTile, initHand, longPressTile, noteDiscard, syncHand } from './handplay';
@@ -66,6 +67,7 @@ const ICON: Record<string, string> = {
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
   mute: '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/>',
   sound: '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+  star: '<path d="M12 2.5l3 6 6.6 1-4.8 4.7 1.1 6.6-5.9-3.1-5.9 3.1 1.1-6.6L2.4 9.5l6.6-1z"/>',
   close: '<path d="M18 6L6 18M6 6l12 12"/>',
   prev: '<path d="M15 18l-6-6 6-6"/>',
   next: '<path d="M9 18l6-6-6-6"/>',
@@ -140,13 +142,9 @@ const nameOfSeat = (s: number) => {
 const nameOf = nameOfSeat;
 
 // ---------- 桌面和牌材分别保存，旧选择继续有效 ----------
-const SCENES = ['moon', 'rail', 'whale', 'cat', 'court', 'firebird', 'koi', 'crane', 'dragon'] as const;
-const CLOTHS = ['jade', 'night', 'autumn', 'purple', 'tide', 'grove', 'plum', 'sand', 'stars'] as const;
-const SKINS = [...SCENES, ...CLOTHS];
-const FINS = ['ivory', 'pearl', 'porcelain', 'celadon', 'glacier', 'amber', 'bamboo', 'agate'] as const;
-const finish = (id: string | null, fallback: string) => FINS.find(f => f === id) ?? fallback;
-let fin = finish(store('mj-tiles'), 'ivory');
-let back = finish(store('mj-back'), 'match');
+const savedFin = store('mj-tiles'), savedBack = store('mj-back');
+let fin: Look[1] = FINS.find(f => f === savedFin) ?? 'ivory';
+let back: Look[2] = FINS.find(f => f === savedBack) ?? 'match';
 function applyFinish() {
   root.dataset.tiles = fin;
   root.dataset.back = back === 'match' ? fin : back;
@@ -155,18 +153,89 @@ applyFinish();
 const savedSkin = store('mj-skin') || 'moon';
 root.dataset.skin = SKINS.find(s => s === savedSkin) ?? 'jade';
 
-// 一副牌对应一个桌景。手选的其他桌布也可固定，恢复轮换从水阁开始。
-const CYCLE = [
-  ['moon', 'ivory'], ['rail', 'bamboo'], ['whale', 'pearl'], ['cat', 'glacier'],
-  ['court', 'amber'], ['firebird', 'agate'], ['koi', 'celadon'], ['crane', 'porcelain'],
-] as const satisfies readonly (readonly [typeof SCENES[number], typeof FINS[number]])[];
+const looksKey = 'mj-looks';
+let favorites = readFavorites(store(looksKey));
+let savedFavorites = favorites;
+let savingLooks = false;
+let looksOpen = false;
+let sessionOnly = false;
+function currentLook(): Look {
+  return [SKINS.find(s => s === root.dataset.skin) ?? 'jade', fin, back];
+}
+let lookSessionOnly = false;
+function persistLook() {
+  // 沿用原来的三个键。浏览器只接受了部分写入时恢复原搭配，页面上仍可继续试用。
+  const fields = ['mj-skin', 'mj-tiles', 'mj-back'];
+  const values = currentLook();
+  const saved: [string, string | null][] = [];
+  try {
+    for (const [i, k] of fields.entries()) {
+      const before = localStorage.getItem(k);
+      if (before === values[i]) continue;
+      localStorage.setItem(k, values[i]);
+      saved.push([k, before]);
+    }
+    lookSessionOnly = false;
+  } catch {
+    lookSessionOnly = true;
+    for (const [k, old] of saved.reverse()) {
+      try {
+        if (old === null) localStorage.removeItem(k);
+        else localStorage.setItem(k, old);
+      } catch { /* 存储被彻底禁用 */ }
+    }
+  }
+}
+function applyLook([skin, tiles, reverse]: Look) {
+  root.dataset.skin = skin;
+  fin = tiles;
+  back = reverse;
+  applyFinish();
+  persistLook();
+}
+function saveFavorites(next: Favorites) {
+  favorites = next;
+  if (!favorites.sets.length) looksOpen = false;
+  updateThemeNote();
+  // 页面先响应。拿到锁后再读一遍，避免把另一页在 storage 通知前的选择覆盖掉。
+  if (savingLooks) return;
+  savingLooks = true;
+  const commit = () => {
+    removeEventListener('pagehide', commit);
+    if (!savingLooks) return;
+    try {
+      const latest = readFavorites(localStorage.getItem(looksKey) ?? '');
+      const merged = mergeFavorites(savedFavorites, favorites, latest);
+      localStorage.setItem(looksKey, JSON.stringify(merged));
+      savedFavorites = favorites = merged;
+      sessionOnly = false;
+    } catch { sessionOnly = true; }
+    savingLooks = false;
+    if (!favorites.sets.length) looksOpen = false;
+    if (S.overlay === 'settings') updateThemeNote();
+  };
+  try {
+    if (navigator.locks) {
+      // 点完立即刷新时，锁回调可能来不及执行。在旧页面销毁前同步合并一次。
+      addEventListener('pagehide', commit, { once: true });
+      void navigator.locks.request(looksKey, commit).catch(commit);
+      return;
+    }
+  } catch { /* 禁用存储时锁也可能不可用 */ }
+  commit();
+}
+addEventListener('storage', e => {
+  if ((e.key !== looksKey && e.key !== null) || sessionOnly || savingLooks || e.storageArea !== localStorage) return;
+  savedFavorites = favorites = readFavorites(store(looksKey));
+  if (!favorites.sets.length) looksOpen = false;
+  if (S.overlay === 'settings') updateThemeNote();
+});
 let rotateThemes = store('mj-rotate-themes') !== '0';
 let seenHands = store('mj-theme-hands').split(',').filter(Boolean).slice(-12);
 let pickedRoom = store('mj-theme-pick');
 function nextTheme(code: string) {
   if (!seenHands.length || pickedRoom === code) return null;
-  const index = CYCLE.findIndex(([skin]) => skin === root.dataset.skin);
-  return CYCLE[(index + 1) % CYCLE.length];
+  return nextLook(currentLook(), favorites);
 }
 function enterTheme(v: {code: string; handNo: number; gid?: string}) {
   // 重连、刷新、重复广播不消耗下一套。局号可能因作废而复用，优先用本局的记录号。
@@ -174,16 +243,7 @@ function enterTheme(v: {code: string; handNo: number; gid?: string}) {
   if (seenHands.includes(key)) return;
   // 第一次打开保留老玩家的选择。新玩家的默认搭配就是第一套。
   const next = rotateThemes && nextTheme(v.code);
-  if (next) {
-    const [skin, material] = next;
-    root.dataset.skin = skin;
-    fin = material;
-    back = 'match';
-    applyFinish();
-    store('mj-skin', skin);
-    store('mj-tiles', fin);
-    store('mj-back', back);
-  }
+  if (next) applyLook(next);
   if (pickedRoom) {
     pickedRoom = '';
     store('mj-theme-pick', '');
@@ -194,12 +254,51 @@ function enterTheme(v: {code: string; handNo: number; gid?: string}) {
 function themeNote() {
   if (!rotateThemes) return t('themeFixed');
   const lobby = S.view.stage === 'lobby';
-  const [skin, tiles] = nextTheme(S.view.code) ?? [SKINS.find(k => k === root.dataset.skin)!, FINS.find(k => k === fin)!];
-  return t(lobby ? 'themeOpening' : 'themeNext', { skin: t(`skin_${skin}`), tiles: t(`fin_${tiles}`) });
+  const [skin, tiles, reverse] = nextTheme(S.view.code) ?? currentLook();
+  const text = t(lobby ? 'themeOpening' : 'themeNext', { skin: t(`skin_${skin}`), tiles: t(`fin_${tiles}`) });
+  return reverse === 'match' ? text : text + ' · ' + t(`back_${reverse}`);
 }
 function updateThemeNote() {
   const note = $('.theme-next');
   if (note) note.textContent = themeNote();
+  const shelf = $('.looks');
+  if (shelf) morphHTML(shelf, lookControls());
+}
+function lookPreview([skin, tiles, reverse]: Look) {
+  const art = SCENES.some(s => s === skin) ? ' illustrated' : '';
+  return `<span class="look-cover chip chip-${skin}${art}" aria-hidden="true" data-skin="${skin}" data-tiles="${tiles}" data-back="${reverse === 'match' ? tiles : reverse}">
+    <span class="sample bk"><img src="${tileBase}back.svg" alt=""></span><span class="sample"><img src="${tileBase}dr.svg" alt=""></span>
+  </span>`;
+}
+function lookControls() {
+  const look = currentLook(), id = lookId(look);
+  const { sets, only } = favorites;
+  const selected = sets.some(s => lookId(s) === id);
+  const label = t(selected ? 'unsaveLook' : 'saveLook');
+  const count = t(only && rotateThemes ? 'cyclingSaved' : 'savedLooks', { n: sets.length });
+  let html = `<div class="look-tools">
+    <button type="button" data-act="saveLook" aria-pressed="${selected}" title="${esc(label)}" aria-label="${esc(label)}">
+      ${lookPreview(look)}${svg('star')}<b>${esc(t(selected ? 'lookSaved' : 'saveLook'))}</b>
+    </button>
+    ${sets.length ? `<button type="button" data-act="showLooks" aria-expanded="${looksOpen}">${esc(count)}${svg('next')}</button>` : ''}
+  </div>`;
+  if (sessionOnly || lookSessionOnly) html += `<div class="looks-warning" role="status">${esc(t('lookLocal'))}</div>`;
+  if (looksOpen && sets.length) {
+    const rows = sets.map(s => {
+      const [skin, tiles, reverse] = s;
+      const name = t(`skin_${skin}`);
+      const material = t(`fin_${tiles}`) + ' · ' + (reverse === 'match' ? t('matchBack') : t(`back_${reverse}`));
+      const remove = t('removeLook', { name: name + ' · ' + material });
+      return `<div class="look-item" data-key="${lookId(s)}">
+        <button type="button" data-act="useLook" data-v="${lookId(s)}" aria-pressed="${id === lookId(s)}">
+          ${lookPreview(s)}<span><b>${esc(name)}</b><span>${esc(material)}</span></span>
+        </button>
+        <button type="button" data-act="removeLook" data-v="${lookId(s)}" title="${esc(remove)}" aria-label="${esc(remove)}">${svg('star')}</button>
+      </div>`;
+    }).join('');
+    html += `<div class="look-list">${rotateThemes ? `<label class="theme-switch"><span>${esc(t('onlyLooks'))}</span><input type="checkbox" data-act="onlyLooks"${only ? ' checked' : ''}></label>` : ''}${rows}</div>`;
+  }
+  return html;
 }
 
 // 八副牌共用矢量牌字。切换时只替换贴图，保留手牌节点与选中状态。
@@ -975,12 +1074,16 @@ function rulesSheet(): string {
 }
 
 // ---------- 快捷语 ----------
-/** 预览只加载一张牌面和牌背。桌面小样复用牌桌纹理。 */
-function selectSwatch(el: HTMLElement) {
+/** 准备页手选搭配后，开局先用这套，下一局才轮换。 */
+function markPicked() {
   if (S.view?.stage === 'lobby') {
     pickedRoom = S.view.code;
     store('mj-theme-pick', pickedRoom);
   }
+}
+function selectSwatch(el: HTMLElement) {
+  persistLook();
+  markPicked();
   updateThemeNote();
   for (const button of el.closest('.set-panel')!.querySelectorAll(`button[data-act="${el.dataset.act}"]`)) {
     button.classList.toggle('on', button === el);
@@ -1005,7 +1108,7 @@ function settingsPanel(): string {
   return `<section class="pop set-panel" data-keep-scroll="settings" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>
     <label class="theme-switch"><span>${esc(t('themeRotate'))}</span><input type="checkbox" data-act="rotateThemes"${rotateThemes ? ' checked' : ''}></label>
     ${ib('close', t('close'), 'closeOverlay')}</div>
-    <div class="set-body"><div class="theme-row"><h3>${esc(t('setTable'))}</h3><span class="theme-next" role="status">${esc(themeNote())}</span></div><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
+    <div class="set-body"><div class="looks">${lookControls()}</div><div class="theme-row"><h3>${esc(t('setTable'))}</h3><span class="theme-next" role="status">${esc(themeNote())}</span></div><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
     <div class="sw-row cloths">${CLOTHS.map(swatch).join('')}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
     <h3>${esc(t('setBack'))}</h3><div class="sw-row back-row">${backs}</div>
@@ -1918,7 +2021,34 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   tutPrev() { S.tut = Math.max(0, S.tut - 1); render(); },
   tutOpen() { S.tut = 0; S.overlay = 'tut'; render(); },
   tutClose() { store('mj-tut-off', S.tutOff ? '1' : '0'); S.overlay = ''; render(); },
+  saveLook() {
+    const look = currentLook(), id = lookId(look);
+    const sets = favorites.sets.filter(s => lookId(s) !== id);
+    if (sets.length === favorites.sets.length) sets.push(look);
+    saveFavorites({ sets, only: favorites.only && !!sets.length });
+  },
+  showLooks() {
+    looksOpen = !looksOpen;
+    updateThemeNote();
+    if (looksOpen) $('.set-panel')?.scrollTo({ top: 0 });
+  },
+  onlyLooks(el) {
+    saveFavorites({ ...favorites, only: (el as HTMLInputElement).checked });
+  },
+  useLook(el) {
+    const set = favorites.sets.find(s => lookId(s) === el.dataset.v);
+    if (!set) return;
+    applyLook(set);
+    markPicked();
+    render();
+  },
+  removeLook(el) {
+    const sets = favorites.sets.filter(s => lookId(s) !== el.dataset.v);
+    saveFavorites({ sets, only: favorites.only && !!sets.length });
+    $<HTMLElement>('[data-act=saveLook]')?.focus({ preventScroll: true });
+  },
   themeSettings() {
+    looksOpen = false;
     S.overlay = 'settings';
     render();
     $('.set-panel [data-act="closeOverlay"]')?.focus({ preventScroll: true });
@@ -1930,6 +2060,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   },
   sendWish() { void sendWish(); },
   settings() {
+    looksOpen = false;
     // 牌局没有变化，单独挂上设置；服务端下一帧仍由 morphHTML 统一更新。
     if (S.view?.stage === 'playing' && !S.overlay && S.emoteAt < 0 && !drag && !renderLater) {
       S.overlay = 'settings';
@@ -1948,23 +2079,20 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     const v = el.dataset.v!;
     if (!(SKINS as readonly string[]).includes(v) || v === root.dataset.skin) return;
     root.dataset.skin = v;
-    store('mj-skin', v);
     selectSwatch(el);
   },
   setFin(el) {
-    const v = el.dataset.v!;
-    if (!(FINS as readonly string[]).includes(v) || v === fin) return;
+    const v = FINS.find(f => f === el.dataset.v);
+    if (!v || v === fin) return;
     fin = v;
     applyFinish();
-    store('mj-tiles', v);
     selectSwatch(el);
   },
   setBack(el) {
-    const v = el.dataset.v!;
-    if (v === back || (v !== 'match' && !(FINS as readonly string[]).includes(v))) return;
+    const v = el.dataset.v === 'match' ? 'match' : FINS.find(f => f === el.dataset.v);
+    if (!v || v === back) return;
     back = v;
     applyFinish();
-    store('mj-back', v);
     selectSwatch(el);
   },
   hideHint() { store('mj-hint-off', '1'); $('.scene > .hint')?.remove(); },

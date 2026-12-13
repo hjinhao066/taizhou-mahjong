@@ -14,8 +14,12 @@ export function cueOf(v: any, watch: boolean): Cue {
   if (!L) return NONE;
   const base = handKey(v) + ':';
   if (g.phase === 'play' && g.turn === v.me) {
-    // 一个出牌回合以「打出一张」结束：用自己打过几张区分回合，杠完补牌还是同一回合，不再响
-    const n = g.players?.[v.me]?.discards?.length ?? 0;
+    // 被吃、碰、明杠的弃牌从牌河移到副露。补杠保留原碰的来源，暗杠的 from 为 -1。
+    // 合计自己实际打过的张数，既不漏掉下一轮，也不会因同一轮的杠后补牌再响。
+    let n = g.players?.[v.me]?.discards?.length ?? 0;
+    for (const p of g.players ?? []) {
+      for (const meld of p?.melds ?? []) if (meld.from === v.me) n++;
+    }
     return { kind: 'play', key: `${base}p${n}`, btns: !!L.hu || !!L.gangs?.length };
   }
   if ((g.phase === 'claim' || g.phase === 'robkong') && L.claim && !L.responded) {

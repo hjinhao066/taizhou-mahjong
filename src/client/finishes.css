@@ -408,3 +408,66 @@
     .theme-entry { order: -1; }
   }
 }
+
+/* 收藏保留整套搭配。缩略图只使用桌景小图和牌桌已有纹理。 */
+[data-theme="dark"] .set-panel {
+  --panel: #000; --panel-solid: #000; --panel-line: #454545; --panel-ink: #fff9ed;
+  --panel-ink-2: #ded8ce; --gold-deep: #f4c970;
+}
+.set-panel { scroll-padding-top: 54px; }
+.looks { display: contents; }
+.look-tools { border-bottom: 1px solid var(--panel-line); }
+/* 选完最下面的牌背也能直接保存。矮横屏把高度留给选项。 */
+@media (min-height: 540px) {
+  .set-panel { scroll-padding-top: 104px; }
+  .set-panel .pop-head { height: 48px; }
+  .look-tools {
+    position: sticky; top: 48px; z-index: 4; margin-inline: -12px; padding-inline: 12px;
+    background: var(--panel-solid, #fbf5e6);
+  }
+}
+.look-tools, .look-item, .looks button { display: flex; align-items: center; gap: 8px; }
+.look-tools, .look-item { justify-content: space-between; }
+.looks button {
+  min-height: 44px; min-width: 44px; font-size: 14px; font-weight: 600;
+  line-height: 1.3; text-align: left; color: var(--panel-ink); border-radius: 7px; padding: 0;
+}
+.look-tools button { white-space: nowrap; padding-block: 6px; }
+.looks svg { flex: none; width: 20px; height: 20px; }
+.looks :is([data-act="saveLook"][aria-pressed="true"],[data-act="removeLook"]) svg {
+  fill: #edb743; stroke: #82510b;
+}
+[data-theme="dark"] .looks :is([aria-pressed="true"],[data-act="removeLook"]) svg { stroke: #ffcf76; }
+.looks [data-act="showLooks"] { gap: 2px; font-weight: 500; font-size: 13px; }
+.looks [data-act="showLooks"] svg { width: 16px; height: 16px; transform: rotate(90deg); }
+.looks [aria-expanded="true"] svg { transform: rotate(-90deg); }
+.looks button:focus-visible { outline: 2px solid var(--panel-ink); outline-offset: -2px; }
+.look-cover.chip {
+  display: flex; flex: none; justify-content: flex-end; align-items: center; width: 82px; height: 38px;
+  padding: 0 7px 2px 0; border-radius: 6px; box-shadow: inset 0 0 0 1px #0002;
+}
+.look-cover.illustrated { background: var(--thumb) center/cover var(--room); }
+.look-cover .sample { width: 19px; height: 25px; transform: rotate(6deg); }
+.look-cover .bk { transform: translateX(2px) rotate(-9deg); }
+.look-cover img { display: block; width: 100%; height: 100%; border-radius: inherit; }
+.look-list { padding-block: 2px 6px; border-bottom: 1px solid var(--panel-line); }
+.look-list .theme-switch { justify-content: space-between; }
+.look-item { gap: 0; }
+.look-item [data-act="useLook"] { flex: 1; padding: 6px; gap: 10px; }
+.look-item [data-act="useLook"][aria-pressed="true"] { background: #d7a43c22; box-shadow: inset 0 0 0 1px var(--gold-deep); }
+.look-item button > span:not(.look-cover) { display: grid; gap: 1px; line-height: 1.35; }
+.look-item button > span > span:not(.sample) { color: var(--panel-ink-2); font-size: 12px; font-weight: 500; }
+.look-item [data-act="removeLook"] { justify-content: center; }
+.looks-warning { color: var(--gold-deep); font-size: 13px; padding: 4px 0; }
+.theme-next { text-align: right; }
+.theme-row h3 { flex: none; }
+@media(hover:hover) { .looks button:hover { background-color: #d7a43c19; } }
+@media(max-width:390px) {
+  .look-cover.chip { width: 65px; }
+  .looks button { font-size: 13px; gap: 5px; }
+  .look-tools { gap: 2px; }
+}
+@media(max-width:355px) {
+  .look-cover.chip { width: 56px; }
+  .looks [data-act="showLooks"] { font-size: 12px; }
+}

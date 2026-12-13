@@ -45,4 +45,20 @@ describe('cueOf', () => {
     const c2 = cueOf(view({ phase: 'claim', turn: 2, discard: { seat: 1, tile: 40 }, legal: { claim } }), false).key;
     expect(c1).not.toBe(c2);
   });
+  it('牌河和被各家拿走的弃牌合计区分出牌回合，杠后补牌不另算', () => {
+    const play = (discards: number[], other: {type: string; from: number}[][]) => cueOf(view({
+      phase: 'play', turn: 0, legal: legalPlay,
+      players: [{ discards, melds: [{ type: 'agang', from: -1 }] }, ...other.map(melds => ({ melds }))],
+    }), false).key;
+    const start = play([], [[], [], []]);
+    const one = play([46], [[], [], []]);
+    expect(one).not.toBe(start);
+    for (const type of ['chi', 'peng', 'mgang', 'bgang']) {
+      expect(play([], [[{ type, from: 0 }], [], []])).toBe(one);
+    }
+    const two = play([], [[{ type: 'chi', from: 0 }], [], [{ type: 'peng', from: 0 }]]);
+    expect(two).toBe(play([46, 7], [[], [], []]));
+    expect(two).not.toBe(one);
+    expect(play([], [[{ type: 'chi', from: 0 }], [{ type: 'peng', from: 1 }], [{ type: 'bgang', from: 0 }]])).toBe(two);
+  });
 });

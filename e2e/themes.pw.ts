@@ -141,3 +141,145 @@ test('老玩家开局前手选后刷新仍用本次搭配，下一局再继续�
   await hand(page,2);
   expect(await current(page)).toEqual(['court','amber','amber']);
 });
+
+test('同一桌景收藏不同牌背，隔局按收藏轮换，关掉后保持整套', async ({page}) => {
+  await installFreeze(page);
+  await roomWithBots(page);
+  await page.click('.top [data-act=settings]');
+  const star = page.locator('[data-act=saveLook]');
+  const list = page.locator('[data-act=showLooks]');
+  const pick = page.locator('[data-act=useLook]');
+  const cycle = page.locator('[data-act=rotateThemes]');
+  const only = page.locator('[data-act=onlyLooks]');
+  await expect(star).toBeVisible({ timeout: 2500 });
+  await page.click('[data-act=setSkin][data-v=rail]');
+  await page.click('[data-act=setFin][data-v=amber]');
+  await page.click('[data-act=setBack][data-v=agate]');
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await page.click('[data-act=setBack][data-v=pearl]');
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+  await star.click();
+  await list.click();
+  await expect(pick).toHaveCount(2);
+  await expect(only).not.toBeChecked();
+  await expect(page.locator('.theme-next')).toContainText('星海鲸游');
+  // 模拟另一个操作占住 Web Lock。刷新不能丢失刚选的轮换方式。
+  await page.evaluate(async () => {
+    if (!navigator.locks) return;
+    await new Promise<void>(ready => {
+      void navigator.locks.request('mj-looks', () => { ready(); return new Promise<void>(() => {}); });
+    });
+  });
+  await only.check();
+  await expect(page.locator('.theme-next')).toContainText('绯樱');
+  const a = ['rail','amber','agate'], b = ['rail','amber','pearl'];
+  await page.reload();
+  await page.locator('.hand .t').first().waitFor({state:'attached'});
+  if (await page.locator('[data-act=keepPortrait]').isVisible()) await page.click('[data-act=keepPortrait]');
+  expect(await current(page)).toEqual(b);
+  await page.click('.top [data-act=settings]');
+  await list.click();
+  await expect(only).toBeChecked();
+  await hand(page, 22);
+  expect(await current(page)).toEqual(a);
+  await hand(page, 23);
+  expect(await current(page)).toEqual(b);
+  await cycle.uncheck();
+  await pick.first().click();
+  expect(await current(page)).toEqual(a);
+  await hand(page, 24);
+  expect(await current(page)).toEqual(a);
+  await cycle.check();
+  await star.click();
+  await hand(page, 25);
+  expect(await current(page)).toEqual(b);
+  await hand(page, 26);
+  expect(await current(page)).toEqual(b);
+  await star.click();
+  await expect(list).toHaveCount(0);
+  await hand(page, 27);
+  expect(await current(page)).toEqual(['whale','pearl','pearl']);
+});
+
+test('收藏在准备页一键套用，切语言和刷新不丢，拒绝写入时说明只在本页生效', async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mj-tut-off', '1');
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, val) {
+      if (key === 'mj-looks' && (window as any).__blocked) throw new Error('blocked');
+      return set.call(this, key, val);
+    };
+  });
+  await page.goto('/?lang=en');
+  await page.click('[data-act=quick]');
+  await page.click('[data-act=themeSettings]');
+  const star = page.locator('[data-act=saveLook]');
+  await expect(star).toBeVisible({timeout: 2500});
+  await star.focus();
+  await page.keyboard.press('Enter');
+  await expect(star).toBeFocused();
+  await page.click('[data-act=setSkin][data-v=cat]');
+  await page.click('[data-act=showLooks]');
+  await page.click('[data-act=useLook]');
+  expect(await current(page)).toEqual(['moon','ivory','ivory']);
+  await page.click('.set-panel [data-act=lang]');
+  await expect(star).toHaveAttribute('aria-pressed','true');
+  await page.reload();
+  await page.click('[data-act=themeSettings]');
+  await expect(star).toHaveAttribute('aria-pressed','true');
+  await page.evaluate(()=>{ (window as any).__blocked = true; });
+  await star.click();
+  await expect(page.locator('.looks-warning')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-act=themeSettings]')).toBeFocused();
+});
+
+test('另一个标签页的收藏消息晚到，恢复写入时保留双方修改，整套写失败不混搭', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'desktop', '同源存储验证一次');
+  await page.addInitScript(() => {
+    localStorage.setItem('mj-tut-off','1');
+    addEventListener('storage', e => e.stopImmediatePropagation(), true);
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, val) {
+      if (key === (window as any).__failKey) throw new Error('quota');
+      return set.call(this, key, val);
+    };
+  });
+  await page.goto('/?lang=zh');
+  await page.click('[data-act=quick]');
+  await page.click('[data-act=themeSettings]');
+  const tab = await context.newPage();
+  await tab.route('**/blank-local', r => r.fulfill({ contentType: 'text/html', body: '<title>Local</title>' }));
+  await tab.goto('/blank-local');
+  const save = page.locator('[data-act=saveLook]');
+  const stored = () => tab.evaluate(() => JSON.parse(localStorage.getItem('mj-looks')!).sets);
+  const other = ['rail','amber','pearl'];
+  await tab.evaluate(a => localStorage.setItem('mj-looks',JSON.stringify({sets:[a],only:false})), other);
+  await save.click();
+  await expect(save).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(stored, {timeout:2000}).toEqual([other,['moon','ivory','match']]);
+  await page.evaluate(()=>{ (window as any).__failKey = 'mj-looks'; });
+  await save.click();
+  await expect(page.locator('.looks-warning')).toBeVisible();
+  await tab.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem('mj-looks')!);
+    data.sets.push(['cat','glacier','match']);
+    localStorage.setItem('mj-looks', JSON.stringify(data));
+  });
+  await page.evaluate(()=>{ (window as any).__failKey = ''; });
+  await page.click('[data-act=showLooks]');
+  await page.check('[data-act=onlyLooks]');
+  await expect(page.locator('.looks-warning')).toHaveCount(0);
+  await expect.poll(stored).toEqual([other,['cat','glacier','match']]);
+  await page.click('[data-act=removeLook][data-v="cat/glacier/match"]');
+  await expect.poll(stored).toEqual([other]);
+
+  await page.evaluate(()=>{ (window as any).__failKey = 'mj-back'; });
+  await page.click('[data-act=useLook]');
+  expect(await current(page)).toEqual(other);
+  await expect(page.locator('.looks-warning')).toBeVisible();
+  const onDisk = await page.evaluate(()=>['mj-skin','mj-tiles','mj-back'].map(k=>localStorage.getItem(k)));
+  expect(onDisk).toEqual([null,null,null]);
+  await tab.close();
+});
