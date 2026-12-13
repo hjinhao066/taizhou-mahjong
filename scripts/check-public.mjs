@@ -8,6 +8,15 @@ for (const d of ['tiles', 'assets']) {
   if (!existsSync(p(d)) || readdirSync(p(d)).length === 0) bad.push(`public/${d}/ 不存在或是空的`);
 }
 if (!existsSync(p('tiles/dr.svg'))) bad.push('public/tiles/dr.svg 不存在');
+const glyphs = [...'mps'].flatMap(suit => [...'123456789'].map(n => suit + n)).concat(['we','ws','ww','wn','dr','dg','dw']);
+for (const f of ['assets/estuary-felt.webp', 'assets/zimo.webp', 'tiles/ink/back.svg',
+  ...glyphs.flatMap(code => ['','en/'].map(lang => `tiles/ink/${lang}${code}.svg`)),
+  'assets/estuary-felt-thumb.webp', 'assets/enamel-dials.webp',
+  ...['ivory','pearl','porcelain','celadon','glacier','amber','bamboo','agate'].flatMap(f => ['face','back'].map(side => `assets/stone-${f}-${side}.webp`)),
+  ...['dragon', 'koi', 'moon', 'crane', 'rail', 'whale', 'court', 'firebird', 'cat'].flatMap(s => ['', '-tall', '-thumb'].map(size => `assets/table-${s}${size}.webp`)),
+  ...['day', 'night'].flatMap(s => ['', '-small'].map(size => `assets/estuary-${s}${size}.webp`))]) {
+  if (!existsSync(p(f)) || !statSync(p(f)).size) bad.push('public/' + f + ' 缺失或为空');
+}
 const css = existsSync(p('app.css')) ? statSync(p('app.css')).size : 0;
 if (css < 80 * 1024) bad.push(`public/app.css 只有 ${Math.round(css / 1024)}KB（正常约 100KB，少于 80KB 说明没拷进 design/mockup/table.css）`);
 // 配音：缺一句线上就没声（以前会退回浏览器机器音，老大 12-13 嫌难听，现在去掉了兜底）

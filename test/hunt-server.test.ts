@@ -73,6 +73,13 @@ function midHand(code: string) {
   return { f, r };
 }
 
+it('客户端请求关闭时服务端回应关闭帧，浏览器才能触发重连', async () => {
+  const shard = new Shard(fakeCtx() as any, {} as any);
+  const socket = new FakeWS();
+  await shard.webSocketClose(socket as any);
+  expect(socket.closed).toBe(true);
+});
+
 describe('worker：暂停点在观战路径上丢失', () => {
   it('全员掉线暂停的局，被观战者看一眼再走，DO 重启后整手作废重发', async () => {
     const code = '43210';

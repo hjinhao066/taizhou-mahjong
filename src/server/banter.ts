@@ -6,12 +6,12 @@
 /** 句子分类 → PHRASES 下标（见 src/engine/chat.ts） */
 export const LINES = {
   envy: [14, 8],              // 你的牌也太好了吧 / 你这牌打得太精了
-  envyKong: [20, 14],         // 又开杠，发财了啊 / 你的牌也太好了吧
+  envyKong: [20, 14, 22],         // 又开杠，发财了啊 / 你的牌也太好了吧
   bad: [15, 2],               // 手气太差了 / 这把牌太臭了（开局虚张声势，不一定真）
   bluff: [21, 5, 11],         // 这把我要翻身了 / 手气来了挡都挡不住 / 财神快到我这里来
-  filler: [7, 12, 11, 9],     // 打一张好牌嘛 / 和你们打牌真开心 / 财神快到 / 稍等，我想想
+  filler: [7, 12, 11, 9, 24],     // 打一张好牌嘛 / 和你们打牌真开心 / 财神快到 / 稍等，我想想
   hurry: [0, 16],             // 快点吧，我等到花儿都谢了 / 快点啊，别磨蹭了
-  zimoCheer: [17, 8],         // 好家伙，自摸了！ / 你这牌打得太精了
+  zimoCheer: [17, 8, 23],         // 好家伙，自摸了！ / 你这牌打得太精了
   dealtIn: [18, 4],           // 哈哈，放炮了吧 / 你是故意放炮的吧（嘲讽点炮的人）
   iDealt: [15, 2],            // 自己点炮：手气太差了 / 这把牌太臭了
   iWon: [1, 5],               // 不好意思，又要胡了 / 手气来了
@@ -34,9 +34,9 @@ export interface Persona {
 
 /** 按性格分（PERSONAS 见 src/server/ai/catalog.ts）。表格同时写进 README 的「电脑说话」一节 */
 export const PERSONA_TALK: Record<string, Persona> = {
-  话痨阿姨: { quota: [3, 3], talk: 1.4, prefer: { filler: [12, 7], hurry: [0], console: [19], envy: [14] }, emotes: [1, 4, 2] },
-  激进赌徒: { quota: [2, 3], talk: 1.1, prefer: { dealtIn: [18, 4], envyKong: [20], bluff: [21, 5], iWon: [1] }, emotes: [6, 2, 5] },
-  稳健老手: { quota: [2, 2], talk: 0.8, prefer: { envy: [8], filler: [9, 7], console: [19] }, emotes: [0, 4] },
+  话痨阿姨: { quota: [3, 3], talk: 1.4, prefer: { filler: [12, 7, 24], hurry: [0], console: [19], envy: [14] }, emotes: [1, 4, 2] },
+  激进赌徒: { quota: [2, 3], talk: 1.1, prefer: { dealtIn: [18, 4], envyKong: [20, 22], bluff: [21, 5], iWon: [1] }, emotes: [6, 2, 5] },
+  稳健老手: { quota: [2, 2], talk: 0.8, prefer: { zimoCheer: [23], envy: [8], filler: [9, 7], console: [19] }, emotes: [0, 4] },
   冷面高手: { quota: [2, 2], talk: 0.6, prefer: { hurry: [16], envy: [8], bad: [2] }, emotes: [3, 4] },
 };
 const DEFAULT: Persona = { quota: [2, 3], talk: 1, prefer: {}, emotes: [0, 2] };

@@ -1,13 +1,13 @@
-// 构建：生成提示词 → 打包客户端 → 把 design/ 的样式、牌面和素材拷进 public/
+// 构建：打包客户端、拷贝素材，最后生成 Worker 的提示词
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
+import { buildTileInk } from './tile-ink.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const p = (x) => root + x;
 const out = p('public/');
 
-execFileSync('node', [p('scripts/gen-prompts.mjs')], { stdio: 'inherit' });
 mkdirSync(out, { recursive: true });
 
 // design/ 的文件只读，拷过来改路径
@@ -15,10 +15,12 @@ const css = existsSync(p('design/mockup/table.css'))
   ? readFileSync(p('design/mockup/table.css'), 'utf8').replaceAll('../assets/', 'assets/').replaceAll('../tiles/', 'tiles/')
   : '';
 // 功能包各自的样式接在后面（连庄特效、主屏幕应用和二维码）
-const extraCss = ['src/client/streak.css', 'src/client/pwa.css', 'src/client/wild.css'].filter((f) => existsSync(p(f))).map((f) => readFileSync(p(f), 'utf8')).join('\n');
-writeFileSync(out + 'app.css', css + '\n' + readFileSync(p('src/client/app.css'), 'utf8') + '\n' + extraCss);
+const extraCss = ['src/client/streak.css', 'src/client/pwa.css', 'src/client/wild.css', 'src/client/coast.css', 'src/client/finishes.css'].filter((f) => existsSync(p(f))).map((f) => readFileSync(p(f), 'utf8')).join('\n');
+const styles = css + '\n' + readFileSync(p('src/client/app.css'), 'utf8') + '\n' + extraCss;
+writeFileSync(out + 'app.css', (await transform(styles, { loader: 'css', minify: true, target: ['safari15', 'chrome100'] })).code);
 
 if (existsSync(p('design/tiles'))) cpSync(p('design/tiles'), out + 'tiles', { recursive: true, filter: (f) => !f.endsWith('.html') });
+buildTileInk(p('design/tiles/'), out + 'tiles/ink/');
 if (existsSync(p('design/assets'))) cpSync(p('design/assets'), out + 'assets', { recursive: true, filter: (f) => !f.endsWith('.md') });
 if (existsSync(p('static'))) cpSync(p('static'), out, { recursive: true });
 // 有配音包（主仓库）时：代码里会放的每句配音都要有文件，缺一个就构建失败（开源仓库没有配音包，跳过）
@@ -89,6 +91,7 @@ writeFileSync(out + 'index.html', `<!doctype html>
 <link rel="icon" href="tiles/dr.svg">
 ${EARLY_WS}<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" as="script" href="app.js?v=${version}">
 <link rel="stylesheet" href="app.css?v=${version}">
 </head>
 <body>
@@ -100,4 +103,6 @@ ${EARLY_WS}<link rel="manifest" href="manifest.webmanifest">
 `);
 // 主屏幕应用比这个构建号判断有没有新版本（/api/health 的 build）
 writeFileSync(out + 'version.json', JSON.stringify({ build: version }));
+// Worker 监听 src/。等 public/ 就绪再更新生成文件，避免检查读到拷贝中的素材。
+execFileSync('node', [p('scripts/gen-prompts.mjs')], { stdio: 'inherit' });
 console.log('built', version, 'assets:', assets.length);

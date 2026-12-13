@@ -216,7 +216,7 @@ test('观战：看不到任何人的手牌、不能操作，显示观战中和�
     return v.game.players.some((p: any) => p.hand !== null) || v.game.legal !== null || v.game.drawn !== -1;
   });
   expect(leak).toBe(false);
-  await expect(w.locator('.hand .t img[src*="tiles/m"], .hand .t img[src*="tiles/p"], .hand .t img[src*="tiles/s"]')).toHaveCount(0);
+  await expect(w.locator('.hand .t img:not([src$="back.svg"])')).toHaveCount(0);
   await expect(w.locator('[data-act="chat"]')).toHaveCount(0);
   await expect(page.locator('.watching .num')).toHaveText('1');
   await w.screenshot({ path: info.outputPath('watch.png') });

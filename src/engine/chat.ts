@@ -1,5 +1,7 @@
 // 快捷语音和表情（前后端共用）。前 14 句和表情按设计会话 design/mockup/data.js；第 15 句给被碰的电脑用。
 // 快捷语以 design/mockup/data.js 的 14 句为准（英文 phrasesEn，顺序一一对应）。配音是付费 TTS 预录的 mp3（static/voice/，见 README）。
+// 其余三句只用于电脑应景接话，没有预录音频。
+export const QUICK_COUNT = 22;
 export const PHRASES = [
   '快点吧，我等到花儿都谢了',
   '不好意思，又要胡了',
@@ -24,6 +26,9 @@ export const PHRASES = [
   '没事，下把赢回来',
   '又开杠，发财了啊',
   '这把我要翻身了',
+  '茶还没凉呢，你又杠上了！',
+  '哎哟，这张你都摸得到！',
+  '先说好，今天谁赢谁请夜宵。',
 ] as const;
 export const PHRASES_EN = [
   'Hurry up, my flowers have wilted waiting!',
@@ -48,6 +53,9 @@ export const PHRASES_EN = [
   "No worries, win it back next round.",
   "Another kong? You're rolling in it!",
   'This hand is my comeback.',
+  "Another kong? My tea’s still hot!",
+  "How did you pull that one?",
+  "Winner buys us all a midnight snack!",
 ] as const;
 /** 电脑玩家固定场景用的句子编号 */
 /** 电脑胡了说「不好意思，又要胡了」；被碰了说「你这牌打得太精了」 */

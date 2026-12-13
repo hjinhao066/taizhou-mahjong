@@ -55,3 +55,5 @@ html:has(.callout:not(.k-dice)) .wildtip, html:has(.streakfx) .wildtip, html:has
   .wt-body > .wt-left { display: block; }
   .de-flash .hand .t:has(> .de) { animation: none; filter: drop-shadow(0 0 6px rgba(255, 210, 90, .95)); }
 }
+/* 开局时立刻进设置或离桌，延迟出现的提示不能抢走按钮。 */
+html:has(.set-panel, .home) .wildtip { display: none; }

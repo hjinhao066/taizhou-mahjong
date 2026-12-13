@@ -47,15 +47,13 @@ let pressAt: { x: number; y: number } | null = null;
 let bubble: HTMLElement | null = null;
 let bubbleTimer = 0;
 function hideBubble() { clearTimeout(bubbleTimer); bubble?.remove(); bubble = null; }
-function showBubble(el: HTMLElement, text: string) {
+function showBubble(r: DOMRect, text: string) {
   hideBubble();
-  if (!el.isConnected) return; // 等的这会儿重画过了
   const b = document.createElement('div');
   b.className = 'tname';
   b.setAttribute('role', 'status');
   b.textContent = text;
   document.body.appendChild(b);
-  const r = el.getBoundingClientRect();
   const w = b.offsetWidth;
   b.style.left = `${Math.round(Math.min(innerWidth - w - 6, Math.max(6, r.left + r.width / 2 - w / 2)))}px`;
   b.style.top = `${Math.round(Math.max(6, r.top - b.offsetHeight - 6))}px`;
@@ -71,7 +69,15 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (!el || el.closest('.hand')) return;
     const name = el.dataset.name!;
     pressAt = { x: e.clientX, y: e.clientY };
-    pressTimer = window.setTimeout(() => { pressAt = null; if (el.dataset.name === name) showBubble(el, name); }, 450);
+    // 等待时别家可能已经吃碰走了这张牌。只在原牌河仍在时沿用按下的位置。
+    const river = el.closest('.river');
+    const anchor = river ? el.getBoundingClientRect() : null;
+    pressTimer = window.setTimeout(() => {
+      pressAt = null;
+      if (lang !== 'en') return;
+      if (el.isConnected && el.dataset.name === name) showBubble(el.getBoundingClientRect(), name);
+      else if (river?.isConnected && anchor) showBubble(anchor, name);
+    }, 450);
   }, { passive: true });
   document.addEventListener('pointermove', (e) => { if (pressAt && Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 8) cancelPress(); }, { passive: true, capture: true });
   for (const ev of ['pointerup', 'pointercancel', 'scroll'] as const) document.addEventListener(ev, cancelPress, { passive: true, capture: true });

@@ -206,21 +206,27 @@ export function settleSheet(): string {
     const P = r.players[w];
     const how = t(('how_' + r.how) as Key);
     const from = r.how === 'discard' && r.from !== null ? ` · ${esc(t('dealtIn', { who: windWord(windOf(r.from)) + ' ' + nameOf(r.from) }))}` : '';
-    head = `<h2>${esc(how)}</h2><span class="who">${seatLbl(w)}${from}</span>${C.headExtra ? C.headExtra(r, nameOf) : ''}`;
+    const title = r.how === 'zimo' && lang === 'zh'
+      ? `<img class="zimo-art" src="assets/zimo.webp" alt=""><span>${esc(how)}</span>` : esc(how);
+    head = `<h2${r.how === 'zimo' ? ' class="self-draw"' : ''}>${title}</h2><span class="who">${seatLbl(w)}${from}</span>${C.headExtra ? C.headExtra(r, nameOf) : ''}`;
     top = `${handHtml(r, P, g.deKind)}<div class="sh-calc">${scoreBlock(P.score, r.how, w)}</div>`;
     // 胡家的牌占整行；下面左边胡家算分、每笔钱的式子，右边每家一行
   }
 
   // 每家一行：名字（手机上点开看牌点明细）、牌点、付胡家、互算、本局、累计
   const isReady = (s: number) => { const x = v.seats[s]; return !!x && (!!v.ready?.[s] || x.bot || !x.online); };
-  const who = (s: number) => (v.played?.[s]?.moved ? esc(nameOfSeat(s)) + ' ' : '');
-  const readyTag = (s: number) => (v.stage !== 'result' || !v.seats[s] ? '' : isReady(s)
-    ? `<b class="rdytag on">${who(s)}✓ ${esc(t('readyTag'))}</b>` : `<b class="rdytag">${who(s)}${esc(t('waitTag'))}</b>`);
-  // 名字下面第二行：你、庄家、胡、下一局准备了没有；房主还能请电脑离座（不加宽表格）
-  const rdyLine = (s: number, x: any, swapped: boolean) => {
-    const rm = v.host && v.stage === 'result' && x?.bot && !swapped ? `<button type="button" class="rmbot" data-act="removeBot" data-seat="${s}" aria-label="${esc(t('removeAI'))}" title="${esc(t('removeAI'))}">${C.svg('close')}</button>` : '';
+  // 结算按上局座位排列。累计与准备跟人走，离开的人只保留上局输赢。
+  // 新入座者只在空出的行显示准备状态，不能把他算作上局玩家。
+  const current = [0, 1, 2, 3].map((s) => v.played?.[s]?.currentSeat ?? (v.played?.[s]?.moved ? -1 : s));
+  const newcomers = [0, 1, 2, 3].filter((i) => !current.includes(i));
+  const readySeat = current.map((i) => i >= 0 ? i : newcomers.shift()!);
+  const rdyLine = (s: number) => {
+    const i = readySeat[s], x = v.seats[i];
+    const rm = v.host && v.stage === 'result' && x?.bot && current[s] >= 0 ? `<button type="button" class="rmbot" data-act="removeBot" data-seat="${i}" aria-label="${esc(t('removeAI'))}" title="${esc(t('removeAI'))}">${C.svg('close')}</button>` : '';
+    const who = current[s] < 0 && x ? esc(nameOfSeat(i)) + ' ' : '';
+    const tag = v.stage !== 'result' || !x ? '' : isReady(i)
+      ? `<b class="rdytag on">${who}✓ ${esc(t('readyTag'))}</b>` : `<b class="rdytag">${who}${esc(t('waitTag'))}</b>`;
     const tags = `${s === r.winner ? `<b class="wtag">${esc(t('winnerTag'))}</b>` : ''}${youTag(s)}${dlrTag(s)}`;
-    const tag = readyTag(s);
     return tags || tag || rm ? `<span class="rdyline">${tags}${tag}${rm}</span>` : '';
   };
   const order = [0, 1, 2, 3].map((i) => ((r.winner ?? C.me()) + i) % 4);
@@ -231,9 +237,8 @@ export function settleSheet(): string {
     const P = r.players?.[s];
     const pts = P ? P.score.points : 0;
     const tw = sum(s, 'win'), mu = sum(s, 'diff');
-    const x = v.seats[s];
-    const swapped = !!v.played?.[s]?.moved; // 服务器按 pid 判断换没换人，改名不算（复审 2）
-    const av = swapped ? `<span class="av av-txt" aria-hidden="true">${esc(Array.from(nameOf(s))[0] ?? '')}</span>` : C.avatar(s);
+    const x = v.seats[current[s]];
+    const av = !x ? `<span class="av av-txt" aria-hidden="true">${esc(Array.from(nameOf(s))[0] ?? '')}</span>` : C.avatar(current[s]);
     const lbl = `${esc(lang === 'zh' ? windShort(windOf(s)) : windWord(windOf(s)))} · ${esc(nameOf(s))}`;
     // 胡家的明细在上面；未胡家的在这一行下面
     const hasDetail = !!P && s !== r.winner;
@@ -242,12 +247,12 @@ export function settleSheet(): string {
       ? `<button type="button" class="st-tog" data-act="stToggle" data-v="${s}" aria-expanded="${open}" aria-controls="st-dt-${s}" title="${esc(L('牌点怎么来的', 'How these points add up'))}">${av}<span class="st-nm">${lbl}</span><i class="chev" aria-hidden="true">${C.svg('next')}</i></button>`
       : `<span class="st-tog st-static">${av}<span class="st-nm">${lbl}</span></span>`;
     const detail = open ? `<tr class="dt" id="st-dt-${s}"><td colspan="6"><div class="st-detail">${scoreBlock(P.score, null, s)}</div></td></tr>` : '';
-    return `<tr class="st-row${s === myRow ? ' mine' : ''}${s === r.winner ? ' wr' : ''}${open ? ' open' : ''}" data-seat="${s}"><td class="who"><div>${name}${rdyLine(s, x, swapped)}</div></td>
+    return `<tr class="st-row${s === myRow ? ' mine' : ''}${s === r.winner ? ' wr' : ''}${open ? ' open' : ''}" data-seat="${s}"><td class="who"><div>${name}${rdyLine(s)}</div></td>
       <td>${pts}${P?.score.liezi ? ` <small>${esc(t('capped'))}</small>` : ''}${cpung(s) ? ` <small class="cpung">${esc(L('含暗刻', 'incl. concealed'))}</small>` : ''}</td>
       <td class="${tw > 0 ? 'pos' : tw < 0 ? 'neg' : ''}">${tw ? fmt(tw) : '—'}</td>
       <td class="${mu > 0 ? 'pos' : mu < 0 ? 'neg' : ''}">${mu ? fmt(mu) : '—'}</td>
       <td class="tot ${r.money[s] > 0 ? 'pos' : r.money[s] < 0 ? 'neg' : ''}">${fmt(r.money[s])}</td>
-      <td class="cum">${x && !swapped ? fmt(x.score) : '—'}</td></tr>${detail}`;
+      <td class="cum">${x ? fmt(x.score) : '—'}</td></tr>${detail}`;
   }).join('');
   const table = `<table class="pay"><thead><tr><th>${esc(t('colSeat'))}</th><th>${esc(t('colPoints'))}</th><th>${esc(t('colToWinner'))}</th><th>${esc(t('colMutual'))}</th><th>${esc(t('colTotal'))}</th><th>${esc(t('colScore'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
   // 每一笔：谁付谁、式子、钱（先付胡家，再未胡家之间）
@@ -260,7 +265,7 @@ export function settleSheet(): string {
   const waiting = [0, 1, 2, 3].filter((s) => v.seats[s] && !isReady(s));
   // 「座位」人人都能开：换座、选座在这里（老大 12-12）；房主另外能请电脑离座
   const foot = S.watch ? '' : `<button type="button" class="btn ghost sm" data-act="seats">${C.svg('seats')}${esc(t('seats'))}</button>
-    ${ready ? `<span class="muted wait">${esc(waiting.length ? t('waitFor', { names: waiting.map(nameOf).join(lang === 'zh' ? '、' : ', ') }) : t('ready'))}</span>` : `<button type="button" class="btn primary" data-act="next">${esc(t('next'))}</button>`}`;
+    ${ready ? `<span class="muted wait">${esc(waiting.length ? t('waitFor', { names: waiting.map(nameOfSeat).join(lang === 'zh' ? '、' : ', ') }) : t('ready'))}</span>` : `<button type="button" class="btn primary" data-act="next">${esc(t('next'))}</button>`}`;
   return `<div class="veil"><section class="sheet settle" role="dialog" aria-label="${esc(t('settleTitle'))}">
     <div class="sh-head">${head}${big}</div>
     <div class="st-body" data-keep-scroll="settle:${esc(key)}"><div class="st-grid${top ? '' : ' draw'}">${top}<div class="sh-pay">${table}</div>${xfer}${C.aiPanel()}</div></div>

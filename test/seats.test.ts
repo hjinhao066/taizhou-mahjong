@@ -35,7 +35,7 @@ describe('选座换座', () => {
     expect(vb.swapReq).toMatchObject({ from: 0, to: 1 });
     expect(vb.swapReq.left).toBeGreaterThan(29_000);
     expect(r.handle('A', { t: 'sit', seat: 1 })).toBe('swapBusy');
-    expect(r.handle('B', { t: 'swapAns', ok: true })).toBeNull();
+    expect(r.handle('B', { t: 'swapAns', id: r.view(1).swapReq!.id, ok: true })).toBeNull();
     expect(seatOf(r, 'A')).toBe(1);
     expect(seatOf(r, 'B')).toBe(0);
     expect(r.d.seats[1]!.score).toBe(30);
@@ -47,26 +47,27 @@ describe('选座换座', () => {
   it('拒绝：不换，发起方收到提示', () => {
     const { r, f } = lobby(['A', 'B']);
     r.handle('A', { t: 'sit', seat: 1 });
-    r.handle('B', { t: 'swapAns', ok: false });
+    r.handle('B', { t: 'swapAns', id: r.view(1).swapReq!.id, ok: false });
     expect(seatOf(r, 'A')).toBe(0);
     expect(f.log.some((l) => l.to === 'A' && l.m.t === 'notice' && l.m.key === 'swapDeclined')).toBe(true);
   });
   it('30 秒没回算拒绝，定时器清干净；之后再答也不换', () => {
     const { r, f } = lobby(['A', 'B']);
     r.handle('A', { t: 'sit', seat: 1 });
+    const id = r.view(1).swapReq!.id;
     f.run(30_001);
     expect((r.view(1) as any).swapReq).toBeNull();
     expect(f.log.some((l) => l.to === 'A' && l.m.t === 'notice' && l.m.key === 'swapTimeout')).toBe(true);
     expect(f.pending()).toBe(0);
-    r.handle('B', { t: 'swapAns', ok: true });
+    r.handle('B', { t: 'swapAns', id, ok: true });
     expect(seatOf(r, 'A')).toBe(0);
   });
   it('只有被问的人能答；打牌中不能换', () => {
     const { r } = lobby(['A', 'B', 'C']);
     r.handle('A', { t: 'sit', seat: 1 });
-    r.handle('C', { t: 'swapAns', ok: true });
+    r.handle('C', { t: 'swapAns', id: r.view(1).swapReq!.id, ok: true });
     expect(seatOf(r, 'A')).toBe(0);
-    r.handle('B', { t: 'swapAns', ok: false });
+    r.handle('B', { t: 'swapAns', id: r.view(1).swapReq!.id, ok: false });
     r.handle('A', { t: 'start' });
     expect(r.handle('A', { t: 'sit', seat: 3 })).toBe('notDuringHand');
   });
@@ -75,7 +76,7 @@ describe('选座换座', () => {
     r.d.history.push({ no: 1, winner: 0, how: 'zimo', money: [30, -10, -10, -10], dealer: 0 });
     r.d.stage = 'result';
     r.handle('A', { t: 'sit', seat: 1 });
-    r.handle('B', { t: 'swapAns', ok: true });
+    r.handle('B', { t: 'swapAns', id: r.view(1).swapReq!.id, ok: true });
     expect(seatOf(r, 'A')).toBe(1);
     expect(r.d.history[0].money).toEqual([-10, 30, -10, -10]);
     expect(r.d.history[0].winner).toBe(1);
@@ -84,7 +85,7 @@ describe('选座换座', () => {
   it('被拒后 60 秒内不能再问同一个人；有人离座请求作废', () => {
     const { r, f } = lobby(['A', 'B', 'C']);
     r.handle('A', { t: 'sit', seat: 1 });
-    r.handle('B', { t: 'swapAns', ok: false });
+    r.handle('B', { t: 'swapAns', id: r.view(1).swapReq!.id, ok: false });
     expect(r.handle('A', { t: 'sit', seat: 1 })).toBe('swapCool');
     expect(r.handle('A', { t: 'sit', seat: 2 })).toBeNull(); // 问别人可以
     r.handle('C', { t: 'leave' });

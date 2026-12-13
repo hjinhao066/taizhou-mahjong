@@ -93,7 +93,9 @@ def parse_phrases():
         items = re.findall(r"""'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)\"""", m.group(1))
         out[lang] = [a or b for a, b in items]
     assert len(out["zh"]) == len(out["en"]), "zh/en phrase count differs"
-    return out
+    # 电脑专用的即兴接话只显示文字，与 playVoice 和 check-voice 的范围一致。
+    count = int(re.search(r"export const QUICK_COUNT = (\d+)", src).group(1))
+    return {lang: lines[:count] for lang, lines in out.items()}
 
 
 ZH_CALL_RATE = -20  # 单字的吃/碰/杠略放慢，拖一点尾音更像拍牌喊出来，也不会短到被吞

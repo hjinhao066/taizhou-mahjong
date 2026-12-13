@@ -132,7 +132,7 @@ describe('复审 20：换座跟结算页、开局', () => {
       const winnerName = 'A';
       const moneyBefore = [...res.money];
       r.handle('A', { t: 'sit', seat: 1 });
-      r.handle('B', { t: 'swapAns', ok: true });
+      r.handle('B', { t: 'swapAns', id: r.view(1).swapReq!.id, ok: true });
       const v: any = r.view(0);
       expect(r.d.seats[1]!.pid).toBe('A'); // 换成了
       expect(v.played[0].name).toBe(winnerName); // 这局谁坐哪不变
@@ -148,10 +148,11 @@ describe('复审 20：换座跟结算页、开局', () => {
     const r = Room.create('61295', f.io);
     r.connect('A', 'A'); r.connect('B', 'B');
     r.handle('B', { t: 'sit', seat: 0 }); // B asks host A
+    const id = r.view(0).swapReq!.id;
     r.handle('A', { t: 'start' });
     const v: any = r.view(0);
     expect(v.swapReq).toBeNull();
-    r.handle('A', { t: 'swapAns', ok: true });
+    r.handle('A', { t: 'swapAns', id, ok: true });
     expect(f.log.some((l) => l.to === 'B' && l.m.t === 'notice' && /^swap/.test(l.m.key))).toBe(false);
     expect(r.d.seats[0]!.pid).toBe('A');
   });

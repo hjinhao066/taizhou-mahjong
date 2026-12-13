@@ -1,0 +1,139 @@
+/* 椒江日夜。画面留右边给船和牌，窄屏把画放在题字、操作之间。 */
+.coast, .sheet.tut {
+  --paper: #fff2d8; --wash: rgba(255,242,216,.91); --print: #133f3d;
+  --stamp: #aa321d; --on-stamp: #fff8e9; --rule: #8b7560;
+  --book: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif;
+  --view: url(assets/estuary-day.webp);
+  --small-view: url(assets/estuary-day-small.webp);
+}
+[data-theme="dark"] :is(.coast,.sheet.tut) {
+  --paper: #061f29; --wash: rgba(6,31,41,.94); --print: #fff1cf;
+  --stamp: #ffca70; --on-stamp: #192f30; --rule: #bdab83;
+  --view: url(assets/estuary-night.webp);
+  --small-view: url(assets/estuary-night-small.webp);
+}
+:root .home.coast {
+  --bar-h: 62px; --edge: max(5vw, env(safe-area-inset-left) + 12px);
+  --space: clamp(14px, 4vh, 40px);
+  display: flex; align-items: center; overflow: auto; color: var(--print);
+  padding: calc(var(--bar-h) + env(safe-area-inset-top)) var(--edge) env(safe-area-inset-bottom);
+  background: var(--paper);
+}
+.home.coast::before {
+  content: ""; position: absolute; right: 0; inset-block: 0; width: min(100%,150dvh);
+  background: linear-gradient(90deg,var(--paper),var(--wash) 14%,transparent 52%),
+    var(--view) right bottom / cover no-repeat;
+}
+.coast .bar {
+  height: var(--bar-h); padding: 0 max(2.6vw, env(safe-area-inset-right)) 0 max(2.6vw, env(safe-area-inset-left));
+  background: var(--wash); gap: 6px; z-index: 2; border-bottom: 1px solid #92733b3b;
+}
+.home.coast .bar :is(.avpick,.plate,.acct-in,.ib) {
+  border: none; height: 44px; min-width: 44px;
+  color: #fff6dc; margin: 0; border-radius: 22px; text-shadow: none; font-family: var(--font);
+}
+.home.coast .bar .avpick { border-radius: 50%; padding: 3px; }
+.coast .bar .avpick img { border-radius: 50%; }
+.home.coast .bar .plate { padding: 0 10px; gap: 6px; margin-right: auto; }
+.home.coast .bar .plate .sc { color: #f2c25c; font: 700 16px var(--font); }
+.home.coast .bar .acct-in { padding: 0 10px; font-weight: 600; letter-spacing: 0; }
+.home.coast .bar .ib::before { inset: 2px; }
+.home.coast .bar svg, .home.coast .bar .nm { color: inherit; }
+.home.coast .hero {
+  margin: 0; padding: var(--space) 0; gap: var(--space); align-items: stretch;
+  width: min(39vw,630px); flex: none; position: relative;
+}
+.home.coast .hero .games { gap: 22px; padding: 0; background: none; border-radius: 0; align-self: flex-start; }
+.home.coast .games a { background: none; color: inherit; border-radius: 0; padding: 0 5px; min-width: 44px; min-height: 44px; font: 600 16px var(--font); }
+.home.coast .hero .games a[aria-current] { background: none; color: var(--stamp); box-shadow: inset 0 -3px var(--stamp); }
+.coast .wordmark {
+  color: inherit; font: 800 min(6.2vw,96px)/1.16 var(--book); white-space: nowrap;
+  letter-spacing: .025em; margin: 0; text-align: left;
+}
+.coast:lang(en) .wordmark { font: bold min(4.4vw,70px)/1.06 Georgia,"Times New Roman",serif; letter-spacing: -.035em; }
+.coast .wordmark strong { display: block; font-size: 1.44em; font-weight: inherit; letter-spacing: -.04em; }
+.home.coast .acts { padding: 0; gap: 14px; width: min(100%,410px); align-items: stretch; }
+.home.coast .acts .btn {
+  border-radius: 10px; text-shadow: none; border: none; box-shadow: none; padding: 0 24px;
+  font: 700 21px/1 var(--book); letter-spacing: .08em;
+}
+.home.coast .acts .go {
+  height: clamp(52px,8vh,68px); background: var(--stamp); color: var(--on-stamp); font-size: clamp(22px,3.3vh,30px);
+  outline: 1px solid var(--on-stamp); outline-offset: -5px; box-shadow: 0 4px 10px #1b201520;
+}
+.home.coast .join { display: flex; background: var(--wash); border: 1.5px solid var(--print); border-radius: 10px; gap: 0; }
+.home.coast .join :is(input,.btn) { height: clamp(44px,6.8vh,54px); color: inherit; border-radius: 0; background: none; box-shadow: none; border: none; }
+.home.coast .join .btn { border-left: 1px solid var(--print); }
+.home.coast .join input { padding: 0 16px; font: 500 18px var(--font); }
+.home.coast .join input::placeholder { color: var(--print); opacity: .83; }
+.home.coast:lang(en) .acts .btn { font-family: Georgia,serif; letter-spacing: 0; }
+.home.coast :is(button,a,input):focus-visible { outline: 3px solid var(--print); outline-offset: 2px; }
+@media (hover:hover) {
+  .home.coast .bar button:hover { color: #ffe7ad; }
+  .home.coast :is(.games a,.join .btn):hover { color: var(--stamp); text-decoration: underline; }
+  .home.coast .go:hover { filter: brightness(1.08); }
+}
+@media (max-width: 940px), (max-height: 530px) {
+  :root .home.coast { --bar-h: 52px; --space: clamp(6px,2.5vh,14px); }
+  .coast .bar { padding-inline: max(5px,env(safe-area-inset-left)) max(5px,env(safe-area-inset-right)); gap: 2px; }
+  .home.coast .acts { gap: 8px; }
+  .home.coast .hero { width: 41vw; }
+  .home.coast .acts .btn { padding: 0 14px; }
+}
+@media (max-width: 510px) {
+  .home.coast .bar .acct-in { padding: 0 4px; }
+  .home.coast .bar .ib.lang { padding: 0 4px; }
+  .home.coast .bar .ib.lang svg { display: none; }
+  .home.coast .bar .plate { gap: 3px; padding: 0 6px; }
+  .home.coast .bar .plate .sc { font-size: 13px; }
+}
+@media (orientation: portrait), (max-aspect-ratio: 11/10) {
+  :root .home.coast { padding-inline: 0; background: var(--paper); align-items: stretch; }
+  .home.coast::before { display: none; }
+  .home.coast .hero { width: 100%; padding: 0 0 clamp(10px,3.2dvh,42px); align-items: center; gap: clamp(5px,1.5dvh,18px); }
+  .home.coast .hero .games { align-self: center; }
+  .coast .wordmark { text-align: center; font-size: min(13.9vw,8.2dvh,92px); }
+  .coast:lang(en) .wordmark { font-size: min(9.2vw,5dvh,64px); }
+  .coast .wordmark strong { font-size: 1.27em; }
+  .home.coast .hero::after {
+    content: ""; order: 1; flex: 1 0 100px; width: 100%;
+    background: linear-gradient(var(--paper), transparent 14%), var(--view) right bottom / cover no-repeat;
+  }
+  .home.coast .acts { order: 2; width: min(88%,480px); margin-top: 1vh; }
+}
+@media (max-aspect-ratio: 1/2) {
+  .home.coast .hero::after { background-image: linear-gradient(var(--paper),transparent 14%),var(--small-view); }
+}
+@media (orientation: landscape) and (max-height: 390px) and (min-aspect-ratio: 11/10) {
+  :root .home.coast { --space: 5px; }
+  .home.coast .hero { width: max(43vw,238px); }
+  .coast .wordmark { font-size: min(6vw,14vh); }
+  .coast:lang(en) .wordmark { font-size: min(4.45vw,10vh); }
+  .home.coast .acts .go { height: 46px; }
+}
+/* 教程采用正式牌面和所选牌材，示例牌局先于操作。 */
+.sheet.tut { background: var(--paper); color: var(--print); border: 1px solid var(--rule); border-radius: 16px; }
+.sheet.tut .sh-head { background: var(--paper); padding: 14px 18px; }
+.sheet.tut .sh-head h2 {
+  background: none; -webkit-text-fill-color: currentColor; color: var(--print); filter: none;
+  font: 700 clamp(21px,4.8vmin,31px)/1.16 var(--book); letter-spacing: 0; gap: 5px;
+}
+.sheet.tut:lang(en) .sh-head h2 { font-family: Georgia,serif; }
+.sheet.tut .sh-head h2 small { color: var(--stamp); }
+.tut .tut-body { font-size: 16px; line-height: 1.55; }
+.tut :is(.tut-hand,.tut-eq) { padding: 14px 10px 18px; gap: 10px; border-radius: 9px; justify-content: center; background: #124e47; color: #fff2d8; }
+.tut .tut-arrow { color: inherit; }
+.tut .tut-note { background: none; padding: 0; font-size: 15px; }
+.tut .tut-btns { margin-left: auto; }
+.tut .tut-btns .btn { min-width: 70px; height: 44px; border-radius: 9px; padding: 0 16px; font: 600 16px var(--font); letter-spacing: 0; text-shadow: none; box-shadow: none; }
+.tut .tut-btns .btn.primary { background: var(--stamp); color: var(--on-stamp); }
+.tut .tut-btns .btn.ghost { color: var(--print); box-shadow: inset 0 0 0 1px var(--rule); }
+.tut .tut-dots .on { background: var(--stamp); }
+@media(max-width:550px) {
+  .tut .tut-foot { gap: 2px; padding: 4px 12px 10px; }
+  .tut .tut-btns { width: 100%; justify-content: space-between; }
+}
+@media(max-height:460px) {
+  .sheet.tut .sh-head { padding: 4px 14px; }
+  .tut .tut-foot { padding: 4px 10px; gap: 4px; }
+}

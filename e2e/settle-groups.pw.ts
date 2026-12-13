@@ -68,6 +68,10 @@ for (const lang of ['zh', 'en'] as const) {
   test(`结算按组摆：亮出的组在前带标签、得放在它顶替的位置标「当 X」、将在最后、花另一组（${lang}）`, async ({ page }) => {
     await toSettle(page, lang);
     await pushWildWin(page);
+    const title = page.locator('.sh-head .self-draw');
+    await expect(title).toHaveText(lang === 'zh' ? '自摸' : 'Self-draw');
+    if (lang === 'zh') await title.locator('.zimo-art').evaluate((img: HTMLImageElement) => img.decode());
+    if (process.env.MJ_SCREENSHOTS) await page.screenshot({path: process.env.MJ_SCREENSHOTS+'/zimo-'+lang+'.png',animations:'disabled'});
     const hand = page.locator('.sh-hand.grouped');
     await expect(hand).toBeVisible();
     const labels = await hand.locator('.grp.lab .gl').allInnerTexts();

@@ -1,6 +1,6 @@
 // 加到主屏幕全屏、自动更新、扫码进房（包 B）
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import jsQR from 'jsqr';
 import { qrMatrix, qrSvg } from '../src/client/qr';
@@ -54,6 +54,14 @@ describe('二维码（本地生成）', () => {
 });
 
 describe('主屏幕全屏：manifest 和 meta', () => {
+  it('重复生成相同的提示词不会触发本地 Worker 热重载', () => {
+    const generate = () => execFileSync('node', [root + 'scripts/gen-prompts.mjs'], { stdio: 'pipe' });
+    generate();
+    const file = root + 'src/server/ai/prompts.gen.ts';
+    const before = statSync(file, { bigint: true }).mtimeNs;
+    generate();
+    expect(statSync(file, { bigint: true }).mtimeNs).toBe(before);
+  });
   it('构建出来的 index.html 带 manifest、两个 apple meta、apple-touch-icon、版本号', () => {
     execFileSync('node', [root + 'scripts/build.mjs'], { stdio: 'pipe' });
     const html = readFileSync(root + 'public/index.html', 'utf8');
@@ -232,6 +240,17 @@ describe('自动更新：回到前台或每 5 分钟查 /api/health', () => {
 });
 
 describe('/api/health 带资源构建号', () => {
+  it.each(['http://127.0.0.1:8837', 'http://custom.test'])('本地预览 %s 不重启时，连续构建也能读到新版本', async origin => {
+    vi.resetModules();
+    vi.doMock('cloudflare:workers', () => ({ DurableObject: class {} }));
+    const { default: worker } = await import('../src/server/worker');
+    let build = '20261212130000';
+    const env: any = { VERSION: 'dev', ASSETS: { fetch: async () => Response.json({ build }) } };
+    const health = async () => (await worker.fetch(new Request(origin + '/api/health'), env)).json() as Promise<{build: string}>;
+    expect((await health()).build).toBe(build);
+    build = '20261212130001';
+    expect((await health()).build).toBe(build);
+  });
   it('从 ASSETS 读 version.json 的 build；读不到给 null，照样 200', async () => {
     vi.resetModules();
     vi.doMock('cloudflare:workers', () => ({ DurableObject: class {} }));

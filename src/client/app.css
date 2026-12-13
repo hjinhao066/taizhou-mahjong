@@ -25,7 +25,7 @@
 [data-orient="portrait"] .home .title { font-size: 36px; }
 
 /* 准备页（座位） */
-.sheet.lobby, .sheet.dicebox, .sheet.rules { display: block; width: min(760px, 100%); }
+.sheet.dicebox, .sheet.rules { display: block; width: min(760px, 100%); }
 .head-icons { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .seat-list { display: grid; gap: 8px; padding: 12px 0; }
 .seat-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 4px 10px; border-radius: 12px; background: rgba(43,32,20,.06); border: 1px solid rgba(43,32,20,.12); color: var(--panel-ink); flex-wrap: wrap; }
@@ -34,7 +34,8 @@
 .seat-row .av { --s: 34px; }
 .seat-row .who { font-weight: 600; }
 .seat-row .ai { margin-left: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.seat-row.empty .btn { margin-left: auto; }
+.seat-row.empty .who { margin-right: auto; }
+.seat-row.empty .sit { margin-left: 0; }
 /* 下拉框在象牙纸上：白底深字金边 */
 .sel select { height: 44px; max-width: 220px; border-radius: 10px; border: 1px solid rgba(201,162,83,.7); background: #FFFDF7; color: var(--panel-ink, #2B2014); font: 16px var(--font); padding: 0 8px; }
 .sel select:disabled { opacity: .6; }
@@ -90,7 +91,7 @@
 .toast { position: fixed; left: 50%; top: max(60px, env(safe-area-inset-top) + 56px); transform: translate(-50%, -10px); z-index: 90; padding: 9px 16px; border-radius: 12px; background: rgba(12,18,18,.92); color: #F7F3E8; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: calc(100vw - 24px); text-align: center; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 .netbar { position: fixed; left: 0; right: 0; top: 0; z-index: 80; padding: 6px; text-align: center; background: rgba(180,60,30,.92); color: #fff; font-size: 14px; }
-.hint { position: fixed; left: 50%; bottom: calc(var(--bottom) + 8px); transform: translateX(-50%); z-index: 30; padding: 6px 14px; border-radius: 14px; background: rgba(10,20,22,.72); color: #F7F3E8; font-size: 13px; pointer-events: none; white-space: nowrap; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
+.scene > .hint { position: fixed; left: 50%; bottom: calc(var(--bottom) + 8px); transform: translateX(-50%); z-index: 30; padding: 6px 14px; border-radius: 14px; background: rgba(10,20,22,.72); color: #F7F3E8; font-size: 13px; pointer-events: none; white-space: nowrap; max-width: calc(100vw - 20px); overflow: hidden; text-overflow: ellipsis; }
 
 /* 动作按钮下的小字（多种杠） */
 .ab-sub { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); font-size: 11px; white-space: nowrap; }
@@ -319,8 +320,8 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 /* 自己名牌上的「托管」等小标签不撑宽名牌（之前会把名字挤出屏幕左边） */
 .me > .plate .nm .tag { position: absolute; top: 4px; left: calc(100% + 4px); right: auto; margin: 0; z-index: 3; }
 /* 出牌提示：在手牌上方（位置由 placeHint 算），右边一个叉，点了以后不再显示 */
-.hint { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 14px; pointer-events: auto; }
-.hint span { overflow: hidden; text-overflow: ellipsis; }
+.scene > .hint { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 14px; pointer-events: auto; }
+.scene > .hint span { overflow: hidden; text-overflow: ellipsis; }
 .hint-x { flex: none; width: 32px; height: 32px; margin: -4px 0; display: grid; place-items: center; border-radius: 50%; color: #F7F3E8; }
 .hint-x::before { content: ""; position: absolute; width: 44px; height: 44px; }
 .hint-x svg { width: 14px; height: 14px; }
@@ -590,10 +591,7 @@ li.lit, span.lit { background: rgba(242, 199, 107, .22); border-radius: 4px; }
 
 /* 选座换座（老大 12-12） */
 .seat-row .sit { margin-left: auto; flex: none; }
-.swapask { position: fixed; z-index: 90; left: 50%; top: 18%; transform: translateX(-50%); width: min(360px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 14px; background: var(--panel-solid, #FFF8EA); color: #2A1E10; box-shadow: 0 0 0 1px rgba(242,199,107,.7), 0 14px 40px rgba(0,0,0,.45); font: 600 15px/1.5 var(--font); }
-.swapask p { margin: 0 0 10px; }
-.swapask .row { display: flex; gap: 10px; justify-content: flex-end; }
-.swapask .tcd { display: inline-block; min-width: 1.9em; padding: 0 6px; border-radius: 999px; font-style: normal; text-align: center; background: rgba(200,64,47,.12); color: #8A2A1E; font-variant-numeric: tabular-nums; }
+
 /* 手机竖屏顶栏放不下第 7 个图标：「托管」收进设置面板（MUST-READ 8：320–440 不溢出） */
 .set-auto { margin-top: 12px; }
 .set-auto .btn svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
@@ -646,19 +644,147 @@ li.lit, span.lit { background: rgba(242, 199, 107, .22); border-radius: 4px; }
 [data-theme="dark"] .unlock input { background: rgba(0, 0, 0, .28); color: var(--panel-ink); border-color: #E2B65A; }
 [data-theme="dark"] .unlock input::placeholder { color: #A9C0B5; }
 @media (pointer: coarse) { .sheet .btn.sm { min-height: 44px; } }
-/* 320–440 手机竖屏（MUST-READ 8）：空座位一行放下「坐这里」「加电脑」，提示字省略；牌数/得/出牌的标签不竖着折，选项不折行 */
-.seat-list { grid-template-columns: minmax(0, 1fr); }
-.seat-row.empty { flex-wrap: nowrap; min-width: 0; }
-.seat-row.empty .who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.seat-row.empty .btn { flex: none; }
-.seat-row.empty .btn + .btn { margin-left: 0; }
-.pace-row > .muted { flex: none; white-space: nowrap; }
-.pace-row .seg { white-space: nowrap; }
-@media (max-width: 360px) {
-  .seat-row.empty { gap: 6px; padding: 4px 8px; }
-  .seat-row.empty .btn.sm { padding: 0 11px; }
-  .pace-row { flex-wrap: wrap; row-gap: 4px; }
-  .pace-row .seg { padding: 0 9px; }
+/* 准备页：开局键固定，变长的座位和选项只在中间滚动。 */
+.sheet.lobby {
+  width: min(100%, 1000px); display: flex; flex-direction: column; overflow: hidden;
+  padding: 8px 22px 14px; max-height: 100%; container-type: inline-size;
+}
+.lobby .sh-head, .lobby .sh-foot { flex: none; flex-wrap: nowrap; white-space: nowrap; gap: 10px; }
+.lobby .sh-head { height: 60px; border-bottom: 1px solid var(--panel-line); }
+.lobby .sh-head h2 { padding: 0; color: var(--pwin); background: none; filter: none; font-size: 32px; }
+.lobby .sh-foot { border-top: 1px solid var(--panel-line); padding: 10px 0 0; }
+.lobby .links { flex: none; padding: 0; margin-right: auto; gap: 6px; }
+.lobby .links .btn.sm { padding: 0 12px; min-width: 44px; height: 44px; justify-content: center; }
+.lobby-body .qrbox { grid-column: 1 / -1; justify-content: center; }
+.lobby-body:has(.qrbox) > :not(.qrbox) { display: none; }
+.lobby .links .qr-tog.on { background: var(--panel-hover); box-shadow: inset 0 0 0 2px var(--pwin); }
+.lobby .muted, .lobby .tag, #sw-winds { color: #695537; opacity: 1; }
+[data-theme="dark"] :is(.lobby .muted,.lobby .tag,#sw-winds) { color: #BCD2C6; }
+.lobby .tag { margin: 0; padding: 0; background: none; white-space: nowrap; font-size: 13px; }
+.lobby-body {
+  min-height: 0; display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, 1fr);
+  align-items: start; overflow-y: auto; overscroll-behavior: contain; gap: 24px; padding: 18px 0;
+}
+.lobby .seat-list { padding: 0; gap: 0; }
+.lobby .seat-row { min-width: 0; min-height: 66px; border: 0; border-radius: 0; border-bottom: 1px solid var(--panel-line); background: none; padding: 7px 6px; gap: 8px; }
+.lobby .seat-row.empty { flex-wrap: nowrap; }
+.lobby .seat-row.empty .btn { flex: none; }
+.lobby .seat-row:last-child { border-bottom: 0; }
+.lobby .seat-row.mine { background: var(--panel-hover); border-radius: 8px; }
+.lobby .wd { font-size: 16px; min-width: 1.8em; flex: none; white-space: nowrap; }
+.lobby .wd:lang(en) { font-size: 14px; min-width: 3.1em; }
+.lobby .who { overflow-wrap: anywhere; min-width: 0; }
+.lobby .who.nmbtn { min-height: 32px; min-width: 32px; }
+.lobby .seat-row .ib { flex: none; }
+.lobby .seat-row.bot .ai { flex: 1 0 100%; order: 1; flex-wrap: nowrap; }
+.lobby .sel { flex: 1; min-width: 0; }
+.lobby .sel select { display: block; max-width: 100%; width: 100%; padding: 0 5px; }
+.lobby-options { display: grid; gap: 14px; min-width: 0; border-left: 1px solid var(--panel-line); padding: 4px 0 4px 24px; }
+.lobby .pace-row { display: grid; min-width: 0; gap: 5px; padding: 0; }
+.lobby .segs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); min-width: 0; }
+.lobby .seg { padding: 0 3px; min-width: 0; }
+.lobby .segs b { text-align: center; }
+.lobby .unlock { flex-wrap: nowrap; margin: 0; padding: 0; }
+.lobby .unlock input { min-width: 0; flex: 1; }
+.lobby .seg.on { box-shadow: inset 0 0 0 1.5px #9C6B1E; color: #6E1A0C; background: #FFF8E6; }
+.lobby :focus-visible, .swapask :focus-visible { outline: 2px solid var(--pwin); outline-offset: -3px; }
+[data-theme="dark"] .lobby .sel select { background: var(--panel-solid); border-color: #E2B65A; }
+[data-theme="dark"] .lobby .seg.on { color: #FFE3A1; box-shadow: inset 0 0 0 1.5px #E2B65A; background: #264736; }
+[data-theme="dark"] .lobby .segs { background: rgba(0,0,0,.22); }
+@media (pointer: coarse), (max-width: 900px) {
+  .lobby .seat-row .ib { width: 44px; height: 44px; }
+  .lobby .seg, .lobby .unlock input, .lobby .btn.sm, .lobby .who.nmbtn { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 1024px), (max-height: 520px) {
+  .sheet.lobby { padding: 6px 12px 10px; }
+  .lobby .sh-head { height: 48px; }
+  .lobby .sh-head h2 { font-size: 27px; }
+  .lobby .sh-foot { padding-top: 6px; }
+  .lobby-body { gap: 14px; padding: 8px 0; }
+  .lobby .seat-row { min-height: 54px; gap: 6px; padding: 4px; }
+  .lobby-options { padding: 0 0 0 12px; gap: 8px; }
+  .lobby .pace-row { gap: 2px; }
+  .lobby .btn.sm { padding-inline: 12px; }
+}
+@container (max-width: 780px) {
+  .lobby .links .btn.sm { padding: 0; width: 44px; font-size: 0; gap: 0; }
+}
+@container (max-width: 740px) {
+  .lobby-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .lobby .seat-row { gap: 4px; padding-inline: 2px; }
+  .lobby .seat-row .btn.sm { padding-inline: 9px; font-size: 14px; }
+  .lobby .seg { font-size: 14px; }
+  .lobby .wd { min-width: 1.25em; }
+  .lobby .seat-row .av { --s: 28px; }
+}
+@container (max-width: 595px) {
+  .lobby-body { grid-template-columns: minmax(0, 1fr); }
+  .lobby-options { border-left: 0; padding: 0; }
+  .lobby .sh-head { gap: 4px; }
+  .lobby .sh-head h2 { font-size: 24px; }
+  .lobby .ib.lang { width: 44px; justify-content: center; padding: 0; }
+  .lobby .ib.lang span { display: none; }
+  .lobby .sh-foot { gap: 6px; }
+  .sheet.lobby .sh-foot .btn.go { min-width: 82px; padding: 0 15px; font-size: 20px; }
+  .lobby .fill-note { white-space: normal; font-size: 12px; text-align: right; text-wrap: balance; }
+  .lobby .seat-row .who { font-size: 13px; }
+  .lobby .pace-row { gap: 4px; }
+  .lobby .sh-foot .muted:not(.fill-note) { white-space: normal; text-align: right; }
+}
+@container (max-width: 385px) {
+  .lobby .sh-head:has(.watching) h2 span { display: none; }
+  .lobby .sh-head h2 { font-size: 19px; }
+  .lobby .head-icons { gap: 0; }
+  .lobby .sh-head .watching { font-size: 12px; padding: 0; }
+  .lobby .sh-head .watching svg { width: 13px; }
+}
+@container (max-width: 325px) {
+  .lobby .sh-head h2 span { display: none; }
+  .lobby .sh-head h2 { font-size: 17px; }
+  .lobby .sh-foot:has(.fill-note) { flex-wrap: wrap; row-gap: 2px; }
+  .lobby .fill-note { order: 1; width: 100%; }
+  .lobby .links { gap: 4px; }
+  .lobby .seat-row .av { display: none; }
+  .lobby .seg { font-size: 13px; letter-spacing: -.02em; }
+  .lobby .sh-head .watching { gap: 1px; font-size: 12px; padding: 0; }
+  .lobby .sh-head .watching svg { display: none; }
+}
+@media (max-height: 370px) and (min-width: 560px) {
+  .sheet.lobby { padding-block: 4px 8px; }
+  .lobby .sh-head { height: 44px; }
+  .lobby-body { padding-block: 4px; }
+  .lobby .seat-row { min-height: 47px; padding-block: 1px; }
+  .lobby-options { gap: 4px; }
+  .lobby .pace-row { gap: 0; }
+}
+/* 结算和改名在夜间跟随同一套面板色，保留牌面材质。 */
+[data-theme="dark"] .sheet { --gold-deep: #F3CF83; }
+[data-theme="dark"] .acct-form input { background: #11261C; border-color: #90AA97; }
+[data-theme="dark"] .acct-form input::placeholder { color: #B0C9BA; }
+[data-theme="dark"] :is(.acct-note, .acct-err, .me-body .st:first-child b, .rt.hist td.down) { color: #FFAF9A; }
+[data-theme="dark"] .rt.hist td.up { color: #A6E6AE; }
+[data-theme="dark"] :is(.sh-hand .grp.lab .gl, .rmbot, .rdytag:not(.on)) { color: var(--panel-ink-2); border-color: currentColor; }
+[data-theme="dark"] .tut-dots i.on { background: var(--pwin); }
+/* 换座只有一个有效应答，牌桌和准备页暂时不接收点击。 */
+.swap-veil {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: rgba(2, 18, 11, .66);
+}
+.swapask {
+  width: min(380px, 100%); padding: 20px; border: 2px solid #C29A4D; border-radius: 16px;
+  background: var(--panel); color: var(--panel-ink); box-shadow: 0 16px 38px rgba(0,0,0,.35);
+}
+.swap-head { display: flex; align-items: center; gap: 12px; }
+.swapask p { margin: 0; font-size: 18px; line-height: 1.35; font-weight: 650; overflow-wrap: anywhere; text-wrap: balance; }
+.swapask .tcd { margin-left: auto; font: 700 28px/1 var(--num); color: var(--pwin); font-variant-numeric: tabular-nums; }
+#sw-winds { margin: 6px 0 16px; font-size: 16px; }
+.swapask .row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+.swapask .btn { padding: 0; font: 600 17px/1 var(--font); min-height: 44px; }
+.swapask .btn.ghost { background: var(--panel-solid); color: var(--panel-ink); box-shadow: inset 0 0 0 1.5px #A4772D; }
+@media (pointer: coarse) and (max-height: 520px), (max-width: 560px) {
+  .swap-veil { align-items: end; }
+  .swapask { padding: 14px 16px; }
 }
 /* ===== 换头像（老大 12-13）：首页名字左边一个圆头像、牌桌上点自己头像，打开 28 宫格；登录的可以上传照片 ===== */
 .home .bar .avpick { width: 44px; height: 44px; flex: none; padding: 0; margin-right: 8px; border-radius: 50%; overflow: hidden; cursor: pointer;
@@ -833,6 +959,8 @@ body:has(#app .veil) .predis { display: none; }
 .tname { position: fixed; z-index: 70; padding: 6px 10px; border-radius: 8px; background: #FBF5E6; color: #2B2014; font: 600 14px/1.2 var(--font);
   box-shadow: 0 0 0 1px rgba(156, 107, 30, .6), 0 6px 18px rgba(0, 0, 0, .35); pointer-events: none; white-space: nowrap; }
 /* 英文按钮下面的小解释：不全大写，读得顺 */
+/* 按钮下留出英文解释的高度，避开手牌。 */
+.actions:has(.en.hint) { margin-bottom: 12px; }
 .abw .en.hint { text-transform: none; letter-spacing: .02em; font-weight: 600; }
 /* 牌面图例弹窗 */
 /* 设计稿的 .legend 是牌桌右上角的小面板（宽 340px、贴右上），这里两处都要放回文档流 */

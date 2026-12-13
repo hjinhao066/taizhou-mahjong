@@ -53,6 +53,7 @@ export class Conn {
     };
     ws.onopen = opened;
     ws.onmessage = (e) => {
+      if (this.ws !== ws) return; // 重连前的旧消息不能触发新连接出牌
       if (e.data === 'pong') { clearTimeout(this.pongTimer); this.pongTimer = undefined; return; }
       let m: any;
       try { m = JSON.parse(String(e.data)); } catch { return; }

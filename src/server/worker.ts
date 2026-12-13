@@ -105,16 +105,21 @@ const PID_RE = /^[A-Za-z0-9_-]{16,40}$/;
 const shardCount = (env: Env) => Math.max(1, Math.min(64, Number(env.SHARDS ?? '1') || 1));
 const shardOfCode = (code: string, n: number) => Number(code) % n;
 
-/** 前端资源构建号：资源和 Worker 一起部署，同一个实例里不会变，读到一次就记住 */
+/** 线上资源随 Worker 部署，构建号可缓存。本地预览允许只重建前端。 */
 let assetBuildCache: string | null = null;
-async function assetBuild(env: Env, origin: string): Promise<string | null> {
-  if (assetBuildCache) return assetBuildCache;
+async function assetBuild(env: Env, url: URL): Promise<string | null> {
+  // Wrangler 本机 HTTP 预览会把 hostname 改写为配置里的域名。
+  const local = env.VERSION === 'dev' && (url.protocol === 'http:' || ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname));
+  if (!local && assetBuildCache) return assetBuildCache;
   try {
-    const r = await env.ASSETS.fetch(new Request(origin + '/version.json'));
+    const r = await env.ASSETS.fetch(new Request(url.origin + '/version.json'));
     const b = r.ok ? ((await r.json()) as { build?: unknown }).build : null;
-    if (typeof b === 'string' && b) assetBuildCache = b;
+    if (typeof b === 'string' && b) {
+      if (!local) assetBuildCache = b;
+      return b;
+    }
   } catch { /* 读不到就不给，前端只比 VERSION */ }
-  return assetBuildCache;
+  return null;
 }
 
 export default {
@@ -157,7 +162,7 @@ export default {
     }
     if (url.pathname === '/api/health') {
       // build：这次部署的前端资源构建号（public/version.json），主屏幕应用拿它判断要不要刷新（src/client/pwa.ts）
-      return Response.json({ ok: true, version: env.VERSION ?? 'dev', build: await assetBuild(env, url.origin), shards: shardCount(env) });
+      return Response.json({ ok: true, version: env.VERSION ?? 'dev', build: await assetBuild(env, url), shards: shardCount(env) });
     }
     if (url.pathname === '/api/stats') {
       const n = shardCount(env);
@@ -518,7 +523,11 @@ export class Shard extends DurableObject<Env> {
     if (err) ws.send(JSON.stringify({ t: 'err', msg: err }));
   }
 
-  async webSocketClose(ws: WebSocket) { await this.onGone(ws); }
+  async webSocketClose(ws: WebSocket) {
+    // 收到客户端的关闭帧要回送关闭帧。否则浏览器可能一直停在 CLOSING，等不到 onclose 重连。
+    try { ws.close(1000); } catch { /* 有的运行时已经自动完成了握手 */ }
+    await this.onGone(ws);
+  }
   async webSocketError(ws: WebSocket) { await this.onGone(ws); }
 
   private async onGone(ws: WebSocket) {
@@ -593,8 +602,8 @@ export function sanitize(m: any): ClientMsg {
     }
     case 'addBot': return { t: 'addBot', seat: m.seat === undefined ? undefined : int(m.seat, 0, 4) };
     case 'removeBot': return { t: 'removeBot', seat: int(m.seat, 0, 4) };
-    case 'sit': return { t: 'sit', seat: int(m.seat, 0, 4) };
-    case 'swapAns': return { t: 'swapAns', ok: m.ok === true };
+    case 'sit': return { t: 'sit', seat: int(m.seat, 0, 4), version: int(m.version, 0, Number.MAX_SAFE_INTEGER) };
+    case 'swapAns': return { t: 'swapAns', ok: m.ok === true, id: m.id === undefined ? undefined : str(m.id, 64) };
     case 'setAI': return { t: 'setAI', seat: int(m.seat, 0, 4), model: str(m.model, 80), persona: str(m.persona, 20) };
     case 'unlock': return { t: 'unlock', code: str(m.code, 64) };
     case 'rename': return { t: 'rename', name: str(m.name, 40) };

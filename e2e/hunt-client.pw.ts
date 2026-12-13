@@ -72,7 +72,7 @@ test('muted seat does not carry over into the next room', async ({ page }) => {
 // Hold back WebSocket state messages (like an iPad tab in the background), answer the server raw, and release the
 // newest one when it offers me a chi/peng after >4 unseen events. noteEvents() then skips the batch and never updates
 // lastDiscKind, so the claim voice names the previous tile.
-test('voice: chi/peng after a skipped event batch names the claimed tile, not a stale one', async ({ page }, info) => {
+test('voice: chi/peng after a skipped event batch plays one callout', async ({ page }, info) => {
   test.skip(info.project.name === 'phone-portrait', '竖屏先提示横过来，这条慢测在横屏和桌面跑');
   test.setTimeout(420_000);
   await tutOff(page);
@@ -123,7 +123,14 @@ test('voice: chi/peng after a skipped event batch names the claimed tile, not a 
   // 配音不再退回浏览器朗读（12-13）：看客户端要求放了哪几句（key），不看 speechSynthesis
   const asked = () => page.evaluate(() => (window as any).__mjAudio().asked as string[]);
   await expect.poll(async () => (await asked()).length, { timeout: 60_000 }).toBeGreaterThan(0);
-  await page.evaluate(() => { (window as any).__hold = true; });
+  await page.evaluate(() => {
+    const w = window as any;
+    // 电脑第一句可能是闲聊，庄家此时还没出牌。先从当前已收到的状态驱动，
+    // 否则服务端会一直等庄家，测试也一直等下一条推送。
+    w.__held = [w.__mj.view];
+    w.__hold = true;
+  });
+
   const end = Date.now() + 200_000;
   let r = '';
   while (Date.now() < end && (r = await page.evaluate(() => (window as any).__step())) !== 'claim') await page.waitForTimeout(40);

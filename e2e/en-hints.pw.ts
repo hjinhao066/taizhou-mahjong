@@ -128,12 +128,17 @@ test('触屏长按牌河里的牌：冒出全名小气泡；拖动、点一下�
   await doubleTap(page, `.hand .t[data-id="${legal[legal.length - 1]}"]`);
   const t = page.locator('.river .t[data-name]').first();
   await expect(t).toBeVisible({ timeout: 30_000 });
-  const name = await t.getAttribute('data-name');
-  const box = (await t.boundingBox())!;
-  const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
-  await t.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true, ...at });
+  const { name, at } = await t.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+    const name = el.getAttribute('data-name')!;
+    el.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', isPrimary: true, bubbles: true, ...at }));
+    // 电脑可能在 450ms 内吃碰，按下时的节点就消失了。固定复现这个时序。
+    el.replaceWith(el.cloneNode(true));
+    return { name, at };
+  });
   await page.waitForTimeout(700);
-  await expect(page.locator('.tname')).toHaveText(name!);
+  await expect(page.locator('.tname')).toHaveText(name);
   await t.dispatchEvent('pointerup', { pointerType: 'touch', bubbles: true });
   await expect(page.locator('.tname')).toHaveCount(0, { timeout: 3000 });
   // 点一下（没按够）不冒
@@ -159,6 +164,8 @@ test('触屏长按牌河里的牌：冒出全名小气泡；拖动、点一下�
 test('英文吃碰胡按钮下面有一句小解释，悬停整句；中文没有', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as any;
+    // 手动操作时才会展示胡牌按钮，默认自动胡另有回归覆盖。
+    localStorage.setItem('mj-auto-hu', '0');
     w.__hold = false; w.__fake = false;
     const send0 = WebSocket.prototype.send;
     WebSocket.prototype.send = function (this: WebSocket, d: any) { if (w.__hold && typeof d === 'string' && d.includes('"act"')) return; return send0.call(this, d); };
@@ -195,6 +202,13 @@ test('英文吃碰胡按钮下面有一句小解释，悬停整句；中文没�
     await expect(page.locator('.actions [data-act="chi"]')).toHaveAttribute('title', /^Chow: take this tile to make a run/);
     await expect(page.locator('.actions [data-act="peng"]')).toHaveAttribute('title', /^Pung:/);
     await expect(page.locator('.actions [data-act="hu"]')).toHaveAttribute('title', /^Win:/);
+    // 出牌提示的定位不能把按钮下的解释挤成一条细缝，也不能盖住手牌。
+    const clipped = await page.locator('.abw .en.hint').evaluateAll((els) => {
+      const top = Math.min(...Array.from(document.querySelectorAll('.hand .t'), el => el.getBoundingClientRect().top));
+      return els.filter(el => el.clientHeight < el.scrollHeight || el.clientWidth < el.scrollWidth ||
+        el.getBoundingClientRect().bottom > top).map(el => el.textContent);
+    });
+    expect(clipped).toEqual([]);
     // 小字整个在屏幕里、互不重叠，也不压在按钮上
     const vp = page.viewportSize()!;
     const boxes = await page.locator('.abw .en.hint, .actions .ab').evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, h: e.classList.contains('hint') }; }));

@@ -30,3 +30,10 @@ describe('dir4 P1-04 压测计时', () => {
     }
   });
 });
+
+it('断线时仍在线的人数小于抽样目标，不重复断同一个座位', async () => {
+  const { reconnectBatch } = await import('../loadtest/gate.mjs');
+  expect(reconnectBatch(['a', 'b', 'c'], 4)).toEqual(['a', 'b', 'c']);
+  expect(reconnectBatch([0, 1, 2, 3, 4, 5, 6, 7], 2)).toEqual([0, 4]);
+  expect(reconnectBatch([], 10)).toEqual([]);
+});

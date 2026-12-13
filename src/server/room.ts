@@ -2,7 +2,7 @@
 // 和运行环境无关，DO 和测试都用它。
 import { DEFAULT_RULES, DEFAULT_TIMING, PACES, VARIANTS, rulesFor, type Pace, type RuleConfig, type TimingConfig, type Variant } from '../engine/config';
 import { decide } from '../engine/ai';
-import { CHAT_COOLDOWN_MS, EMOTES, PHRASES } from '../engine/chat';
+import { CHAT_COOLDOWN_MS, EMOTES, PHRASES, QUICK_COUNT } from '../engine/chat';
 import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat } from './banter';
 import { GREEN, RED, mulberry32 } from '../engine/tiles';
 import { act, canHuWith, isTenpai, legal, newGame, waitingOn, type Action, type Game } from '../engine/game';
@@ -36,6 +36,8 @@ export interface RoomData {
   v: 1;
   code: string;
   seats: (Seat | null)[];
+  /** 有人入座、离座或换座时递增，挡住上一个座位布局发来的点击。 */
+  seatVersion?: number;
   host: string;
   dealer: number;
   handNo: number;
@@ -131,8 +133,8 @@ export type ClientMsg =
   | { t: 'act'; a: Action }
   | { t: 'addBot'; seat?: number }
   | { t: 'removeBot'; seat: number }
-  | { t: 'sit'; seat: number }
-  | { t: 'swapAns'; ok: boolean }
+  | { t: 'sit'; seat: number; version?: number }
+  | { t: 'swapAns'; ok: boolean; id?: string }
   | { t: 'setAI'; seat: number; model: string; persona: string }
   | { t: 'unlock'; code: string }
   | { t: 'start' }
@@ -213,7 +215,7 @@ export class Room {
       if (s < 0 && this.d.stage !== 'playing') s = this.d.seats.findIndex((x) => x?.bot);
       if (s < 0) return 'full';
       // 新人累计分从 0 开始，不继承顶掉的电脑的分（老大 12-12）
-      this.d.seats[s] = { pid, name: name || '玩家' + (s + 1), bot: false, online: true, score: 0, auto: false, timeouts: 0, ...(acct ? { uid: acct.uid, akey: acct.key } : {}) };
+      this.setSeat(s, { pid, name: name || '玩家' + (s + 1), bot: false, online: true, score: 0, auto: false, timeouts: 0, ...(acct ? { uid: acct.uid, akey: acct.key } : {}) });
       this.lastChat[s] = -1e15; // 座位换了人：不继承上一个人的聊天冷却（dir2 S08）
       this.unqueue(pid);
       if (this.d.stage === 'result') { this.d.ready[s] = false; this.announceJoin(s); }
@@ -254,7 +256,7 @@ export class Room {
       if (s < 0) return;
       const e = q.shift()!;
       if (this.seatOf(e.pid) >= 0) continue;
-      this.d.seats[s] = { pid: e.pid, name: e.name || '玩家' + (s + 1), bot: false, online: false, score: 0, auto: false, timeouts: 0, ...(e.uid ? { uid: e.uid, akey: e.akey } : {}) };
+      this.setSeat(s, { pid: e.pid, name: e.name || '玩家' + (s + 1), bot: false, online: false, score: 0, auto: false, timeouts: 0, ...(e.uid ? { uid: e.uid, akey: e.akey } : {}) });
       this.lastChat[s] = -1e15;
       if (this.d.stage === 'result') { this.d.ready[s] = true; (this.d.offReady ??= []).push(s); }
       if (!this.d.host) this.setHost(e.pid);
@@ -273,6 +275,7 @@ export class Room {
     const s = this.seatOf(pid);
     if (s < 0) return;
     this.d.seats[s]!.online = false;
+    if (this.swapReq && (this.swapReq.from === s || this.swapReq.to === s)) this.dropSwap();
     // 大厅里房主关了页面：房主交给下一个在线的真人，别让大家干等着开不了局
     if (this.d.stage === 'lobby' && this.d.host === pid) {
       const next = this.d.seats.find((x) => x && !x.bot && x.online)?.pid;
@@ -333,9 +336,9 @@ export class Room {
       case 'addBot': {
         if (!this.isHost(pid)) return 'hostOnly';
         if (this.d.stage === 'playing') return 'notDuringHand';
-        const i = m.seat !== undefined && m.seat >= 0 && m.seat < 4 ? m.seat : this.d.seats.findIndex((x) => x === null);
-        if (i < 0 || this.d.seats[i]) return 'noSeat';
-        this.d.seats[i] = this.makeBot(i, 0);
+        const i = m.seat ?? this.d.seats.findIndex((x) => x === null);
+        if (!Number.isInteger(i) || i < 0 || i >= 4 || this.d.seats[i]) return 'noSeat';
+        this.setSeat(i, this.makeBot(i, 0));
         this.d.ready[i] = true;
         this.touch(true);
         return null;
@@ -343,20 +346,31 @@ export class Room {
       case 'sit': {
         // 选座、换座（老大 12-12）：只在局与局之间。空位、电脑直接换；真人要对方同意，30 秒不回算拒绝
         if (this.d.stage === 'playing') return 'notDuringHand';
+        if (m.version === -1) return 'swapRefresh';
+        if (m.version !== undefined && m.version !== (this.d.seatVersion ?? 0)) return 'swapChanged';
+        if (this.swapReq && this.io.now() >= this.swapReq.at + SWAP_MS) this.endSwap('swapTimeout');
         const to = m.seat;
         if (!Number.isInteger(to) || to < 0 || to > 3 || to === s) return null;
         const t = this.d.seats[to];
         if (!t || t.bot) { this.swapSeats(s, to); this.touch(true); return null; }
+        if (!seat.online || !t.online) return 'swapOffline';
         if (this.swapReq) return 'swapBusy';
+        for (const [key, until] of this.swapCool) if (until <= this.io.now()) this.swapCool.delete(key);
         if ((this.swapCool.get(pid + '>' + t.pid) ?? 0) > this.io.now()) return 'swapCool';
-        this.swapReq = { from: s, to, at: this.io.now(), fp: pid, tp: t.pid };
-        this.swapTimer = this.io.setTimer(SWAP_MS, () => { this.swapTimer = null; this.endSwap('swapTimeout'); });
+        const id = crypto.randomUUID();
+        this.swapReq = { id, from: s, to, at: this.io.now(), fp: pid, tp: t.pid };
+        this.swapTimer = this.io.setTimer(SWAP_MS, () => {
+          if (this.swapReq?.id === id) this.endSwap('swapTimeout');
+        });
         this.broadcast();
         return null;
       }
       case 'swapAns': {
         const q = this.swapReq;
         if (!q || q.to !== s) return null;
+        if (!m.id) return 'swapRefresh';
+        if (m.id !== q.id) return 'swapChanged';
+        if (this.io.now() >= q.at + SWAP_MS) { this.endSwap('swapTimeout'); return null; }
         const a = this.d.seats[q.from], b = this.d.seats[q.to];
         const ok = m.ok && this.d.stage !== 'playing' && a?.pid === q.fp && b?.pid === q.tp; // 两边还是原来那两个人
         if (ok) this.swapSeats(q.from, q.to);
@@ -370,7 +384,7 @@ export class Room {
         if (this.d.stage === 'playing') return 'notDuringHand';
         const t = this.d.seats[m.seat];
         if (!t || !t.bot) return 'notBot';
-        this.d.seats[m.seat] = null;
+        this.setSeat(m.seat, null);
         this.touch(true);
         return null;
       }
@@ -408,7 +422,7 @@ export class Room {
         if (this.d.stage !== 'lobby') return 'started';
         if (!this.isHost(pid)) return 'hostOnly';
         // 空位直接补规则电脑（不用一个个加）
-        for (let i = 0; i < 4; i++) if (!this.d.seats[i]) { this.d.seats[i] = this.makeBot(i, 0); this.d.ready[i] = true; }
+        for (let i = 0; i < 4; i++) if (!this.d.seats[i]) { this.setSeat(i, this.makeBot(i, 0)); this.d.ready[i] = true; }
         this.startHand(false);
         return null;
       }
@@ -468,7 +482,7 @@ export class Room {
       }
       case 'leave': {
         if (this.swapReq && (this.swapReq.from === s || this.swapReq.to === s)) this.dropSwap();
-        if (this.d.stage === 'lobby') this.d.seats[s] = null;
+        if (this.d.stage === 'lobby') this.setSeat(s, null);
         else if (this.d.stage === 'result') this.replaceWithBot(s);
         else { seat.online = false; seat.auto = true; this.hurry(s); }
         if (this.d.host === pid) this.setHost(this.d.seats.find((x) => x && !x.bot && x.online)?.pid ?? '');
@@ -496,7 +510,7 @@ export class Room {
         return null;
       }
       case 'say': {
-        if (!Number.isInteger(m.p) || m.p < 0 || m.p >= PHRASES.length) return 'noPhrase';
+        if (!Number.isInteger(m.p) || m.p < 0 || m.p >= QUICK_COUNT) return 'noPhrase';
         const e1 = this.chat(s, { t: 'chat', seat: s, p: m.p });
         if (!e1) this.banter.spoke(this.io.now());
         return e1;
@@ -643,6 +657,11 @@ export class Room {
     this.nagAt = now + NAG_MIN_MS + Math.floor(this.banter.rnd() * (NAG_MAX_MS - NAG_MIN_MS));
   }
 
+  private setSeat(s: number, seat: Seat | null) {
+    this.d.seats[s] = seat;
+    this.d.seatVersion = (this.d.seatVersion ?? 0) + 1;
+  }
+
   private makeBot(i: number, score: number): Seat {
     const used = new Set(this.d.seats.map((x) => x?.name));
     const name = BOT_NAMES.find((n) => !used.has(n)) ?? '电脑' + (i + 1);
@@ -655,7 +674,7 @@ export class Room {
   }
   private replaceWithBot(s: number) {
     const old = this.d.seats[s]!;
-    this.d.seats[s] = this.makeBot(s, old.score);
+    this.setSeat(s, this.makeBot(s, old.score));
     this.d.ready[s] = true;
   }
 
@@ -748,7 +767,7 @@ export class Room {
     const allReady = this.d.seats.every((x, i) => !x || this.d.ready[i] || x.bot || !x.online);
     if (!(allReady && this.humansOnline() > 0)) return false;
     // 结算页请走的电脑没人补上：开局时补回电脑
-    for (let i = 0; i < 4; i++) if (!this.d.seats[i]) { this.d.seats[i] = this.makeBot(i, 0); this.d.ready[i] = true; }
+    for (let i = 0; i < 4; i++) if (!this.d.seats[i]) { this.setSeat(i, this.makeBot(i, 0)); this.d.ready[i] = true; }
     this.startHand(false);
     return true;
   }
@@ -984,7 +1003,7 @@ export class Room {
   }
 
   /** 换座请求（不存盘：双方都连着 DO 才醒着；睡过去就当作没发过） */
-  private swapReq: { from: number; to: number; at: number; fp: string; tp: string } | null = null;
+  private swapReq: { id: string; from: number; to: number; at: number; fp: string; tp: string } | null = null;
   private swapTimer: unknown = null;
   /** 静默作废换座请求（开局、有人离座时） */
   private dropSwap() {
@@ -1007,6 +1026,7 @@ export class Room {
   private swapSeats(a: number, b: number) {
     const d = this.d;
     [d.seats[a], d.seats[b]] = [d.seats[b], d.seats[a]];
+    d.seatVersion = (d.seatVersion ?? 0) + 1;
     [d.ready[a], d.ready[b]] = [d.ready[b], d.ready[a]];
     if (d.usage) [d.usage[a], d.usage[b]] = [d.usage[b], d.usage[a]];
     const m = (i: number) => (i === a ? b : i === b ? a : i);
@@ -1113,9 +1133,10 @@ export class Room {
       // 结算页显示上一局实际坐着的人（顶替进来的新人不算这局的付款人）
       // 单人局干等：离作废还剩多少（前端剩 1 分钟时提醒一次）
       // 换座请求：发起方、被问的人、还剩多少秒
-      swapReq: this.swapReq ? { from: this.swapReq.from, to: this.swapReq.to, left: Math.max(0, this.swapReq.at + SWAP_MS - this.io.now()) } : null,
+      seatVersion: d.stage === 'playing' || watcher ? undefined : d.seatVersion ?? 0,
+      swapReq: this.swapReq ? { id: this.swapReq.id, from: this.swapReq.from, to: this.swapReq.to, left: Math.max(0, this.swapReq.at + SWAP_MS - this.io.now()) } : null,
       voidLeft: d.stage === 'playing' && d.idleFrom !== undefined ? Math.max(0, d.idleFrom + this.timing.voidMs - this.io.now()) : 0,
-      played: d.stage === 'result' && d.played ? d.played.map((x, i) => x && { name: x.name, bot: x.bot, moved: x.pid !== d.seats[i]?.pid }) : undefined, // moved：这个座位换人了（改名不算，复审 2）
+      played: d.stage === 'result' && d.played ? d.played.map((x, i) => x && { name: x.name, bot: x.bot, moved: x.pid !== d.seats[i]?.pid, currentSeat: this.seatOf(x.pid) }) : undefined, // moved：这个座位换人了（改名不算，复审 2）
       playedMe: d.stage === 'result' && d.played ? (watcher ? -1 : d.played.findIndex((x) => !!x && x.pid === d.seats[me]?.pid)) : undefined,
       usage: d.usage ?? [], aiLog: d.stage === 'result' && !watcher ? d.aiLog ?? [] : [],
     };

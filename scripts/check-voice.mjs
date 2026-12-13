@@ -1,5 +1,5 @@
 // 语音闸（老大 12-13：快捷语、连庄放出来是浏览器机器音）：代码里会放的每一句配音，{zh,en} × {m1,m2,f1,f2} 都要有 mp3。
-// 会放的句子从源码里读：快捷语 = src/engine/chat.ts 的 PHRASES 条数；吃碰杠胡自摸 = main.ts 的 CALL_KEY；
+// 会放的句子从源码里读：有录音的快捷语 = src/engine/chat.ts 的 QUICK_COUNT，后面的电脑接话只显示文字；吃碰杠胡自摸 = main.ts 的 CALL_KEY；
 // 牌名 = 34 张牌（i18n.ts code()）；连庄 = streak.ts 的 'streak-' + Math.min(…, N) 和其余 'streak-xxx' 字面量。
 // 用法：node scripts/check-voice.mjs [目录，默认 static/voice]；build.mjs（有 static/voice 时）和 check-public.mjs 都会调。
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -22,6 +22,9 @@ export function voiceKeys() {
   const main = src('src/client/main.ts');
   const ck = main.match(/const CALL_KEY[^=]*=\s*\{([^}]*)\}/);
   if (!ck) throw new Error('main.ts 里找不到 CALL_KEY');
+  const spoken = Number(chat.match(/export const QUICK_COUNT = (\d+)/)?.[1]);
+  if (!Number.isInteger(spoken) || spoken < 22 || spoken > n || (spoken < n && !main.includes('if (i >= QUICK_COUNT) return;')))
+    throw new Error('检查录音快捷语范围与 playVoice 是否一致');
   const calls = [...new Set([...ck[1].matchAll(/:\s*'([a-z]+)'/g)].map((m) => m[1]))];
   const tiles = [...'123456789'].flatMap((d) => ['m' + d, 's' + d, 'p' + d]).concat(['we', 'ws', 'ww', 'wn', 'dr', 'dg', 'dw']).map((c) => 't-' + c);
   const streakSrc = src('src/client/streak.ts');
@@ -34,7 +37,7 @@ export function voiceKeys() {
     .map((f) => [f, (src(f).match(/audio\.say(Many)?\(/g) ?? []).length]).filter(([, k]) => k > 0).map(([f, k]) => `${f}:${k}`).join(' ');
   const KNOWN = 'src/client/main.ts:3 src/client/streak.ts:2';
   if (sites !== KNOWN) throw new Error(`放配音的调用变了（现在 ${sites}，登记的是 ${KNOWN}）：把新句子的 key 加进 scripts/check-voice.mjs 和 gen-voice.py，再改 KNOWN`);
-  return [...Array.from({ length: n }, (_, i) => 'p' + i), ...calls, ...tiles, ...new Set(streak)];
+  return [...Array.from({ length: spoken }, (_, i) => 'p' + i), ...calls, ...tiles, ...new Set(streak)];
 }
 
 /** 返回缺的文件（相对 dir 的路径）；空数组 = 全齐 */

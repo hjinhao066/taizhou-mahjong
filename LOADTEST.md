@@ -70,3 +70,17 @@ Cloudflare Workers 免费计划，Durable Objects 每天：请求 100,000 个、
 ## 后备方案
 
 如果 Cloudflare 用不了：同一套 `src/engine` 和 `src/server/room.ts` 可以挂到 Node 的 `ws` 服务器上（房间逻辑通过 `RoomIO` 接口和运行环境解耦，单元测试就是这么跑的）。这次没用上，没有单独做 Node 版的压测。
+
+## 本机同时在线和断线恢复
+
+在独立的本地 Wrangler 实例上验证，整个压测期间保持服务端和静态资源不变。以下例子使用本机 8837 端口。
+
+```bash
+mkdir -p loadtest/results
+node loadtest/run.mjs --url ws://127.0.0.1:8837 --players 100 --duration 120 --ramp 30 --out loadtest/results/steady.json
+node loadtest/run.mjs --url ws://127.0.0.1:8837 --players 100 --duration 60 --ramp 15 --reconnect 25 --out loadtest/results/recovery.json
+```
+
+只计已收到在线座位状态的连接，按房号和座位去重。核对 `peakPlayers`、`peakTables`、`finalPlayers` 分别为 100、25、100。`fullSeconds` 从首次满员开始累计，可能包含爬坡末尾。局数按房号和局号去重。
+
+`--reconnect 25` 在稳态中段断开 25 个连接，等 500 毫秒后使用原身份重新连接。`rejoined` 只计回到原房原座的玩家。`reconnectMs` 从发起新连接算到收到该座位状态，不含注入的等待。`closedEarly` 只统计意外掉线。还需检查连接失败和服务端错误，不能只看峰值。本机数字不代表公网延迟。

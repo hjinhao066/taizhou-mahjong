@@ -14,3 +14,9 @@ export function timerGate() {
     fired() { key = null; },
   };
 }
+
+/** 交错抽样，已掉线的客户端不再入选。缺人时最多取当前在线人数。 */
+export function reconnectBatch(clients, requested) {
+  const n = Math.min(requested, clients.length);
+  return Array.from({ length: n }, (_, i) => clients[Math.floor(i * clients.length / n)]);
+}

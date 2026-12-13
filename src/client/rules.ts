@@ -3,7 +3,7 @@ import { DEFAULT_RULES as R } from '../engine/config';
 import { code, lang } from './i18n';
 import { labelHtml } from './tilelabel';
 
-const tile = (k: number) => `<span class="t lg"><img src="tiles/${code(k)}.svg" alt="" draggable="false">${labelHtml(k)}</span>`;
+const tile = (k: number) => `<span class="t lg"><img src="tiles/ink/${code(k)}.svg" alt="" draggable="false">${labelHtml(k)}</span>`;
 const L = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 /** 行的第一格可以是 {id, name, how}：带锚点（结算页点番名跳过来，老大 12-12），名字下面一句大白话加小例子 */
 type Cell = string | number | { id: string; name: string; how: string };
@@ -31,7 +31,7 @@ export function legendHTML(wilds = true): string {
     [31, '中', 'Red', 'Red Dragon · 中 (zhōng) — center'], [32, '发', 'Grn', 'Green Dragon · 发 (fā) — fortune'], [33, '白', 'Wht', 'White Dragon · 白 (bái) — white · shown as a flower'],
   ];
   return `<div class="legend">${rows.map(([k, ch, key, word]) => `<div class="lg-row">${tile(k)}<b>${en ? key : ch}</b><span>${en ? word.replace(/\(([^)]*)\)/g, '<span class="nw">($1)</span>') : ''}</span></div>`).join('')}
-    ${wilds ? `<div class="lg-row"><span class="t lg"><img src="tiles/p5.svg" alt="" draggable="false">${labelHtml(22)}<i class="de"></i></span><b>${en ? 'Wild' : '得'}</b><span>${en ? 'Wild (De): the tile with the corner badge stands in for any tile; it cannot be discarded' : '角上有标记的是得（赖子）'}</span></div>` : ''}</div>`;
+    ${wilds ? `<div class="lg-row"><span class="t lg"><img src="tiles/ink/p5.svg" alt="" draggable="false">${labelHtml(22)}<i class="de"></i></span><b>${en ? 'Wild' : '得'}</b><span>${en ? 'Wild (De): the tile with the corner badge stands in for any tile; it cannot be discarded' : '角上有标记的是得（赖子）'}</span></div>` : ''}</div>`;
 }
 
 /** tiles：当前房间的牌数版本；不在房间里按默认 16 张说，第 6 节单独讲 13 张版 */

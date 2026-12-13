@@ -1,5 +1,21 @@
 # 台州椒江麻将 · 视觉素材
 
+## 2026-12-13 对局桌景与牌材
+
+用 image_gen 分别生成横幅，再以对应横幅为参考重绘竖版，最后用 cwebp 压缩。主景放在两翼，给牌河和风位盘留出深色区域。牌字、花色与英文角标沿用项目矢量牌。
+
+| 文件 | 使用位置 |
+|---|---|
+| `table-{dragon,koi,moon,crane}.webp` | 横屏金龙出海、锦鲤游莲、水阁邀月、松鹤朱漆 |
+| `table-*-tall.webp` | 同题竖版，跟随对局方向 |
+| `table-*-thumb.webp`、`estuary-felt-thumb.webp` | 设置里的预览，翡翠从旧桌面缩小 |
+| `enamel-dials.webp` | 风位盘四格，左上金龙、右上锦鲤、左下水阁、右下松鹤 |
+| `enamel-faces.webp`、`enamel-backs.webp` | 两份图集均为四列两行。上排依次为象牙、玉髓贝母、青花瓷、青玉，下排为冰晶、琥珀、竹纹、赤玛瑙 |
+
+图集格位对应 `src/client/finishes.css` 的 `--inlay`、`--col` 与 `--row`。改动素材名称时同步检查 `scripts/check-public.mjs`。
+
+## 2026-12-12 首批素材
+
 生成：AI 生图（OpenAI 图像模型，经 Codex CLI 的 image_gen 调用），每项 2 张候选挑 1，压缩用 cwebp。生成日期 2026-12-12。牌面（`../tiles/`）是从一张 AI 生成的青花麻将整副牌图逐张抠出、描成矢量的。
 
 | 文件 | 尺寸 | 体积 | 用途 | 提示词要点 |

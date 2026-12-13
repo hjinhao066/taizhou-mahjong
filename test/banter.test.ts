@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Room, type RoomIO } from '../src/server/room';
 import { mulberry32 } from '../src/engine/tiles';
 import { waitingOn } from '../src/engine/game';
-import { GAP_MIN_MS, LINES, PERSONA_TALK } from '../src/server/banter';
-import { PHRASES, PHRASES_EN } from '../src/engine/chat';
+import { Banter, GAP_MIN_MS, LINES, PERSONA_TALK } from '../src/server/banter';
+import { PHRASES, PHRASES_EN, QUICK_COUNT } from '../src/engine/chat';
 import { PERSONAS } from '../src/server/ai/catalog';
 
 function fakeIO(seed = 1) {
@@ -135,3 +135,13 @@ describe('电脑主动说话', () => {
   });
 });
 
+
+it('三句新接话只进入电脑池，按事件可选且中英文都能显示', () => {
+  const bot = new Banter(() => .999);
+  const picked = (['envyKong','zimoCheer','filler'] as const).map(cat => bot.pick(2, undefined, cat));
+  expect(picked).toEqual([QUICK_COUNT, QUICK_COUNT + 1, QUICK_COUNT + 2]);
+  for (const i of picked) {
+    expect(PHRASES[i]).toMatch(/[一-龥]/);
+    expect(PHRASES_EN[i]).toMatch(/[a-z]/);
+  }
+});

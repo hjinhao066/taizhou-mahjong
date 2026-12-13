@@ -96,7 +96,12 @@ export function setSound(on: boolean) {
   syncKeepAlive();
   store('mj-sound2', on ? '1' : '0');
   if (sfxBus && ctx) sfxBus.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
-  if (!on) { stopVoice(); pending = null; }
+  if (!on) {
+    ++voiceGen;
+    pending = null;
+    phraseUntil = phraseLoadingUntil = 0;
+    stopVoice();
+  }
 }
 export function setMusic(on: boolean) {
   prefs.music = on;
@@ -231,7 +236,7 @@ let voiceSrcs: AudioBufferSourceNode[] = [];
 let voiceGen = 0;
 /** 快捷语放到什么时候：这期间报牌名让一让（吃碰杠胡照样打断，那是牌局信息） */
 let phraseUntil = 0;
-let phrasePending = 0;
+let phraseLoadingUntil = 0;
 function stopVoice() {
   for (const x of voiceSrcs) { try { x.stop(); } catch { /* 已经停了 */ } }
   voiceSrcs = [];
@@ -245,9 +250,11 @@ export async function sayMany(lang: Lang, voice: string, parts: { key: string; t
   if (!c) return;
   const tileOnly = parts.length === 1 && parts[0].key.startsWith('t-');
   // 快捷语正在放或者正在加载：报牌名让路，也不去顶掉它
-  if (tileOnly && ((c && phraseUntil > c.currentTime) || phrasePending)) return;
+  if (tileOnly && (phraseUntil > c.currentTime || Date.now() < phraseLoadingUntil)) return;
   const isPhrase = parts.some((p) => /^p\d/.test(p.key));
-  if (isPhrase) phrasePending++;
+  // 新发言即刻取代解锁前的旧句。只有当前这句能让报牌名等待，慢网也至多等四秒。
+  pending = null;
+  phraseLoadingUntil = isPhrase ? askedAt + PENDING_MS : 0;
   // 文件加载有快有慢：后发起的一句为准，先发起但晚加载完的那句作废（不去掐断新的）
   const gen = ++voiceGen;
   let bufs: (AudioBuffer | null)[] = [];
@@ -255,9 +262,9 @@ export async function sayMany(lang: Lang, voice: string, parts: { key: string; t
   try {
     bufs = await Promise.all(parts.map((p) => load(url(p.key))));
     // 网络抖了一下没拉到（404 以外的失败不进缓存）：再拉一次
-    if (bufs.some((b) => !b)) bufs = await Promise.all(parts.map((p, i) => bufs[i] ?? load(url(p.key))));
-  } finally { if (isPhrase) phrasePending--; }
-  if (!prefs.sound || gen !== voiceGen) return;
+    if (gen === voiceGen && bufs.some((b) => !b)) bufs = await Promise.all(parts.map((p, i) => bufs[i] ?? load(url(p.key))));
+  } finally { if (gen === voiceGen) phraseLoadingUntil = 0; }
+  if (!prefs.sound || gen !== voiceGen || Date.now() - askedAt >= PENDING_MS) return;
   const have = bufs.filter((b): b is AudioBuffer => !!b);
   if (!have.length || !sfxBus) return;
   if (!unlocked || c.state !== 'running') {
@@ -266,7 +273,7 @@ export async function sayMany(lang: Lang, voice: string, parts: { key: string; t
     if (unlocked) c.resume().then(() => { if (c.state === 'running') flushPending(); }, () => {});
     return;
   }
-  if (tileOnly && (phraseUntil > c.currentTime || phrasePending)) return;
+  if (tileOnly && phraseUntil > c.currentTime) return;
   stopVoice();
   logPush(voiceLog.played, parts.map((p) => p.key).join('+'));
   let at = c.currentTime + 0.02;
@@ -280,7 +287,7 @@ export async function sayMany(lang: Lang, voice: string, parts: { key: string; t
     at += b.duration + 0.06;
     voiceSrcs.push(s);
   }
-  phraseUntil = parts.some((p) => /^p\d/.test(p.key)) ? at : 0;
+  phraseUntil = isPhrase ? at : 0;
 }
 /** 提前把这一桌会用到的配音拉下来，播的时候不卡 */
 export function preload(lang: Lang, voices: string[], keys: string[]) {
