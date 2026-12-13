@@ -22,8 +22,9 @@ export function voiceKeys() {
   const main = src('src/client/main.ts');
   const ck = main.match(/const CALL_KEY[^=]*=\s*\{([^}]*)\}/);
   if (!ck) throw new Error('main.ts 里找不到 CALL_KEY');
-  const spoken = Number(chat.match(/export const QUICK_COUNT = (\d+)/)?.[1]);
-  if (!Number.isInteger(spoken) || spoken < 22 || spoken > n || (spoken < n && !main.includes('if (i >= QUICK_COUNT) return;')))
+  // 有配音的句数：VOICED_COUNT（快捷语 + 电脑接话），playVoice 按它截断
+  const spoken = Number(chat.match(/export const VOICED_COUNT = (\d+)/)?.[1]);
+  if (!Number.isInteger(spoken) || spoken < 22 || spoken > n || !main.includes('if (i >= VOICED_COUNT) return;'))
     throw new Error('检查录音快捷语范围与 playVoice 是否一致');
   const calls = [...new Set([...ck[1].matchAll(/:\s*'([a-z]+)'/g)].map((m) => m[1]))];
   const tiles = [...'123456789'].flatMap((d) => ['m' + d, 's' + d, 'p' + d]).concat(['we', 'ws', 'ww', 'wn', 'dr', 'dg', 'dw']).map((c) => 't-' + c);

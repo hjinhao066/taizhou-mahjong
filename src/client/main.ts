@@ -1,7 +1,7 @@
 // 客户端：开始页、房间准备、牌桌、结算、规则页、观战、快捷语音和表情。
 // 牌桌的 DOM 结构和 class 照设计会话的 design/mockup/table.js，样式直接用它的 table.css。
 import { morphHTML } from './morph';
-import { EMOTES, PHRASES, QUICK_COUNT } from '../engine/chat';
+import { EMOTES, PHRASES, QUICK_COUNT, VOICED_COUNT } from '../engine/chat';
 import { PERSONAS } from '../server/ai/catalog';
 import {
   code, detectLang, emoteLabel, errText, itemText, lang, modelLabel, personaLabel, phrase, seatName, setLang, t,
@@ -1332,8 +1332,8 @@ const VOICE_OF: Record<number, string> = { 1: 'm2', 3: 'm1', 5: 'm1', 7: 'm2', 2
 const voiceOf = (seat: number) => VOICE_OF[avatarNo(seat)] ?? 'm1';
 const femaleSeat = (seat: number) => avatarNo(seat) % 2 === 0;
 function playVoice(i: number, seat: number) {
-  // 电脑的三条即兴接话只显示气泡，语音包仅覆盖玩家可点的快捷语。
-  if (i >= QUICK_COUNT) return;
+  // 快捷语 22 句加电脑接话 3 句都有真人配音（12-13 补录）
+  if (i >= VOICED_COUNT) return;
   audio.say(lang, voiceOf(seat), 'p' + i, phrase(i), femaleSeat(seat));
 }
 const CALL_KEY: Record<string, string> = { chi: 'chi', peng: 'peng', gang: 'gang', agang: 'gang', bgang: 'gang', hu: 'hu', zimo: 'zimo' };

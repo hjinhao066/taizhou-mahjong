@@ -1,7 +1,9 @@
 // 快捷语音和表情（前后端共用）。前 14 句和表情按设计会话 design/mockup/data.js；第 15 句给被碰的电脑用。
 // 快捷语以 design/mockup/data.js 的 14 句为准（英文 phrasesEn，顺序一一对应）。配音是付费 TTS 预录的 mp3（static/voice/，见 README）。
-// 其余三句只用于电脑应景接话，没有预录音频。
+// 其余三句只用于电脑应景接话，不在快捷语菜单里；12-13 也补录了配音。
 export const QUICK_COUNT = 22;
+/** 有预录配音的句数：p0 到 p24（快捷语 22 句 + 电脑接话 3 句）。check-voice 按这个数查文件 */
+export const VOICED_COUNT = 25;
 export const PHRASES = [
   '快点吧，我等到花儿都谢了',
   '不好意思，又要胡了',
