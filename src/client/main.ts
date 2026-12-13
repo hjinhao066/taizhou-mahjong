@@ -27,6 +27,9 @@ import { SCENES, CLOTHS, SKINS, FINS, nextLook, lookId, readFavorites, mergeFavo
 import { handKey } from './hand-key';
 import { syncCue } from './turncue';
 import { howtoCard } from './howto';
+import { ring, type Side } from './river-core';
+/** 写实牌河用：牌桌宽高折成几张牌宽（layout() 里算，和 .board 的 --bw/--bh 一致） */
+let boardTr = { w: 15, h: 15 };
 import { claimTap, dropTile, initHand, longPressTile, noteDiscard, syncHand } from './handplay';
 
 declare const ASSETS: string[]; // 构建时写进页面：assets/ 里实际有的可选图片
@@ -304,6 +307,8 @@ function lookControls() {
 
 // 八副牌共用矢量牌字。切换时只替换贴图，保留手牌节点与选中状态。
 const tileBase = 'tiles/ink/';
+// 牌河：整齐（默认）/ 写实（老大 12-13：像真人随手扔到桌子中间），存在本地
+root.dataset.river = store('mj-river') === 'nat' ? 'nat' : 'tidy';
 
 // ---------- 牌 ----------
 function T(id: number, cls = '', label?: string, inner = ''): string {
@@ -419,6 +424,7 @@ function layout() {
   const sideCols = portrait ? 2 : 3, rows = portrait ? 3 : 2;
   v.bw = v.tr * 6 + 2 * (rd + sideCols * v.tr * 4 / 3 + 6);
   v.bh = v.tr * 6 + 2 * (rd + rows * v.tr * 4 / 3 + 6);
+  boardTr = { w: v.bw / v.tr, h: v.bh / v.tr };
   root.style.setProperty('--ui', ui.toFixed(3));
   for (const [k, val] of Object.entries(v)) root.style.setProperty('--' + k, val.toFixed(1) + 'px');
   root.style.setProperty('--sw', (portrait ? Math.min(30, (W - 48) / 14.5) : Math.min(30, (Math.min(W, 1040) - 80) / 19)).toFixed(1) + 'px');
@@ -551,16 +557,24 @@ function board(turn: number[]): string {
   const g = S.view.game;
   const last = lastDiscard();
   const claiming = g.phase === 'claim';
+  const nat = root.dataset.river === 'nat';
   const riv = (p: Pos, cls: string) => {
     const s = seatAt(p);
     const d: number[] = g.players[s].discards;
-    return d.map((id, i) => {
+    // 写实：每张牌按「房间号:局号:座位」和牌 id 算位置、角度（river-core.ts），DOM 顺序仍按出牌先后（读屏顺序不变）
+    // 第二版：整张牌桌是一层，四家各占自己那一侧的扇区，顺着方位盘外沿铺成一圈（river-core.ts ring）
+    const P = nat ? ring(d, `${S.view.code}:${S.view.handNo}:${s}`, p as Side, boardTr) : null;
+    const tiles = d.map((id, i) => {
       const isLast = last && last.seat === s && i === d.length - 1;
       // 每家刚打的那张都点个小光点，全桌最新的一张再加箭头
       const recent = i === d.length - 1 && !isLast ? ' recent' : '';
-      return T(id, `${cls}${isLast ? ' last' : ''}${recent}${isLast && claiming ? ' claim' : ''}`);
+      const html = T(id, `${cls}${isLast ? ' last' : ''}${recent}${isLast && claiming ? ' claim' : ''}`);
+      const sp = P?.spots[i];
+      return sp ? html.replace('<span ', `<span style="left:${(sp.x * 100).toFixed(2)}%;top:${(sp.y * 100).toFixed(2)}%;rotate:${sp.rot}deg" `) : html;
     }).join('');
+    return { tiles, style: P ? ` style="--k:${P.k}"` : '' };
   };
+  const rv = (p: Pos, cls: string) => { const r = riv(p, cls); return `<div class="river r-${p[0]}"${r.style}>${r.tiles}</div>`; };
   // 方位盘四边标风向，金边和中心印记指向当前出牌人
   const K: Record<Pos, string> = { bottom: 'pb', top: 'pt', left: 'pl', right: 'pr' };
   const ANG: Record<Pos, number> = { bottom: 180, top: 0, left: 270, right: 90 };
@@ -569,10 +583,10 @@ function board(turn: number[]): string {
   const turnPos = POS.find((p) => seatAt(p) === g.turn) ?? 'bottom';
   const turnName = g.phase === 'play' ? windLabel(windOf(g.turn)) : '';
   return `<main class="mid"><div class="board">
-    <div class="river r-t">${riv('top', '')}</div>
-    <div class="river r-l">${riv('left', 'sd')}</div>
-    <div class="river r-r">${riv('right', 'sd ccw')}</div>
-    <div class="river r-b">${riv('bottom', '')}</div>
+    ${rv('top', '')}
+    ${rv('left', 'sd')}
+    ${rv('right', 'sd ccw')}
+    ${rv('bottom', '')}
     <div class="dial"${turnName ? ` role="img" aria-label="${esc(t('turnOf', { wind: turnName }))}"` : ' aria-hidden="true"'}>
       <i class="dial-arc" style="--a:${ANG[turnPos]}deg"></i>${winds}
       <b class="dial-seal">${TW(windOf(g.turn))}</b><span class="dial-cd" id="cd"></span>
@@ -1113,6 +1127,7 @@ function settingsPanel(): string {
     <div class="sw-row cloths">${CLOTHS.map(swatch).join('')}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
     <h3>${esc(t('setBack'))}</h3><div class="sw-row back-row">${backs}</div>
+    <h3>${esc(t('setRiver'))}</h3><div class="segs set-river" role="group" aria-label="${esc(t('setRiver'))}">${(['tidy', 'nat'] as const).map((k) => `<button type="button" class="seg${root.dataset.river === k ? ' on' : ''}" data-act="setRiver" data-v="${k}" aria-pressed="${root.dataset.river === k}">${esc(t(('river_' + k) as Key))}</button>`).join('')}</div>
     <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${tileLabelSetting()}
     <h3>${esc(t('setPlay'))}</h3>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}<label class="set-check"><input type="checkbox" data-act="autoHu"${S.autoHu ? ' checked' : ''}><span>${esc(t('autoHu'))}</span></label>${wildTipSetting()}${wishForm()}${refreshSetting()}</div></section>`;
 }
@@ -1252,7 +1267,7 @@ function throwEmote(from: number, to: number, i: number) {
 
 // ---------- 吃碰杠胡：牌桌中间大字横幅、亮牌弹一下、出牌飞进牌河 ----------
 const CALL: Record<string, true> = { chi: true, peng: true, gang: true, agang: true, bgang: true };
-const pend: { fly?: number; pop?: number; grab?: { html: string; r: DOMRect } } = {};
+const pend: { fly?: number; pop?: number; grab?: { html: string; r: DOMRect; w?: number; h?: number; rot?: number } } = {};
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** 收到新状态：找出这局里还没播过的事件（服务器给最近 6 个，带编号） */
 function noteEvents(m: any) {
@@ -1279,7 +1294,8 @@ function noteEvents(m: any) {
       // 吃、碰、明杠拿走的是牌河里刚打的那张：记下它现在的位置，重画后让它飞进亮牌里（不然像是凭空没了）
       if ((e.type === 'chi' || e.type === 'peng' || e.type === 'gang') && !fresh.some((x) => x.type === 'discard')) {
         const last = $('.river .t.last');
-        if (last) pend.grab = { html: last.outerHTML, r: last.getBoundingClientRect() };
+        // 写实牌河的牌转了角度：外框比牌大，记下没转时的大小和角度，飞出去的那张照原样转着走
+        if (last) { const el = last as HTMLElement, r = el.getBoundingClientRect(); pend.grab = { html: el.outerHTML, r, w: el.offsetWidth, h: el.offsetHeight, rot: parseFloat(el.style.rotate) || 0 }; }
       }
       callout(e.type, e.seat, g);
     }
@@ -1394,7 +1410,8 @@ function playPending() {
       const gh = tmp.firstElementChild as HTMLElement;
       gh.classList.remove('last', 'recent', 'claim');
       gh.classList.add('grab');
-      gh.style.cssText = `position:fixed;left:${grab.r.left}px;top:${grab.r.top}px;width:${grab.r.width}px;height:${grab.r.height}px;margin:0;z-index:55;pointer-events:none`;
+      const gw = grab.w || grab.r.width, gHt = grab.h || grab.r.height;
+      gh.style.cssText = `position:fixed;left:${grab.r.left + (grab.r.width - gw) / 2}px;top:${grab.r.top + (grab.r.height - gHt) / 2}px;width:${gw}px;height:${gHt}px;--w:${gh.classList.contains('sd') ? gHt : gw}px;rotate:${grab.rot ?? 0}deg;margin:0;z-index:55;pointer-events:none`;
       document.body.appendChild(gh);
       const a = center(gh), b = center(meld);
       gh.animate([
@@ -1408,7 +1425,24 @@ function playPending() {
     const tileEl = $('.river .t.last');
     const mine = fly === me() && myFly && performance.now() - myFly.at < 3000 ? myFly : null;
     myFly = null;
-    if (tileEl && mine) {
+    const nat = root.dataset.river === 'nat' && tileEl;
+    if (nat) {
+      // 写实：从出牌那一侧滑进来，冲过头一点再回弹停稳（约 360ms）。牌本身用 rotate 属性转了角度，
+      // transform 是在转过的坐标里算的，所以位移要先反向转回去，才是屏幕上的方向
+      const from = mine ? { x: mine.x, y: mine.y } : avOf(fly) ? center(avOf(fly)!) : null;
+      if (from) {
+        const b = center(tileEl), a = (-(parseFloat(tileEl.style.rotate) || 0) * Math.PI) / 180;
+        const rot = (x: number, y: number) => `${(x * Math.cos(a) - y * Math.sin(a)).toFixed(1)}px, ${(x * Math.sin(a) + y * Math.cos(a)).toFixed(1)}px`;
+        const dx = from.x - b.x, dy = from.y - b.y, len = Math.hypot(dx, dy) || 1, ox = (-dx / len) * 7, oy = (-dy / len) * 7;
+        tileEl.animate([
+          { transform: `translate(${rot(dx, dy)}) rotate(-10deg) scale(1.15)`, opacity: mine ? 1 : 0.4 },
+          { transform: `translate(${rot(ox, oy)}) rotate(3deg) scale(1.02)`, opacity: 1, offset: 0.68 },
+          { transform: `translate(${rot(-ox * 0.3, -oy * 0.3)}) rotate(-1deg)`, offset: 0.86 },
+          { transform: 'none', opacity: 1 },
+        ], { duration: 360, easing: 'cubic-bezier(.22,.75,.3,1)' });
+      }
+    }
+    if (tileEl && mine && !nat) {
       // 自己打的：从手里那张的位置、原大小飞进牌河，落下时轻轻一弹
       const b = center(tileEl), w = tileEl.getBoundingClientRect().width || 1;
       tileEl.animate([
@@ -1417,7 +1451,7 @@ function playPending() {
         { transform: 'none', opacity: 1 },
       ], { duration: 340, easing: 'cubic-bezier(.25,.8,.3,1)' });
     }
-    const from = mine ? null : avOf(fly);
+    const from = mine || nat ? null : avOf(fly);
     if (tileEl && from) {
       const a = center(from), b = center(tileEl);
       tileEl.animate([
@@ -2076,6 +2110,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     }
     $('.set-panel [data-act="closeOverlay"]')?.focus({ preventScroll: true });
   },
+  setRiver(el) { const v = el.dataset.v === 'nat' ? 'nat' : 'tidy'; root.dataset.river = v; store('mj-river', v); render(); },
   setSkin(el) {
     const v = el.dataset.v!;
     if (!(SKINS as readonly string[]).includes(v) || v === root.dataset.skin) return;

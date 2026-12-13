@@ -1030,3 +1030,24 @@ body:has(#app .veil) .predis { display: none; }
 [data-orient="portrait"] .home .howto { grid-column: 1; justify-self: center; width: min(420px, calc(100% - 48px)); max-height: none; overflow: visible; margin: 22px auto calc(24px + env(safe-area-inset-bottom)); }
 /* 第 3 条后面的 13 张版补充：同样字号（不做小字），颜色稍淡，单独一行 */
 .home .howto .howto-note { display: block; margin-top: 2px; color: #E6DCC2; }
+/* ---------- 写实牌河（老大 12-13，第二版）：四家的牌贴着中间圆盘外沿铺成一圈，位置和角度由 river-core.ts 的 ring() 算好写在行内 ---------- */
+/* 每家的 .river 都铺满整张牌桌（坐标按牌桌算），自己只点得到牌，不挡圆盘和别家 */
+[data-river="nat"] .river, [data-river="nat"] .river.r-b, [data-river="nat"] .river.r-t, [data-river="nat"] .river.r-l, [data-river="nat"] .river.r-r {
+  display: block; gap: 0; inset: 0; left: 0; top: 0; right: auto; bottom: auto; width: 100%; height: 100%; pointer-events: none; }
+[data-river="nat"] .river .t { pointer-events: auto; }
+/* 牌多了缩小、格子换档时：位置、角度、大小都滑过去，不是一下跳（--k 注册成数字才能过渡） */
+@property --k { syntax: '<number>'; inherits: true; initial-value: 1; }
+[data-river="nat"] .river { transition: --k .32s cubic-bezier(.3,.7,.3,1); }
+[data-river="nat"] .river .t { transition: left .32s cubic-bezier(.3,.7,.3,1), top .32s cubic-bezier(.3,.7,.3,1), rotate .32s ease-out; border-radius: calc(var(--w) * .12); }
+@media (prefers-reduced-motion: reduce) { [data-river="nat"] .river, [data-river="nat"] .river .t { transition: none; } }
+[data-river="nat"] .river .t { --w: calc(var(--tr) * var(--k, 1)); position: absolute; margin: 0;
+  box-shadow: 0 1px 1.5px rgba(0,30,10,.4), 0 3px 6px rgba(0,30,10,.22); }
+/* 最后打出的那张：放到最上面、抬起一点、影子更深；橙红标记照旧（上面 .river .t.last） */
+/* z 序只要压过同一家的其他牌（其他牌是 auto）：别比听牌条、提示条（28–30）高 */
+[data-river="nat"] .river .t.recent { z-index: 5; }
+[data-river="nat"] .river .t.last { z-index: 6; translate: 0 calc(var(--w) * -.06); box-shadow: 0 2px 2px rgba(0,30,10,.4), 0 8px 14px rgba(0,20,8,.42); }
+/* 设置里的「牌河：整齐 / 写实」 */
+.set-river { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(0,0,0,.06); }
+.set-river .seg { min-height: 44px; }
+/* 写实牌河里只有全桌最新那张醒目（橙红外圈 + 箭头）；别家各自刚打的那张只留一个小的米白点、深色细描边、不发光，不和真正的最后一张抢眼 */
+[data-river="nat"] .river .t.recent::after { left: -6%; top: -5%; width: max(7px, calc(var(--w) * .22)); background: #F3E7C9; box-shadow: 0 0 0 1.5px rgba(40,26,8,.6); opacity: .85; }
