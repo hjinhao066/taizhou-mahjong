@@ -11,9 +11,10 @@ export const WILD_TEXT = {
     noWild: '本局无赖子',
     noWildMore: '每张牌只当它自己用',
     noMore: '以后不再提示',
+    noMoreHint: '设置 → 开局提示 里能重新打开',
     close: '关闭',
     setHead: '开局提示',
-    setTip: '每局开局提示本局的得（赖子）',
+    setTip: '每局开局弹窗：本局的得（赖子）和你亮了几张白板',
   },
   en: {
     ban: "Wilds can't be discarded",
@@ -22,9 +23,10 @@ export const WILD_TEXT = {
     noWild: 'No Wilds this hand',
     noWildMore: 'Every tile stands only for itself',
     noMore: "Don't show again",
+    noMoreHint: 'Turn it back on in Settings → Hand start',
     close: 'Close',
     setHead: 'Hand start',
-    setTip: 'Show the wild tile at the start of each hand',
+    setTip: 'Hand-start popup: the wild tile and your White Dragons',
   },
 };
 const KEY = 'mj-wildtip-off';
@@ -49,12 +51,21 @@ export const wildBanText = () => T().ban;
  */
 export function flowerLine(n: number, flowerKind: number, l: Lang = lang, hu = DEFAULT_RULES.hu.flower, fan = DEFAULT_RULES.fan.flower): string {
   const red = flowerKind === 31;
+  // 老大 12-13：直接写一共加多少，和赖子那行一样一眼看懂
   if (l === 'zh') {
     const nm = red ? '红中' : '白板';
-    return n > 0 ? `你亮了 ${n} 张${nm}，每张 ${hu} 胡加 ${fan} 番（牌点翻一倍）` : `你没有${nm}`;
+    return n > 0 ? `你亮了 ${n} 张${nm}：+${n * hu} 胡、+${n * fan} 番` : `你没有${nm}`;
   }
   const nm = red ? 'Red Dragon' : 'White Dragon';
-  return n > 0 ? `You showed ${n} ${nm}${n > 1 ? 's' : ''}: each is ${hu} Hu + ${fan} Fan (doubles your points)` : `You have no ${nm}`;
+  return n > 0 ? `You showed ${n} ${nm}${n > 1 ? 's' : ''}: +${n * hu} Hu, +${n * fan} Fan` : `You have no ${nm}`;
+}
+/** 13 张版开局提示：白板这一局固定当哪张 */
+export const whiteAsLine = (k: number, l: Lang = lang) => (l === 'zh' ? `白板当 ${tileName(k)} 用` : `White plays as ${tileName(k)}`);
+/** 名牌上白板数的说明（悬停 title、触屏长按、读屏） */
+export function flowerTip(n: number, flowerKind: number, l: Lang = lang, hu = DEFAULT_RULES.hu.flower, fan = DEFAULT_RULES.fan.flower): string {
+  const red = flowerKind === 31;
+  if (l === 'zh') return `已亮${red ? '红中' : '白板'} ${n} 张${n ? `（+${n * hu} 胡 +${n * fan} 番）` : ''}`;
+  return `${red ? 'Red Dragon' : 'White Dragon'} ×${n} (flower)`;
 }
 
 // ---------- 开局提示 ----------
@@ -79,11 +90,14 @@ export function wildIntro(view: any, tileHtml: (id: number) => string, delay = 1
   tipKey = key;
   // 花数现在就记下：开局补花已经补完，过两秒自己摸到的花不算起手
   const mine = view.me >= 0 ? g.players?.[view.me] : null; // 观战（me = -1）不写
-  const fl = mine ? flowerLine(mine.flowers?.length ?? 0, g.flowerKind) : '';
+  // 13 张版（RULES v2）没有花：这行改写「白板当 X 用」，配白板牌面；16 张版写亮了几张白板（红中当花时红中）
+  const wa = g.whiteAs ?? -1;
+  const flKind = wa >= 0 ? 33 : (g.flowerKind ?? 33);
+  const fl = !mine ? '' : wa >= 0 ? whiteAsLine(wa) : flKind >= 0 ? flowerLine(mine.flowers?.length ?? 0, flKind) : '';
   clearTimeout(showTimer);
   showTimer = window.setTimeout(() => {
     if (!noWild) flashWilds();
-    if (!wildTipOff()) showTip(g, tileHtml, fl, noWild);
+    if (!wildTipOff()) showTip(g, tileHtml, fl, noWild, flKind);
   }, delay);
 }
 
@@ -105,7 +119,7 @@ export function flashWilds() {
   setTimeout(() => root.classList.remove('de-flash'), 2600);
 }
 
-function showTip(g: any, tileHtml: (id: number) => string, fl = '', noWild = false) {
+function showTip(g: any, tileHtml: (id: number) => string, fl = '', noWild = false, flKind = 33) {
   curHide?.();
   document.querySelectorAll('.wildtip').forEach((x) => x.remove());
   const t = T();
@@ -116,8 +130,8 @@ function showTip(g: any, tileHtml: (id: number) => string, fl = '', noWild = fal
   const title = noWild ? t.noWild : `${t.tip}${lang === 'zh' ? '：' : ': '}${tileName(g.deKind)}`;
   el.setAttribute('aria-label', title);
   el.innerHTML = `${noWild ? '' : `<div class="wt-tile">${tileHtml(g.deTile)}</div>`}
-    <div class="wt-body"><b>${esc(title)}</b><span>${esc(noWild ? t.noWildMore : t.tipMore)}</span>${fl ? `<span class="wt-fl">${esc(fl)}</span>` : ''}
-    <label class="wt-off"><input type="checkbox" data-wildtip-off${wildTipOff() ? ' checked' : ''}><span>${esc(t.noMore)}</span></label>
+    <div class="wt-body"><b>${esc(title)}</b><span>${esc(noWild ? t.noWildMore : t.tipMore)}</span>${fl ? `<span class="wt-fl">${tileHtml(flKind * 4)}<span>${esc(fl)}</span></span>` : ''}
+    <label class="wt-off"><input type="checkbox" data-wildtip-off${wildTipOff() ? ' checked' : ''}><span>${esc(t.noMore)}<small>${esc(t.noMoreHint)}</small></span></label>
     <span class="wt-left" aria-hidden="true"></span></div>
     <button type="button" class="ib wt-x" data-wildtip-close aria-label="${esc(t.close)}" title="${esc(t.close)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
     <div class="wt-bar" aria-hidden="true"><i></i></div>`;

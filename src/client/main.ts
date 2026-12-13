@@ -16,7 +16,7 @@ import { fitDismissed, dismissFit, lostTopNow, safeInsets } from './fit';
 import { initStats } from './stats';
 import { holdReload, initPwa, refreshBtn, refreshSetting, refreshNow } from './pwa';
 import { closeQr, qrButton, qrPanel, toggleQr } from './share';
-import { isWildBan, wildBanText, wildIntro, wildTipEnd, wildTipSetting } from './wild';
+import { flowerTip, isWildBan, wildBanText, wildIntro, wildTipEnd, wildTipSetting } from './wild';
 import { labelHtml, labelsOn, legendDue, legendOff, legendShown, setLabels, setLegendOff, tileFull } from './tilelabel';
 import { headerRengDan, histStreak, initStreakFx, plateStreak, settleStreakHead, statBestStreak, streakFx } from './streak';
 import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
@@ -347,8 +347,9 @@ function flowersOf(s: number): string {
   if (!g) return '';
   const n = g.players[s].flowers.length;
   const k = g.flowerKind;
-  const lbl = `${tileName(k)} ×${n}`;
-  return `<span class="fl${n ? '' : ' zero'}" title="${esc(lbl)}" aria-label="${esc(lbl)}">${T(k * 4, 'nod')}×${n}</span>`;
+  // 老大 12-13：小白板牌面 + 数字，0 张淡化；悬停 / 长按看「已亮白板 1 张（+4 胡 +1 番）」
+  const lbl = flowerTip(n, k, lang, g.rules?.hu?.flower, g.rules?.fan?.flower);
+  return `<span class="fl${n ? '' : ' zero'}" role="img" data-tip="${esc(lbl)}" title="${esc(lbl)}" aria-label="${esc(lbl)}">${T(k * 4, 'nod')}<b aria-hidden="true">×${n}</b></span>`;
 }
 // 亮出的牌组（老大 12-13）：吃按从小到大排，吃进来的那张横过来放（侧家本来就横着，那张就竖起来）；
 // 碰、明杠照旧三四张一排；暗杠三张背面一张正面（别人看时服务器只给背面，局后才亮）

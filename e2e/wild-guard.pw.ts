@@ -99,7 +99,12 @@ test('开局弹「本局得（赖子）」、手里的得高亮；勾了不再�
   // 同一个弹窗写起手亮了几张花
   const fl = await page.evaluate(() => { const v = (window as any).__mj.view; return { n: v.game.players[v.me].flowers.length, red: v.game.flowerKind === 31 }; });
   const nm = fl.red ? '红中' : '白板';
-  await expect(tip.locator('.wt-fl')).toHaveText(fl.n ? `你亮了 ${fl.n} 张${nm}，每张 4 胡加 1 番（牌点翻一倍）` : `你没有${nm}`);
+  await expect(tip.locator('.wt-fl')).toHaveText(fl.n ? `你亮了 ${fl.n} 张${nm}：+${fl.n * 4} 胡、+${fl.n} 番` : `你没有${nm}`);
+  // 老大 12-13：白板这行和赖子那行一样醒目——配一张白板（红中当花时红中）小牌面，字号不小于 16px
+  await expect(tip.locator('.wt-fl .t img')).toHaveAttribute('alt', nm);
+  expect(await tip.locator('.wt-fl').evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
+  // 「以后不再提示」旁边写明设置里能重新打开
+  await expect(tip.locator('.wt-off')).toContainText('设置');
   expect(de).toBeGreaterThanOrEqual(0);
   await expect(page.locator('html.de-flash')).toHaveCount(1);
   // 提示在屏幕里，关闭按钮点得到
@@ -149,7 +154,7 @@ test('无赖子局：提示写「本局无赖子」，白板张数照报，不�
   await expect(tip.locator('b')).toHaveText('本局无赖子');
   await expect(tip.locator('.wt-tile')).toHaveCount(0);
   const n = await page.evaluate(() => { const v = (window as any).__mj.view; return v.game.players[v.me].flowers.length; });
-  await expect(tip.locator('.wt-fl')).toHaveText(n ? `你亮了 ${n} 张白板，每张 4 胡加 1 番（牌点翻一倍）` : '你没有白板');
+  await expect(tip.locator('.wt-fl')).toHaveText(n ? `你亮了 ${n} 张白板：+${n * 4} 胡、+${n} 番` : '你没有白板');
   expect(await page.locator('html.de-flash').count()).toBe(0);
 });
 

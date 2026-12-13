@@ -39,7 +39,7 @@ for (const lang of ['zh', 'en'] as const) {
     await fake(page, false);
     const bar = page.locator('.ting');
     await expect(bar).toBeVisible();
-    await expect(bar.locator('b')).toHaveText(lang === 'zh' ? '听' : 'Waits');
+    await expect(bar.locator('b:not(.tl)')).toHaveText(lang === 'zh' ? '听' : 'Waits');
     await expect(bar.locator('.tw-i em')).toHaveText(['×3', '×2']);
     expect(await bar.locator('.tw-i .t').evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.id) >> 2))).toEqual([K.s + 1, K.s + 4]);
     await expect(bar.locator('.sr')).toHaveText(lang === 'zh' ? '听 二条剩 3 张，五条剩 2 张' : 'Waits 2B, 3 left; 5B, 2 left'); // 读屏读这段隐藏文字（live region 不读 aria-label）
@@ -66,7 +66,7 @@ for (const lang of ['zh', 'en'] as const) {
     await page.locator(`.hand .t[data-id="${(K.p + 8) * 4}"]`).click(); // 点一下是选中（再点才打出，推送冻着也不会真发）
     const bar = page.locator('.ting');
     await expect(bar).toBeVisible();
-    await expect(bar.locator('b')).toHaveText(lang === 'zh' ? '打九筒听' : 'Drop 9D → waits');
+    await expect(bar.locator('b:not(.tl)')).toHaveText(lang === 'zh' ? '打九筒听' : 'Drop 9D → waits');
     await expect(bar.locator('.tw-i em')).toHaveText(['×3', '×2']);
     // 选中抬起的牌不被听牌条挡住
     const sel = await box(page, '.hand .t.sel');

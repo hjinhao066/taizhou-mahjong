@@ -64,16 +64,19 @@ const cancelPress = () => { clearTimeout(pressTimer); pressAt = null; };
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('pointerdown', (e) => {
     cancelPress();
-    if (lang !== 'en' || e.pointerType === 'mouse') return; // 鼠标有 title 悬停提示
-    const el = (e.target as Element)?.closest?.<HTMLElement>('.t[data-name]');
-    if (!el || el.closest('.hand')) return;
-    const name = el.dataset.name!;
+    if (e.pointerType === 'mouse') return; // 鼠标有 title 悬停提示
+    // data-tip（名牌上的白板数等，中英都有）优先；牌的全名只在英文、不在手牌里
+    const tipEl = (e.target as Element)?.closest?.<HTMLElement>('[data-tip]');
+    const el = tipEl ?? (lang === 'en' ? (e.target as Element)?.closest?.<HTMLElement>('.t[data-name]') : null);
+    if (!el || (!tipEl && el.closest('.hand'))) return;
+    const name = tipEl ? tipEl.dataset.tip! : el.dataset.name!;
     pressAt = { x: e.clientX, y: e.clientY };
     // 等待时别家可能已经吃碰走了这张牌。只在原牌河仍在时沿用按下的位置。
     const river = el.closest('.river');
     const anchor = river ? el.getBoundingClientRect() : null;
     pressTimer = window.setTimeout(() => {
       pressAt = null;
+      if (tipEl) { if (el.isConnected && el.dataset.tip === name) showBubble(el.getBoundingClientRect(), name); return; }
       if (lang !== 'en') return;
       if (el.isConnected && el.dataset.name === name) showBubble(el.getBoundingClientRect(), name);
       else if (river?.isConnected && anchor) showBubble(anchor, name);

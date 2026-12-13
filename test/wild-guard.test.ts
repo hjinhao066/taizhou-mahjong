@@ -101,14 +101,22 @@ describe('开局提示里的花数（RULES §1，12-12）', () => {
     (globalThis as any).localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };
     const { flowerLine } = await import('../src/client/wild');
     const W = 33, R = 31;
+    // 老大 12-13：写总共加多少，和赖子那行一样一眼看懂
     expect(flowerLine(0, W, 'zh')).toBe('你没有白板');
-    expect(flowerLine(1, W, 'zh')).toBe('你亮了 1 张白板，每张 4 胡加 1 番（牌点翻一倍）');
-    expect(flowerLine(3, W, 'zh')).toBe('你亮了 3 张白板，每张 4 胡加 1 番（牌点翻一倍）');
+    expect(flowerLine(1, W, 'zh')).toBe('你亮了 1 张白板：+4 胡、+1 番');
+    expect(flowerLine(3, W, 'zh')).toBe('你亮了 3 张白板：+12 胡、+3 番');
     expect(flowerLine(0, R, 'zh')).toBe('你没有红中');
-    expect(flowerLine(2, R, 'zh')).toBe('你亮了 2 张红中，每张 4 胡加 1 番（牌点翻一倍）');
+    expect(flowerLine(2, R, 'zh')).toBe('你亮了 2 张红中：+8 胡、+2 番');
     expect(flowerLine(0, W, 'en')).toBe('You have no White Dragon');
-    expect(flowerLine(1, W, 'en')).toBe('You showed 1 White Dragon: each is 4 Hu + 1 Fan (doubles your points)');
-    expect(flowerLine(3, R, 'en')).toBe('You showed 3 Red Dragons: each is 4 Hu + 1 Fan (doubles your points)');
+    expect(flowerLine(1, W, 'en')).toBe('You showed 1 White Dragon: +4 Hu, +1 Fan');
+    expect(flowerLine(3, R, 'en')).toBe('You showed 3 Red Dragons: +12 Hu, +3 Fan');
+    // 名牌上的白板数：悬停 / 长按的说明
+    const { flowerTip } = await import('../src/client/wild');
+    expect(flowerTip(1, W, 'zh')).toBe('已亮白板 1 张（+4 胡 +1 番）');
+    expect(flowerTip(0, W, 'zh')).toBe('已亮白板 0 张');
+    expect(flowerTip(2, R, 'zh')).toBe('已亮红中 2 张（+8 胡 +2 番）');
+    expect(flowerTip(1, W, 'en')).toBe('White Dragon ×1 (flower)');
+    expect(flowerTip(2, R, 'en')).toBe('Red Dragon ×2 (flower)');
     for (const n of [0, 1, 3]) for (const k of [W, R]) expect(flowerLine(n, k, 'en')).not.toMatch(/[一-鿿]/);
   });
   it('引擎：起手 0、1、3 张白板 → 补完花后 flowers 就是这么多；补花又摸到白板也算', () => {

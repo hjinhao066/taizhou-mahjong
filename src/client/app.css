@@ -978,7 +978,14 @@ body:has(#app .veil) .predis { display: none; }
 .set-legend { margin-top: 8px; }
 .set-legend .btn svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
 /* 太小的牌（名牌上的花、顶栏的得、提示条里的牌）不贴角标，名字在悬停 / 读屏里；结算牌上「胡」标记压在左上角，角标让开 */
-.plate .fl .t .tl, .deind .t .tl, .dehd .t .tl, .t.cn-t .tl { display: none; }
+.fl .t .tl, .deind .t .tl, .dehd .t .tl, .t.cn-t .tl { display: none; }
+/* 名牌上的白板数（老大 12-13）：原来 12px 的小牌看不出是白板。放大成看得清的牌面 + 数字，0 张淡化；悬停 / 长按看说明 */
+.fl { height: auto; min-height: calc(22px * var(--ui)); padding: 2px 7px 2px 3px; gap: 4px; cursor: help; }
+.plate .fl .t, .fl .t { --w: max(16px, calc(16px * var(--ui))); }
+.fl > b { font: inherit; }
+.fl.zero { opacity: .45; }
+.opp-top .fl { height: auto; min-height: calc(19px * var(--ui)); }
+.opp-top .plate .fl .t { --w: max(15px, calc(14px * var(--ui))); }
 .sh-hand .t:has(.hu-mark) .tl { display: none; }
 .rules-body .rt.rt-pay th + th:not(:last-child), .rules-body .rt.rt-pay td + td:not(:last-child) { width: auto; text-align: left; font-family: inherit; }
 
