@@ -17,6 +17,7 @@ import { initStats } from './stats';
 import { holdReload, initPwa, refreshBtn, refreshSetting, refreshNow } from './pwa';
 import { closeQr, qrButton, qrPanel, toggleQr } from './share';
 import { isWildBan, wildBanText, wildIntro, wildTipEnd, wildTipSetting } from './wild';
+import { labelHtml, labelsOn, legendDue, legendOff, legendShown, setLabels, setLegendOff, tileFull } from './tilelabel';
 import { headerRengDan, histStreak, initStreakFx, plateStreak, settleStreakHead, statBestStreak, streakFx } from './streak';
 import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
 import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
@@ -95,7 +96,7 @@ const S = {
   keepPortrait: false,
   chiOpen: false,
   dismissed: -1, // 自己回合点了「过」（不胡不杠）的 seq
-  overlay: '' as '' | 'rules' | 'chat' | 'seats' | 'dice' | 'settings' | 'tut' | 'acct' | 'me' | 'rename' | 'avatar',
+  overlay: '' as '' | 'rules' | 'chat' | 'seats' | 'dice' | 'settings' | 'tut' | 'acct' | 'me' | 'rename' | 'avatar' | 'legend',
   // 账号：登录了才有；游客照旧
   user: null as null | { name: string; score: number; games: number; wins: number; zimo: number; best: number; av: string },
   acctTab: 'login' as 'login' | 'register',
@@ -105,6 +106,7 @@ const S = {
   hist: null as null | { items: any[]; total: number; page: number; pages: number },
   /** 服务器最近一次发来的模型目录（打牌中的状态不带） */
   models: [] as any[],
+  legendAuto: false,
   tut: 0, tutOff: store('mj-tut-off') === '1', tutShown: false,
   emoteAt: -1,
   muted: new Set<number>(),
@@ -143,8 +145,10 @@ function T(id: number, cls = '', label?: string, inner = ''): string {
   const k = kindOf(id);
   const g = S.view?.game;
   const de = g && k === g.deKind && !cls.includes('nod');
-  const src = `${tileBase()}${lang === 'en' ? 'en/' : ''}${code(k)}.svg`;
-  return `<span class="t ${cls}" data-id="${id}"${label ? ` role="button" tabindex="0" aria-label="${esc(label)}"` : ''}><img src="${src}" alt="${esc(tileName(k))}" draggable="false">${de ? '<i class="de" aria-hidden="true"></i>' : ''}${inner}</span>`;
+  // 牌面统一用一套图，英文角标由 labelHtml 叠上去（能开关）；英文悬停 / 长按看全名（12-13）
+  const src = `${tileBase()}${code(k)}.svg`;
+  const full = lang === 'en' ? ` data-name="${esc(tileFull(k))}" title="${esc(tileFull(k))}"` : '';
+  return `<span class="t ${cls}" data-id="${id}"${full}${label ? ` role="button" tabindex="0" aria-label="${esc(label)}"` : ''}><img src="${src}" alt="${esc(tileName(k))}" draggable="false">${labelHtml(k)}${de ? '<i class="de" aria-hidden="true"></i>' : ''}${inner}</span>`;
 }
 const B = (cls = '') => `<span class="t bk ${cls}" aria-hidden="true"><img src="${tileBase()}back.svg" alt="" draggable="false"></span>`;
 /** 这局（打牌中按这局本身，没开局按房间设置）是不是无赖子版（RULES.md 7） */
@@ -423,6 +427,13 @@ function meFooter(turn: number[]): string {
   return `<footer class="me">${plate(s, turn, false)}${flowersOf(s)}${ml}<div class="hand">${tiles}</div></footer>`;
 }
 
+/** 英文按钮小解释：[按钮下的短句, 悬停整句] */
+const EN_HINT: Partial<Record<Key, [string, string]>> = {
+  chi: ['make a run', 'Chow: take this tile to make a run (3 in a row)'],
+  peng: ['3 of a kind', 'Pung: take this tile to make three of a kind'],
+  gang: ['4 of a kind', 'Kong: make four of a kind'],
+  hu: ['win the hand', 'Win: this tile completes your hand'],
+};
 function actions(): string {
   const g = S.view.game;
   if (S.watch || !g || g.phase === 'over' || S.overlay === 'dice') return '';
@@ -430,8 +441,12 @@ function actions(): string {
   if (S.view.seats[S.view.me]?.auto) return `<div class="actions autobar" role="group"><span class="auto-note">${esc(t('autoNote'))}</span><div class="abw"><button type="button" class="ab primary unauto" data-act="unauto">${esc(t('unauto'))}</button></div></div>`;
   const L = g.legal;
   if (!L) return '';
-  const btn = (k: Key, act: string, primary = false, extra = '', label?: string, sub = '', pick = '') =>
-    `<div class="abw"><button type="button" class="ab${primary ? ' primary' : ''}${k === 'pass' ? ' pass' : ''}${lang === 'en' ? ' ab-en' : ''}" data-act="${act}" ${extra} aria-label="${esc(label ?? t(k))}" title="${esc(label ?? t(k))}">${esc(t(k))}</button>${sub ? `<span class="en">${esc(sub)}</span>` : ''}${pick}</div>`;
+  // 英文：吃碰杠胡按钮下面一句小解释（老大 12-13），悬停看整句；多种杠时那一行留给牌名
+  const btn = (k: Key, act: string, primary = false, extra = '', label?: string, sub = '', pick = '') => {
+    const h = lang === 'en' && !sub ? EN_HINT[k] : undefined;
+    const tip = label ?? (h ? h[1] : t(k));
+    return `<div class="abw"><button type="button" class="ab${primary ? ' primary' : ''}${k === 'pass' ? ' pass' : ''}${lang === 'en' ? ' ab-en' : ''}" data-act="${act}" ${extra} aria-label="${esc(label ?? t(k))}" title="${esc(tip)}"${h ? ` aria-description="${esc(h[1])}"` : ''}>${esc(t(k))}</button>${sub ? `<span class="en">${esc(sub)}</span>` : h ? `<span class="en hint" aria-hidden="true">${esc(h[0])}</span>` : ''}${pick}</div>`;
+  };
   // 自己回合：胡、杠（出牌直接点牌）
   if (g.phase === 'play' && g.turn === S.view.me) {
     if (S.dismissed === g.seq || (!L.hu && !L.gangs.length)) return '';
@@ -631,8 +646,8 @@ function diceSheet(): string {
 /** 新手教程：6 页，底下「下次不再显示」，不勾的话下次进房间还会弹 */
 function tutSheet(): string {
   const row = (kinds: number[], wildAt: number[] = []) => `<span class="tut-row">${kinds.map((k, i) => {
-    const src = `${tileBase()}${lang === 'en' ? 'en/' : ''}${code(k)}.svg`;
-    return `<span class="t nod"><img src="${src}" alt="${esc(tileName(k))}" draggable="false">${wildAt.includes(i) ? '<i class="de" aria-hidden="true"></i>' : ''}</span>`;
+    const src = `${tileBase()}${code(k)}.svg`;
+    return `<span class="t nod"><img src="${src}" alt="${esc(tileName(k))}" draggable="false">${labelHtml(k)}${wildAt.includes(i) ? '<i class="de" aria-hidden="true"></i>' : ''}</span>`;
   }).join('')}</span>`;
   const pages = tutorialPages(lang, row, S.view?.tiles === 13 ? 13 : 16, !noWilds());
   const i = Math.max(0, Math.min(S.tut, pages.length - 1));
@@ -843,12 +858,29 @@ function rulesSheet(): string {
 /** 设置：桌面四套、牌面三套、语言 */
 function settingsPanel(): string {
   const skins = SKINS.map((k) => `<button type="button" class="sw${root.dataset.skin === k ? ' on' : ''}" data-act="setSkin" data-v="${k}" aria-pressed="${root.dataset.skin === k}"><i class="chip chip-${k}"></i><span>${esc(t(('skin_' + k) as Key))}</span></button>`).join('');
-  const fins = FINS.map((f) => `<button type="button" class="fin${fin === f ? ' on' : ''}" data-act="setFin" data-v="${f}" aria-pressed="${fin === f}"><span class="fin-tiles fin-${f}">${['m1', 'p5', 'dr'].map((c) => `<img src="${tileBase(f)}${lang === 'en' ? 'en/' : ''}${c}.svg" alt="">`).join('')}</span><span>${esc(t(('fin_' + f) as Key))}</span></button>`).join('');
+  const fins = FINS.map((f) => `<button type="button" class="fin${fin === f ? ' on' : ''}" data-act="setFin" data-v="${f}" aria-pressed="${fin === f}"><span class="fin-tiles fin-${f}">${['m1', 'p5', 'dr'].map((c) => `<img src="${tileBase(f)}${c}.svg" alt="">`).join('')}</span><span>${esc(t(('fin_' + f) as Key))}</span></button>`).join('');
   return `<section class="pop set-panel" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>${ib('close', t('close'), 'closeOverlay')}</div>
     <div class="set-body"><h3>${esc(t('setTable'))}</h3><div class="sw-row">${skins}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
-    <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}${wildTipSetting()}${refreshSetting()}</div></section>`;
+    <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}${tileLabelSetting()}${wildTipSetting()}${refreshSetting()}</div></section>`;
 }
+/** 设置：牌面角标开关（英文默认开、中文默认关），英文再给一个打开牌面图例的入口 */
+function tileLabelSetting(): string {
+  return `<h3>${esc(t('setLabels'))}</h3><label class="set-check"><input type="checkbox" data-tlabel${labelsOn() ? ' checked' : ''}><span>${esc(t('showLabels'))}</span></label>`
+    + (lang === 'en' ? `<div class="set-legend"><button type="button" class="btn ghost sm" data-act="legendOpen">${svg('help')}${esc(t('legend'))}</button></div>` : '');
+}
+/** 英文牌面图例弹窗：第一次进英文牌桌弹一次，设置和规则页里也能打开 */
+function legendSheet(): string {
+  return `<div class="veil"><section class="sheet legend-sheet" role="dialog" aria-label="${esc(t('legend'))}">
+    <div class="sh-head"><h2>${esc(t('legend'))}</h2><span class="head-icons">${ib('close', t('close'), 'closeOverlay')}</span></div>
+    ${legendHTML(!noWilds())}
+    <div class="sh-foot"><label class="set-check"><input type="checkbox" data-legend-off${legendOff() ? ' checked' : ''}><span>${esc(t('noMoreLegend'))}</span></label><button type="button" class="btn primary" data-act="closeOverlay">${esc(t('gotIt'))}</button></div></section></div>`;
+}
+document.addEventListener('change', (e) => {
+  const el = e.target as HTMLInputElement;
+  if (el?.matches?.('[data-tlabel]')) { setLabels(el.checked); render(); }
+  else if (el?.matches?.('[data-legend-off]')) setLegendOff(el.checked);
+});
 function chatPanel(): string {
   return `<section class="pop chat-panel" aria-label="${esc(t('chat'))}"><div class="pop-head"><b>${esc(t('chat'))}</b>
     <span>${ib('close', t('close'), 'closeOverlay')}</span></div>
@@ -1227,6 +1259,9 @@ function render() {
     if (S.screen === 'room' && S.conn && S.status !== 'open') html += `<div class="netbar" role="status">${esc(S.status !== 'connecting' ? t('err_noRoom') : S.conn.retrying ? t('reconnecting') : t('connecting'))}</div>`;
   } else {
     const v = S.view;
+    // 第一次进英文牌桌：开打前（房间页、教程关掉之后）弹一次牌面图例。不在对局中弹：出牌有倒计时，挡着会误事。
+    // 这个标签页只弹一次；勾了「Don't show again」就不再弹，设置里和规则页还能打开
+    if (!S.overlay && !S.watch && v.stage === 'lobby' && legendDue()) { S.overlay = 'legend'; S.legendAuto = true; legendShown(); }
     html = tableView() + fitHint();
     if (v.stage !== 'lobby' && phonePortrait() && !S.keepPortrait) html += rotateSheet();
     else if (S.overlay === 'rename') html += renameSheet();
@@ -1234,6 +1269,7 @@ function render() {
     else if (S.overlay === 'me' && S.user) html += meSheet();
     else if (S.overlay === 'tut') html += tutSheet();
     else if (S.overlay === 'rules') html += rulesSheet();
+    else if (S.overlay === 'legend') html += legendSheet();
     else if (v.stage === 'lobby' || S.overlay === 'seats') html += seatsPanel();
     else if (S.overlay === 'dice' && v.game) html += diceSheet();
     else if (v.stage === 'result' && v.game?.result && Date.now() >= S.holdSettle) html += settleSheet();
@@ -1389,6 +1425,9 @@ function onMsg(m: any) {
     wildTipEnd(m);
     if (S.overlay === 'dice' && (!g || m.stage !== 'playing')) S.overlay = '';
     if (S.overlay === 'seats' && m.stage === 'playing') S.overlay = '';
+    // 自动弹的图例还开着、房主已经开打：收起来，别挡着出牌倒计时（从设置里主动打开的不收）
+    if (S.overlay === 'legend' && S.legendAuto && m.stage === 'playing') S.overlay = '';
+    if (S.overlay !== 'legend') S.legendAuto = false;
     if (g) {
       const myTurn = g.phase === 'play' && g.turn === m.me;
       if (!myTurn) S.sel = -1;
@@ -1589,6 +1628,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     render();
   },
   rules() { clearRuleLight(); S.overlay = 'rules'; S.emoteAt = -1; render(); },
+  legendOpen() { S.overlay = 'legend'; S.legendAuto = false; S.emoteAt = -1; render(); },
   // 结算页点番名、胡数项：打开规则跳到那一条并高亮（老大 12-12）
   ruleAt(el) { wantRule(el.dataset.v ?? ''); S.overlay = 'rules'; S.emoteAt = -1; render(); },
   stToggle(el) { toggleSeat(Number(el.dataset.v)); render(); },
@@ -1840,7 +1880,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) cance
 document.addEventListener('pointerup', pointerUp);
 document.addEventListener('pointercancel', pointerUp);
 
-const CLOSE_ON_VEIL = new Set(['rules', 'tut', 'acct', 'me', 'rename']);
+const CLOSE_ON_VEIL = new Set(['rules', 'tut', 'acct', 'me', 'rename', 'legend']);
 document.addEventListener('click', (e) => {
   const target = e.target as Element;
   const a = target.closest<HTMLElement>('[data-act]');

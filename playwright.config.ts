@@ -32,6 +32,8 @@ export default defineConfig({
   use: {
     baseURL: remote || `http://127.0.0.1:${PORT}`,
     launchOptions: executablePath ? { executablePath } : {},
+    // 英文第一次进房间会弹牌面图例（-27）；别的用例默认关掉，图例自己的用例再清空
+    storageState: { cookies: [], origins: [{ origin: remote ? new URL(remote).origin : `http://127.0.0.1:${PORT}`, localStorage: [{ name: 'mj-legend-off', value: '1' }] }] },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

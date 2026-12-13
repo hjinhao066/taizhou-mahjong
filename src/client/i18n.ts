@@ -123,7 +123,7 @@ const zh = {
   aiFree: '规则机器人，不花钱',
   history: '历史',
   // 规则页
-  legend: '牌面说明',
+  legend: '牌面说明', setLabels: '牌面角标', showLabels: '牌角显示英文角标', noMoreLegend: '以后不再提示', gotIt: '知道了',
   wildIs: '得（赖子）：{tile}',
   // 错误
   err_notInRoom: '你已经不在这个房间了',
@@ -327,7 +327,7 @@ const en: Record<Key, string> = {
   aiLogTitle: 'AI reasons for each move',
   aiFree: 'Rule bot, free',
   history: 'History',
-  legend: 'Tile legend',
+  legend: 'Tile legend', setLabels: 'Tile labels', showLabels: 'Show tile labels', noMoreLegend: "Don't show again", gotIt: 'Got it',
   wildIs: 'Wild (De): {tile}',
   err_notInRoom: 'You are no longer in this room',
   err_notStarted: 'The hand has not started',
@@ -445,7 +445,7 @@ export function errText(code: string): string {
 // ---------- 牌名、风、术语 ----------
 const NUM = '一二三四五六七八九';
 const HONOR_ZH = ['东风', '南风', '西风', '北风', '红中', '发财', '白板'];
-const HONOR_EN = ['East', 'South', 'West', 'North', 'Red', 'Green', 'White'];
+const HONOR_EN = ['East', 'South', 'West', 'North', 'Red Dragon', 'Green Dragon', 'White Dragon'];
 /** 牌面代码（设计会话的文件名）：m 万、s 条、p 筒；we ws ww wn；dr dg dw */
 export function code(k: number): string {
   if (k < 9) return 'm' + (k + 1);

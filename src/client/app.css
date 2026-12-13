@@ -823,6 +823,35 @@ body:has(#app .veil) .predis { display: none; }
 .sheet, .pop, .set-panel { --gold-deep: #8A5A12; }
 .set-panel h3, .pop h3 { color: var(--gold-deep); }
 .sheet .pay small { color: #8A5A12; }
+
+/* 英文角标（老大 12-13）：牌面左上角小号，看一眼就懂、不挡牌面；箭牌三个字母稍窄一点 */
+.t .tl { position: absolute; left: 7%; top: 4%; z-index: 2; padding: 0 .18em; border-radius: .25em; pointer-events: none;
+  font: 700 max(7px, calc(var(--w) * .2))/1.15 var(--num); letter-spacing: .01em; color: #1D2A55; background: rgba(255, 253, 246, .9); }
+.t .tl.tl-w { font-size: max(6.5px, calc(var(--w) * .16)); letter-spacing: 0; }
+.t.bk .tl { display: none; }
+/* 长按看全名的小气泡 */
+.tname { position: fixed; z-index: 70; padding: 6px 10px; border-radius: 8px; background: #FBF5E6; color: #2B2014; font: 600 14px/1.2 var(--font);
+  box-shadow: 0 0 0 1px rgba(156, 107, 30, .6), 0 6px 18px rgba(0, 0, 0, .35); pointer-events: none; white-space: nowrap; }
+/* 英文按钮下面的小解释：不全大写，读得顺 */
+.abw .en.hint { text-transform: none; letter-spacing: .02em; font-weight: 600; }
+/* 牌面图例弹窗 */
+/* 设计稿的 .legend 是牌桌右上角的小面板（宽 340px、贴右上），这里两处都要放回文档流 */
+.sheet .legend, .rules-body .legend { position: static; width: auto; max-height: none; overflow: visible; padding-bottom: 0; }
+.sheet.legend-sheet { display: block; width: min(860px, 100%); }
+.sheet.legend-sheet .legend { margin: 6px 0 4px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 4px 16px; }
+.sheet.legend-sheet .t.lg { --w: 40px; }
+.sheet.legend-sheet .lg-row span { color: var(--panel-ink-2); font-size: 14px; line-height: 1.35; }
+.sheet.legend-sheet .lg-row b { min-width: 2.4em; font-family: var(--num); }
+.sheet.legend-sheet .sh-foot { position: sticky; bottom: -14px; margin: 8px 0 -14px; padding: 8px 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--panel); }
+.sheet.legend-sheet .set-check { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.rules-body .lg-row b { min-width: 2.4em; }
+.rules-body .lg-row span { color: var(--panel-ink-2); }
+.lg-row .nw { white-space: nowrap; }
+.set-legend { margin-top: 8px; }
+.set-legend .btn svg { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+/* 太小的牌（名牌上的花、顶栏的得、提示条里的牌）不贴角标，名字在悬停 / 读屏里；结算牌上「胡」标记压在左上角，角标让开 */
+.plate .fl .t .tl, .deind .t .tl, .dehd .t .tl, .t.cn-t .tl { display: none; }
+.sh-hand .t:has(.hu-mark) .tl { display: none; }
 .rules-body .rt.rt-pay th + th:not(:last-child), .rules-body .rt.rt-pay td + td:not(:last-child) { width: auto; text-align: left; font-family: inherit; }
 
 /* 首页顶栏（老大 12-13：灯笼、晚霞那张亮图上看不见）：按钮和名牌一律实心深绿底 + 金边 + 米白图标，线条 2px */

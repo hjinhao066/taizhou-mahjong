@@ -1,8 +1,9 @@
 // 「规则和算分」页：把 RULES.md 第 1–5 节写成表格。数值全部取自引擎配置，改配置这里跟着变。
 import { DEFAULT_RULES as R } from '../engine/config';
 import { code, lang } from './i18n';
+import { labelHtml } from './tilelabel';
 
-const tile = (k: number, en: boolean) => `<span class="t lg"><img src="tiles/${en ? 'en/' : ''}${code(k)}.svg" alt="" draggable="false"></span>`;
+const tile = (k: number) => `<span class="t lg"><img src="tiles/${code(k)}.svg" alt="" draggable="false">${labelHtml(k)}</span>`;
 const L = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 /** 行的第一格可以是 {id, name, how}：带锚点（结算页点番名跳过来，老大 12-12），名字下面一句大白话加小例子 */
 type Cell = string | number | { id: string; name: string; how: string };
@@ -20,17 +21,17 @@ export const RULE_IDS = [
 ] as const;
 const N = (zh: string, en: string, id: string, hzh: string, hen: string) => ({ id, name: L(zh, en), how: L(hzh, hen) });
 
-/** 英文图例：牌面汉字对英文（英文模式下页面上只有这里和牌面、风字有汉字） */
+/** 英文图例：牌面汉字对英文（老大 12-13：万、筒、条、风、箭各举一张，标出得；箭牌带中文含义小注；风牌不带 wind） */
 export function legendHTML(wilds = true): string {
   const en = lang === 'en';
-  // 角标和说明照设计稿的英文对照表（design/mockup/table.js legend）
+  // [牌, 中文, 角标, 英文说明]
   const rows: [number, string, string, string][] = [
-    [27, '东', 'E', 'East wind'], [28, '南', 'S', 'South wind'], [29, '西', 'W', 'West wind'], [30, '北', 'N', 'North wind'],
-    [31, '中', 'C', 'Red dragon'], [32, '发', 'F', 'Green dragon'], [33, '白', 'P', 'White · shown as a flower'],
     [4, '万', '5C', 'Characters 1–9 (1C–9C)'], [22, '筒', '5D', 'Dots 1–9 (1D–9D)'], [13, '条', '5B', 'Bamboo 1–9 (1B–9B)'],
+    [27, '东', 'E', 'East'], [28, '南', 'S', 'South'], [29, '西', 'W', 'West'], [30, '北', 'N', 'North'],
+    [31, '中', 'Red', 'Red Dragon · 中 (zhōng) — center'], [32, '发', 'Grn', 'Green Dragon · 发 (fā) — fortune'], [33, '白', 'Wht', 'White Dragon · 白 (bái) — white · shown as a flower'],
   ];
-  return `<div class="legend">${rows.map(([k, ch, key, word]) => `<div class="lg-row">${tile(k, en)}<b>${en ? key : ch}</b><span>${en ? word : ''}</span></div>`).join('')}
-    ${wilds ? `<div class="lg-row"><span class="t lg"><img src="tiles/${en ? 'en/' : ''}p5.svg" alt="" draggable="false"><i class="de"></i></span><b>${en ? 'Wild' : '得'}</b><span>${en ? 'Wild (De): marked with a badge' : '角上有标记的是得（赖子）'}</span></div>` : ''}</div>`;
+  return `<div class="legend">${rows.map(([k, ch, key, word]) => `<div class="lg-row">${tile(k)}<b>${en ? key : ch}</b><span>${en ? word.replace(/\(([^)]*)\)/g, '<span class="nw">($1)</span>') : ''}</span></div>`).join('')}
+    ${wilds ? `<div class="lg-row"><span class="t lg"><img src="tiles/p5.svg" alt="" draggable="false">${labelHtml(22)}<i class="de"></i></span><b>${en ? 'Wild' : '得'}</b><span>${en ? 'Wild (De): the tile with the corner badge stands in for any tile; it cannot be discarded' : '角上有标记的是得（赖子）'}</span></div>` : ''}</div>`;
 }
 
 /** tiles：当前房间的牌数版本；不在房间里按默认 16 张说，第 6 节单独讲 13 张版 */

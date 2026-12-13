@@ -35,7 +35,7 @@ export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, 
       <ul><li><b>Points</b>: three of a kind is worth more with 1s, 9s, winds and dragons; concealed sets and kongs are worth even more.</li>
       <li><b>Doubles</b>: three of your own seat wind, three Red or Green Dragons, each flower, one suit only, all three-of-a-kinds${nw ? '' : ', holding 3 Wilds'}…</li>
       <li>Players who didn't win still score their sets, and settle with each other too.</li></ul>` },
-    { title: 'Quick tips', body: `${keep}<ul><li>Sitting East? Hold on to <b>East Winds</b>: a set of your own wind doubles your score. South holds South, and so on.</li>
+    { title: 'Quick tips', body: `${keep}<ul><li>Sitting East? Hold on to <b>East</b> tiles: a set of your own seat wind doubles your score. South holds South, and so on.</li>
       <li><b>Red</b> and <b>Green Dragon</b> sets double too.</li><li>Sets of <b>1s and 9s</b> score twice as much as 2–8.</li>
       ${nw ? '' : '<li>Save your <b>Wilds</b> — they fill whatever gap you have left.</li>'}</ul>` },
   ];
