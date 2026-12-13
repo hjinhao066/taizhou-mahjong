@@ -11,6 +11,8 @@ import { Conn, type Status } from './net';
 import { legendHTML, rulesHTML } from './rules';
 import * as audio from './audio';
 import { tutorialPages } from './tutorial';
+import { dotMarks, tingBar } from './ting';
+import { fitDismissed, dismissFit, lostTopNow, safeInsets } from './fit';
 import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
 
 declare const ASSETS: string[]; // 构建时写进页面：assets/ 里实际有的可选图片
@@ -124,13 +126,13 @@ root.dataset.skin = (SKINS as readonly string[]).includes(store('mj-skin') ?? ''
 const tileBase = (f = fin) => 'tiles/' + (f === 'ivory' ? '' : f + '/');
 
 // ---------- 牌 ----------
-function T(id: number, cls = '', label?: string): string {
+function T(id: number, cls = '', label?: string, inner = ''): string {
   if (id < 0) return B(cls);
   const k = kindOf(id);
   const g = S.view?.game;
   const de = g && k === g.deKind && !cls.includes('nod');
   const src = `${tileBase()}${lang === 'en' ? 'en/' : ''}${code(k)}.svg`;
-  return `<span class="t ${cls}" data-id="${id}"${label ? ` role="button" tabindex="0" aria-label="${esc(label)}"` : ''}><img src="${src}" alt="${esc(tileName(k))}" draggable="false">${de ? '<i class="de" aria-hidden="true"></i>' : ''}</span>`;
+  return `<span class="t ${cls}" data-id="${id}"${label ? ` role="button" tabindex="0" aria-label="${esc(label)}"` : ''}><img src="${src}" alt="${esc(tileName(k))}" draggable="false">${de ? '<i class="de" aria-hidden="true"></i>' : ''}${inner}</span>`;
 }
 const B = (cls = '') => `<span class="t bk ${cls}" aria-hidden="true"><img src="${tileBase()}back.svg" alt="" draggable="false"></span>`;
 /** 这局（打牌中按这局本身，没开局按房间设置）是不是无赖子版（RULES.md 7） */
@@ -174,8 +176,10 @@ function avatar(s: number): string {
 
 // ---------- 布局尺寸（照设计稿 layout()） ----------
 function layout() {
-  const W = innerWidth, H = innerHeight;
-  const portrait = H > W;
+  // 尺寸按扣掉安全区后的宽高算（.scene 有 env(safe-area-*) 的 padding）；iPhone 横屏左右各 62pt，不扣手牌会被切掉（老大 12-12）
+  const sa = safeInsets();
+  const W = innerWidth - sa.l - sa.r, H = innerHeight - sa.t - sa.b;
+  const portrait = innerHeight > innerWidth;
   root.dataset.orient = portrait ? 'portrait' : 'landscape';
   root.dataset.compact = H < 520 ? '1' : '0';
   root.dataset.tight = !portrait && W < 900 ? '1' : '0';
@@ -362,9 +366,11 @@ function myHand(): { tiles: string; drawnId: number } {
   const myTurn = g.phase === 'play' && g.turn === s && L;
   const drawn = g.drawn >= 0 && P.hand.includes(g.drawn) ? g.drawn : -1;
   const rest = sortTiles(P.hand.filter((id: number) => id !== drawn), g.deKind);
+  const tw = myTurn ? dotMarks(S.view) : null; // 打了能听的牌头上一个金点（老大 12-12）；张张都能听就不点
   const one = (id: number, extra = '') => {
     const ok = myTurn && L.discard.includes(id);
-    return T(id, `${id === S.sel ? 'sel' : ''} ${extra} ${ok ? 'can' : ''}`, myTurn ? t('discardAria', { tile: tileName(kindOf(id)) }) : undefined);
+    const m = ok && tw?.has(kindOf(id));
+    return T(id, `${id === S.sel ? 'sel' : ''} ${extra} ${ok ? 'can' : ''}${m ? ' tw' : ''}`, myTurn ? t('discardAria', { tile: tileName(kindOf(id)) }) + (m ? t('twAria') : '') : undefined, m ? '<i class="twd" aria-hidden="true"></i>' : '');
   };
   // 没摸牌时给「摸到的那张」留个空位：整排宽度不变，名牌和手牌不会每轮左右跳
   const ph = drawn >= 0 ? '' : `<i class="hph${P.hand.length % 3 === 2 ? ' gap' : ''}" aria-hidden="true"></i>`;
@@ -446,8 +452,10 @@ function tableView(): string {
   const turn: number[] = g.phase === 'play' ? [g.turn] : g.waiting ?? [];
   const hint = !S.watch && g.phase === 'play' && g.turn === v.me && S.sel < 0 && v.handNo <= 1 && S.overlay === '' && S.dismissed !== -2 && store('mj-hint-off') !== '1'
     ? `<div class="hint" role="status"><span>${esc(t('yourTurn'))}</span><button type="button" class="hint-x" data-act="hideHint" aria-label="${esc(t('hintOff'))}" title="${esc(t('hintOff'))}">${svg('close')}</button></div>` : '';
+  // 有碰/胡/杠按钮的时候不放听牌条：这时候要看清按钮（找虫 12-13：条压住「上家打出东风」和碰胡按钮）
+  const acts = actions();
   return `<div class="bg">${ORN}</div><div class="scene">${header(turn)}${oppSide('left', turn)}${oppSide('right', turn)}
-    ${board(turn)}${meFooter(turn)}</div>${actions()}${hint}`;
+    ${board(turn)}${meFooter(turn)}${hint}${S.watch || S.chiOpen || S.overlay || acts ? '' : tingBar(S.view, S.sel, T)}</div>${acts}`;
 }
 
 /** 背景：主题场景图 + 一张圆角牌桌（设计稿 v4 的 .tbl） */
@@ -909,11 +917,38 @@ function callout(type: string, seat: number, g: any) {
 /** 整页重画以后再播：新出的牌从出牌人头像飞进牌河，新亮的牌弹一下 */
 /** 出牌提示放在手牌上方，选中抬起的牌也不挡 */
 function placeHint() {
-  const h = $('.hint'), hand = $('.hand');
-  if (!h || !hand) return;
+  const h = $('.hint'), hand = $('.hand'), tb = $('.ting');
+  if ((!h && !tb) || !hand) return;
   const r = hand.getBoundingClientRect();
   const th = (hand.querySelector('.t') as HTMLElement | null)?.getBoundingClientRect().height ?? 40;
-  h.style.bottom = Math.max(8, innerHeight - r.top + th * 0.3 + 10) + 'px';
+  // 按 .scene（fixed inset:0）的框量，和 fixed 定位同一个坐标系；iOS 横着打开再转一圈后 visualViewport.offsetTop 是 -62，
+  // 用 innerHeight 减会差 62pt，提示压到手牌上（模拟器实测）
+  const sc = ($('.scene') ?? document.documentElement).getBoundingClientRect();
+  const bottom = Math.max(8, sc.bottom - r.top + th * 0.3 + 10) + 'px';
+  if (h) h.style.bottom = bottom;
+  // 听牌条：贴着手牌左边、在抬起的牌上面；竖屏手牌上面还有一行名牌，放到名牌上面
+  if (tb) {
+    const row = root.dataset.orient === 'portrait' ? $('.me .row1') : null;
+    const a = row ? row.getBoundingClientRect() : r;
+    const left = Math.max(8, a.left - sc.left);
+    tb.style.bottom = row ? Math.max(8, sc.bottom - a.top + 8) + 'px' : bottom;
+    tb.style.left = left + 'px'; tb.style.maxWidth = Math.max(160, sc.width - left - 8) + 'px';
+    fitTing(tb);
+  }
+}
+/** 宽条压到自己牌河就从后往前收，收掉的算进「+N」，最少留一种（找虫 12-13：等 9 种的条盖住 12 张牌河里的 9 张） */
+function fitTing(tb: HTMLElement) {
+  const items = [...tb.querySelectorAll<HTMLElement>('.tw-i')];
+  const more = tb.querySelector<HTMLElement>('.tw-more');
+  const base = Number(more?.dataset.base ?? 0);
+  const setMore = (n: number) => { if (more) { more.style.display = n > 0 ? '' : 'none'; more.textContent = '+' + n; } };
+  items.forEach((x) => { x.style.display = ''; });
+  setMore(base);
+  const river = [...document.querySelectorAll('.river.r-b .t')].map((e) => e.getBoundingClientRect());
+  const hit = () => { if (!river.length) return false; const b = tb.getBoundingClientRect(); return river.some((r) => r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom); };
+  let n = items.length;
+  const over = () => tb.scrollWidth > tb.clientWidth + 1; // 窄屏（iPhone SE 横屏）摆不下也收
+  while (n > 1 && (hit() || over())) { items[--n].style.display = 'none'; setMore(base + items.length - n); }
 }
 function playPending() {
   const fly = pend.fly, pop = pend.pop, grab = pend.grab;
@@ -1027,6 +1062,11 @@ function keepInputs(): () => void {
   };
 }
 
+/** 横着打开主屏幕图标时 iOS 在顶上让出一条（网页画不到）：提示竖过来再横回去。转好了自己消失（src/client/fit.ts） */
+function fitHint(): string {
+  if (!lostTopNow() || fitDismissed()) return '';
+  return `<div class="fit-hint" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="14" rx="1.6"/><path d="M19 13a7 7 0 0 1-5 6.6"/><path d="M15.5 21.5L14 19.6l2.2-1.2"/></svg><span>${esc(t('fitHint'))}</span><button type="button" class="hint-x" data-act="hideFit" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${svg('close')}</button></div>`;
+}
 /** 手机竖着拿：这游戏横屏玩，提示转过来（平板竖着也能玩，不拦） */
 function phonePortrait() { return innerHeight > innerWidth && Math.min(innerWidth, innerHeight) < 600 && matchMedia('(pointer: coarse)').matches; }
 function rotateSheet(): string {
@@ -1050,12 +1090,12 @@ function render() {
   const app = $('#app')!;
   let html = '';
   if (S.screen === 'home' || !S.view) {
-    html = home() + (S.overlay === 'rename' ? renameSheet() : S.overlay === 'rules' ? rulesSheet() : S.overlay === 'tut' ? tutSheet() : S.overlay === 'acct' ? acctSheet() : S.overlay === 'me' ? meSheet() : '');
+    html = home() + fitHint() + (S.overlay === 'rename' ? renameSheet() : S.overlay === 'rules' ? rulesSheet() : S.overlay === 'tut' ? tutSheet() : S.overlay === 'acct' ? acctSheet() : S.overlay === 'me' ? meSheet() : '');
     // 点了开房/加入、第一份状态还没到就断了：也要提示正在重连，不然像没反应（dir3 12）
     if (S.screen === 'room' && S.conn && S.status !== 'open') html += `<div class="netbar" role="status">${esc(S.status !== 'connecting' ? t('err_noRoom') : S.conn.retrying ? t('reconnecting') : t('connecting'))}</div>`;
   } else {
     const v = S.view;
-    html = tableView();
+    html = tableView() + fitHint();
     if (v.stage !== 'lobby' && phonePortrait() && !S.keepPortrait) html += rotateSheet();
     else if (S.overlay === 'rename') html += renameSheet();
     else if (S.overlay === 'me' && S.user) html += meSheet();
@@ -1419,6 +1459,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   setSkin(el) { const v = el.dataset.v!; if (!(SKINS as readonly string[]).includes(v)) return; root.dataset.skin = v; store('mj-skin', v); render(); },
   setFin(el) { const v = el.dataset.v!; if (!(FINS as readonly string[]).includes(v)) return; fin = v; root.dataset.tiles = v; store('mj-tiles', v); render(); },
   hideHint() { store('mj-hint-off', '1'); $('.hint')?.remove(); },
+  hideFit() { dismissFit(); $('.fit-hint')?.remove(); },
   unauto() { send({ t: 'unauto' }); },
   autoOn() { send({ t: 'auto' }); },
   sit(el) { send({ t: 'sit', seat: Number(el.dataset.seat) }); },
@@ -1703,7 +1744,18 @@ for (const ev of ['pointerup', 'touchend', 'keydown', 'click'] as const) documen
 (window as any).__mjAudio = () => ({ state: audio.state(), unlocked: audio.isUnlocked(), prefs: { ...audio.prefs } });
 
 let raf = 0;
-addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); });
+addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); settleLater(); });
+// iOS 转屏时 resize 在转动动画中途就来了，量到的手牌位置是半路的：转完再排一次（出牌提示、听牌条压到手牌上，模拟器实测）
+let settle = 0;
+function settleLater() {
+  clearTimeout(settle);
+  settle = window.setTimeout(() => {
+    // 转完以后可视区偏了（offsetTop -62）就拉回来：页面不滚动，回到 0 没有副作用
+    if (visualViewport && Math.abs(visualViewport.offsetTop) > 1) scrollTo(0, 0);
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(render);
+  }, 600);
+}
+addEventListener('orientationchange', settleLater);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) S.conn?.kick(); });
 addEventListener('online', () => S.conn?.kick());
 

@@ -560,6 +560,27 @@ li.lit, span.lit { background: rgba(242, 199, 107, .22); border-radius: 4px; }
 .sheet.rename { display: block; width: min(420px, calc(100vw - 24px)); }
 .sheet.rename .acct-form { padding: 4px 4px 8px; }
 
+/* 听牌提示（老大 12-12）：手牌上方一条「听 [牌]×剩几张」，贴手牌左边；位置由 placeHint() 按手牌算 */
+.ting { position: fixed; left: 8px; bottom: calc(var(--bottom) + 8px); z-index: 29; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 12px; border-radius: 14px; background: rgba(6, 30, 18, .82); box-shadow: 0 0 0 1px var(--gold-line, rgba(244,214,136,.6)), 0 6px 18px rgba(0,0,0,.35); color: #F7F3E8; pointer-events: none; overflow: hidden; }
+.ting > b { flex: none; font: 700 calc(14px * var(--ui, 1))/1 var(--font); color: var(--gold, #F7D57A); white-space: nowrap; }
+.ting .tw-list { display: flex; align-items: flex-end; gap: 6px; min-width: 0; }
+.ting .tw-i { flex: none; display: flex; align-items: flex-end; gap: 2px; }
+.ting .tw-i .t { --w: clamp(18px, calc(var(--th, 44px) * .5), 30px); margin-bottom: calc(var(--w) * .1); }
+.ting .tw-i em, .ting .tw-more { font: 700 calc(13px * var(--ui, 1))/1 var(--num, var(--font)); font-style: normal; color: #FFFFFF; }
+.ting .tw-i.dead { opacity: .45; }
+.ting .tw-i.dead em { text-decoration: line-through; }
+.ting .tw-more { color: var(--gold, #F7D57A); }
+/* 打了能听的牌：头上一个金点（选中它，上面那条就写打它听哪些） */
+.hand .t .twd { position: absolute; left: 50%; top: calc(var(--w) * -.22); width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #F7D57A; box-shadow: 0 0 0 1.5px rgba(6, 42, 25, .85), 0 0 8px rgba(247, 213, 122, .9); z-index: 3; pointer-events: none; }
+
+/* 横着打开主屏幕图标、iOS 在顶上让出一条时的提示（src/client/fit.ts）：贴网页顶部居中，点叉关 */
+.fit-hint { position: fixed; z-index: 96; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding: 4px 4px 4px 14px; border-radius: 20px; background: rgba(6, 30, 18, .9); box-shadow: 0 0 0 1px var(--gold-line, rgba(244,214,136,.6)), 0 6px 18px rgba(0,0,0,.35); color: #F7F3E8; font: 600 15px/1.3 var(--font); white-space: nowrap; }
+.fit-hint > svg { flex: none; width: 20px; height: 20px; color: var(--gold, #F7D57A); }
+.fit-hint span { overflow: hidden; text-overflow: ellipsis; }
+.fit-hint .hint-x { margin: 0; width: 36px; height: 36px; }
+/* 出牌提示、听牌条放在 .scene 里面、按 .scene 绝对定位：和手牌同一个容器，iOS 转屏后可视区偏移时也不会错位压到手牌上 */
+.scene > .hint, .scene > .ting { position: absolute; }
+
 /* 托管和超时（老大 12-12）：名牌上的倒计时全桌可见，最后 10 秒变红；单人局剩 1 分钟顶部提醒 */
 .plate .tcd { display: inline-block; min-width: 1.9em; margin-left: 4px; padding: 0 6px; border-radius: 999px; font: 700 calc(12px * var(--ui, 1))/1.5 var(--font); font-variant-numeric: tabular-nums; text-align: center; color: #1B3A2A; background: rgba(242,199,107,.92); }
 .plate .tcd:empty { display: none; }

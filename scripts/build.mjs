@@ -28,6 +28,15 @@ await build({
   outfile: out + 'app.js', legalComments: 'none',
 });
 
+// String.raw：正则里的 \d、\b 不能被模板字符串吃掉
+const EARLY_WS = String.raw`<script>/* 邀请链接一落地就连 WebSocket，和 app.css、app.js 的下载并行；app.js 里的 Conn 接手这条连接（老大 12-13：朋友点开链接房主要马上看到）。
+pid、默认名字的规则和 main.ts 的 rid()/ensureName()/detectLang() 一致 */
+(function(){try{var q=new URLSearchParams(location.search),r=q.get('room')||'';if(!/^[1-9]\d{4}$/.test(r))return;var L=localStorage,p;
+if(q.get('watch')==='1')p={room:r,watch:'1'};else{var id=L.getItem('mj-pid');if(!id){var a=new Uint8Array(24),c='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';crypto.getRandomValues(a);id='';for(var i=0;i<24;i++)id+=c[a[i]&63];L.setItem('mj-pid',id)}
+var n=L.getItem('mj-name');if(!n){var sv=L.getItem('mj-lang'),ql=q.get('lang'),lg=sv==='zh'||sv==='en'?sv:ql==='zh'||ql==='en'?ql:/^zh\b/i.test(navigator.language||'')?'zh':'en';n=(lg==='zh'?'玩家':'Player ')+(100+Math.floor(Math.random()*900));L.setItem('mj-name',n)}p={room:r,pid:id,name:n}}
+var u=(location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws?'+new URLSearchParams(p),s=new WebSocket(u),Q=[];s.onmessage=function(e){Q.push(e)};window.__ews={url:u,ws:s,q:Q,t:Date.now()}}catch(e){}})();</script>
+`;
+
 writeFileSync(out + 'index.html', `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -37,7 +46,7 @@ writeFileSync(out + 'index.html', `<!doctype html>
 <meta name="theme-color" content="#1E5E44">
 <title>台州椒江麻将</title>
 <link rel="icon" href="tiles/dr.svg">
-<link rel="stylesheet" href="app.css?v=${version}">
+${EARLY_WS}<link rel="stylesheet" href="app.css?v=${version}">
 </head>
 <body>
 <div id="app"></div>
