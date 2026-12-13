@@ -19,7 +19,10 @@ test('开场图不可用仍有全名、语言切换和快速开局', async ({ pa
   await page.click('[data-act=renameOpen]');
   expect(await page.locator('#rn').inputValue()).toMatch(/^Player \d+$/);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.home')).not.toContainText(/[\u4e00-\u9fff]/);
+  // 英文首页没有中文；唯一例外是切语言按钮上的「中文」（老大 12-13：按钮写要切到的语言）
+  await expect(page.locator('.home')).not.toContainText(/[\u4e00-\u9fff]/, { useInnerText: true }).catch(async () => {
+    expect(await page.locator('.home').evaluate((h) => { const c = h.cloneNode(true) as HTMLElement; c.querySelectorAll('[data-act="homeLang"] span').forEach((e) => e.remove()); return c.textContent!.match(/[\u4e00-\u9fff]+/g); })).toBeNull();
+  });
   await page.click('[data-act=quick]');
   await expect(page.locator('.seat-list')).toBeVisible();
 });

@@ -1,5 +1,6 @@
 // 斗地主前端（DDZ.md 4.4）：首页、大厅、牌桌、结算。原生 TS + DOM，增量更新（morph）。
 // 出牌：点牌选中（往上抬），在牌上横着滑一次选一串；「提示」轮流给能出的组合；「出牌」不成牌型或压不过时提示原因。
+import { homeSide } from '../homeside';
 import { Conn, type Status } from '../net';
 import { morphHTML } from '../morph';
 import { countsOf, deckSize, isRed, rankOf, sortByCount, sortCards, suitOf, RANK_BJ, RANK_SJ } from '../../games/ddz/cards';
@@ -201,9 +202,10 @@ function home(): string {
   const seg = `<div class="seg" role="radiogroup" aria-label="${esc(t('mode'))}">
       <button type="button" role="radio" aria-checked="${S.mode === 'classic'}" data-act="homeMode" data-v="classic">${esc(t('classic'))}</button>
       <button type="button" role="radio" aria-checked="${S.mode === 'four'}" data-act="homeMode" data-v="four">${esc(t('four'))}</button></div>`;
+  const side = homeSide(lang, svg, { lang: t('langAria'), rules: t('rules') }, lang === 'zh' ? '规则' : 'Rules');
   const acts = room
-    ? `<button type="button" class="btn primary go" data-act="joinCode" data-code="${room}">${esc(t('join'))} ${room}</button>`
-    : `${FOUR_ENABLED ? seg : ''}<button type="button" class="btn primary go" data-act="quick">${esc(t('quickStart'))}</button>
+    ? `<div class="go-row"><button type="button" class="btn primary go" data-act="joinCode" data-code="${room}">${esc(t('join'))} ${room}</button>${side}</div>`
+    : `${FOUR_ENABLED ? seg : ''}<div class="go-row"><button type="button" class="btn primary go" data-act="quick">${esc(t('quickStart'))}</button>${side}</div>
        <form class="join" onsubmit="return false"><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="${esc(t('roomCode'))}" aria-label="${esc(t('roomCode'))}"><button type="submit" class="btn ghost" data-act="join">${esc(t('join'))}</button></form>`;
   // 选游戏放标题上面（顶栏 320 宽放不下：名字、登录、规则、语言已经一排）
   return `<div class="home"><header class="bar"><span class="sp"></span>${who}${rulesBtn()}${langBtn()}</header>
@@ -218,12 +220,15 @@ function rulesSheet(): string {
     <div class="sh-top"><b>${esc(t('rules'))}</b><span class="sp"></span>${langBtn()}${ib('close', t('close'), 'closeOverlay')}</div>
     <div class="scroll rules-body" tabindex="0">${ddzRulesHTML(R, inRoom ? R.bidMode : undefined)}</div></div>`;
 }
+/** 规则是从首页「规则」大按钮打开的：关掉时焦点还给它 */
+let rulesFromHome = false;
 /** 关弹窗；关的是规则页就把焦点还给打开它的规则键（复审 R4） */
 function closeOverlay() {
   const was = S.overlay;
   S.overlay = '';
   render();
-  if (was === 'rules') $<HTMLElement>('.bar [data-act="rules"], .tbar [data-act="rules"]')?.focus({ preventScroll: true });
+  if (was === 'rules') $<HTMLElement>(rulesFromHome ? '.home [data-act="homeRules"]' : '.bar [data-act="rules"], .tbar [data-act="rules"]')?.focus({ preventScroll: true });
+  rulesFromHome = false;
 }
 function renameSheet(): string {
   return `<div class="veil" data-act="closeOverlay"></div><div class="sheet sm" role="dialog" aria-label="${esc(t('rename'))}">
@@ -545,6 +550,8 @@ function copyLink() {
 }
 const ACTS: Record<string, (el: HTMLElement) => void> = {
   lang() { setLang(lang === 'zh' ? 'en' : 'zh', true); document.title = t('title'); render(); },
+  homeLang(el) { ACTS.lang(el); $<HTMLElement>('.home [data-act="homeLang"]')?.focus({ preventScroll: true }); },
+  homeRules(el) { ACTS.rules(el); rulesFromHome = true; },
   homeMode(el) { S.mode = el.dataset.v === 'four' ? 'four' : 'classic'; store('ddz-mode', S.mode); render(); },
   quick() { connect('new', false, S.mode === 'four' ? 'ddz4' : 'ddz'); },
   join() { const c = ($<HTMLInputElement>('#code')?.value ?? '').trim(); if (/^[1-9]\d{4}$/.test(c)) connect(c, false); else toast(errText('noroom')); },

@@ -327,3 +327,15 @@ html[data-orient="portrait"] .lb { grid-template-columns: 1fr; align-content: st
   .rules-body .rt-combo td:nth-child(2) { width: auto; }
   .rules-body .rt-mult td:last-child { white-space: normal; }
 }
+/* 快速开始右边：切语言、看规则两个描边按钮（老大 12-13）。同高、不抢实心主按钮；一行放不下就整组挪到下面，两个各占一半 */
+.hero .acts { width: min(520px, 100%); }
+.go-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.go-row .go { flex: 3 1 170px; min-width: 0; }
+.home .side { display: flex; gap: 10px; flex: 1 1 auto; }
+.home .side-b {
+  flex: 1 1 0; min-width: 0; height: 52px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  color: #FFF4D6; background: rgba(4, 36, 20, .55); box-shadow: inset 0 0 0 1.5px rgba(242, 199, 107, .7); letter-spacing: 0;
+}
+.home .side-b svg { width: 20px; height: 20px; flex: none; }
+@media (orientation: portrait) { .hero .acts { width: min(360px, 100%); } }
+@media (orientation: landscape) and (max-height: 500px) { .hero .acts { width: min(420px, 52vw); } }

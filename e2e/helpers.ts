@@ -107,7 +107,7 @@ export async function cjkLeft(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const CJK = /[㐀-鿿豈-﫿　-〿！-｠]/;
     const root = document.body.cloneNode(true) as HTMLElement;
-    root.querySelectorAll('.legend, .seal, .console .w, .deind > span, .ib.lang span, script').forEach((e) => e.remove());
+    root.querySelectorAll('.legend, .seal, .console .w, .deind > span, .ib.lang span, [data-act="homeLang"] span, script').forEach((e) => e.remove());
     const bad: string[] = [];
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let n: Node | null;

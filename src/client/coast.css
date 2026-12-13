@@ -137,3 +137,18 @@
   .sheet.tut .sh-head { padding: 4px 14px; }
   .tut .tut-foot { padding: 4px 10px; gap: 4px; }
 }
+/* 开始游戏右边：切语言、看规则两个描边按钮（老大 12-13）。同高、不抢实心主按钮；一行放不下就整组挪到下面，两个各占一半 */
+.home.coast .acts { width: min(100%,560px); }
+.home.coast .go-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.home.coast .go-row .go { flex: 3 1 190px; min-width: 0; }
+.home.coast .side { display: flex; gap: 10px; flex: 1 1 auto; }
+.home.coast .acts .side-b {
+  flex: 1 1 0; min-width: 0; height: clamp(52px,8vh,68px); padding: 0 14px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: var(--wash); color: var(--print); border: 1.5px solid var(--print);
+  font: 600 18px/1 var(--font); letter-spacing: 0; white-space: nowrap;
+}
+.home.coast .side-b svg { width: 20px; height: 20px; flex: none; }
+@media (hover:hover) { .home.coast .side-b:hover { color: var(--stamp); border-color: var(--stamp); } }
+@media (orientation: portrait), (max-aspect-ratio: 11/10) { .home.coast .acts { width: min(88%,480px); } }
+@media (orientation: landscape) and (max-height: 390px) and (min-aspect-ratio: 11/10) { .home.coast .acts .side-b { height: 46px; } }

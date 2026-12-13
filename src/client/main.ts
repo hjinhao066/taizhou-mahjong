@@ -1,5 +1,6 @@
 // 客户端：开始页、房间准备、牌桌、结算、规则页、观战、快捷语音和表情。
 // 牌桌的 DOM 结构和 class 照设计会话的 design/mockup/table.js，样式直接用它的 table.css。
+import { homeSide } from './homeside';
 import { morphHTML } from './morph';
 import { EMOTES, PHRASES, QUICK_COUNT, VOICED_COUNT } from '../engine/chat';
 import { PERSONAS } from '../server/ai/catalog';
@@ -331,9 +332,10 @@ const guideBtn = () => (lang === 'en' ? ib('help', t('legend') + ' & ' + t('rule
 function home(): string {
   const q = new URLSearchParams(location.search);
   const room = /^[1-9]\d{4}$/.test(q.get('room') ?? '') ? q.get('room')! : ''; // 和加入、启动用同一条规则（dir3 11）
+  const side = homeSide(lang, svg, { lang: t('langToggleAria'), rules: t('rules') }, lang === 'zh' ? '规则' : 'Rules');
   const acts = room
-    ? `<button type="submit" class="btn primary go" data-act="join">${esc(t('join'))} ${room}</button>`
-    : `<button type="submit" class="btn primary go" data-act="quick">${esc(t('quickStart'))}</button>
+    ? `<div class="go-row"><button type="submit" class="btn primary go" data-act="join">${esc(t('join'))} ${room}</button>${side}</div>`
+    : `<div class="go-row"><button type="submit" class="btn primary go" data-act="quick">${esc(t('quickStart'))}</button>${side}</div>
        <div class="join"><input id="code" data-keep inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="${esc(t('roomCode'))}" aria-label="${esc(t('roomCode'))}"><button type="button" class="btn jade" data-act="join">${esc(t('join'))}</button></div>`;
   const title = esc(t('title'));
   const logo = lang === 'en' ? title.replace(/ (\S+)$/, ' <strong>$1</strong>') : title;
@@ -1759,6 +1761,8 @@ function discard(id: number) {
   if (el) el.classList.add('going');
 }
 
+/** 规则是从首页「规则」大按钮打开的：关掉时焦点还给它 */
+let rulesFromHome = false;
 const ACTS: Record<string, (el: HTMLElement) => void> = {
   quick() { ensureName(); connect('new', false); },
   acct() { S.overlay = 'acct'; S.acctTab = 'login'; S.acctErr = ''; render(); $<HTMLInputElement>('#an')?.focus(); },
@@ -1862,16 +1866,20 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     render();
   },
   rules() { clearRuleLight(); S.overlay = 'rules'; S.emoteAt = -1; render(); },
+  homeRules(el) { ACTS.rules(el); rulesFromHome = true; },
+  homeLang(el) { ACTS.lang(el); $<HTMLElement>('.home [data-act="homeLang"]')?.focus({ preventScroll: true }); },
   legendOpen() { S.overlay = 'legend'; S.legendAuto = false; S.emoteAt = -1; render(); },
   // 结算页点番名、胡数项：打开规则跳到那一条并高亮（老大 12-12）
   ruleAt(el) { wantRule(el.dataset.v ?? ''); S.overlay = 'rules'; S.emoteAt = -1; render(); },
   stToggle(el) { toggleSeat(Number(el.dataset.v)); render(); },
   closeOverlay() {
-    const wasSettings = S.overlay === 'settings';
+    const wasSettings = S.overlay === 'settings', wasHomeRules = S.overlay === 'rules' && rulesFromHome;
+    rulesFromHome = false;
     if (S.overlay === 'seats') closeQr();
     S.overlay = ''; S.emoteAt = -1; S.chiOpen = false;
     render();
     if (wasSettings) $(S.view?.stage === 'lobby' ? '[data-act="themeSettings"]' : '.top [data-act="settings"]')?.focus({ preventScroll: true });
+    if (wasHomeRules) $<HTMLElement>('.home [data-act="homeRules"]')?.focus({ preventScroll: true });
   },
   seats() { S.overlay = 'seats'; render(); },
   chat() { S.overlay = S.overlay === 'chat' ? '' : 'chat'; S.emoteAt = -1; render(); },
