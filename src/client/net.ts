@@ -3,6 +3,8 @@
 // 慢网误判也不会让服务器以为人走了（复审 23-1）。连上不满 5 秒又断的不算稳定，继续退避（复审 23-3）。
 export type Status = 'connecting' | 'open' | 'closed';
 
+const HANDSHAKE_MS = 8000;
+
 export class Conn {
   private ws: WebSocket | null = null;
   private retry = 0;
@@ -16,6 +18,7 @@ export class Conn {
   private stale: WebSocket | null = null;
   private openedAt = 0;
   private openingAt = 0;
+  private openingTimer: number | undefined;
   room: string;
 
   constructor(
@@ -33,7 +36,7 @@ export class Conn {
     const q = new URLSearchParams({ room: this.room, ...this.params() });
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const url = `${proto}//${location.host}/ws?${q}`;
-    // index.html 里提前开好的连接：地址一样、还活着、15 秒内开的就接手（含它已经收到的消息）
+    // index.html 里提前开好的连接：地址一样、还活着、60 秒内开的就接手（含它已经收到的消息）
     const pre = (window as any).__ews as { url: string; ws: WebSocket; q: MessageEvent[]; t: number } | undefined;
     (window as any).__ews = undefined;
     let ws: WebSocket;
@@ -41,10 +44,19 @@ export class Conn {
     if (pre && pre.url === url && pre.ws.readyState <= 1 && Date.now() - pre.t < 60000) { ws = pre.ws; backlog = pre.q; }
     else { try { pre?.ws.close(1000); } catch { /* 忽略 */ } ws = new WebSocket(url); }
     this.ws = ws;
-    this.openingAt = Date.now();
+    const now = Date.now();
+    this.openingAt = pre?.ws === ws ? Math.min(now, pre.t) : now;
+    // 弱网下握手可能既不成功也不报错。即使一直留在前台也要能恢复。
+    this.openingTimer = window.setTimeout(() => {
+      if (this.ws === ws && ws.readyState === 0 && !this.stopped) {
+        this.retry++; // 后续若连上又断，照常退避
+        this.restart();
+      }
+    }, Math.max(0, HANDSHAKE_MS - (now - this.openingAt)));
     this.onStatus('connecting');
     const opened = () => {
       if (this.ws !== ws) return;
+      clearTimeout(this.openingTimer);
       this.openedAt = Date.now();
       if (this.stale) { const o = this.stale; this.stale = null; try { o.close(1000); } catch { /* 忽略 */ } }
       this.onStatus('open');
@@ -62,6 +74,7 @@ export class Conn {
     };
     ws.onclose = (e) => {
       if (this.ws !== ws) return; // 旧连接晚到的关闭，别动新连接的心跳（复审 23-2）
+      clearTimeout(this.openingTimer);
       clearInterval(this.ping);
       clearTimeout(this.pongTimer); this.pongTimer = undefined;
       this.ws = null;
@@ -104,10 +117,15 @@ export class Conn {
   kick() {
     if (this.stopped) return;
     if (this.ws?.readyState === 1) { this.probe(4000); return; } // 看着连着：问一声，4 秒不回就另开一条
-    if (this.ws?.readyState === 0 && Date.now() - this.openingAt < 8000) return; // 正在连；卡住 8 秒以上就重来
+    if (this.ws?.readyState === 0 && Date.now() - this.openingAt < HANDSHAKE_MS) return;
+    this.retry = 0;
+    this.restart();
+  }
+
+  private restart() {
+    clearTimeout(this.openingTimer);
     if (this.ws) { const w = this.ws; w.onclose = null; w.onmessage = null; w.onopen = null; this.ws = null; try { w.close(1000); } catch { /* 忽略 */ } }
     clearTimeout(this.reconnectTimer);
-    this.retry = 0;
     this.open();
   }
 
@@ -119,6 +137,7 @@ export class Conn {
 
   close() {
     this.stopped = true;
+    clearTimeout(this.openingTimer);
     clearInterval(this.ping);
     clearTimeout(this.pongTimer);
     try { this.stale?.close(1000); } catch { /* 忽略 */ }

@@ -143,7 +143,7 @@ export type ClientMsg =
   | { t: 'wilds'; v: boolean }
   | { t: 'unauto' }
   | { t: 'auto' }
-  | { t: 'next' }
+  | { t: 'next'; gid?: string }
   | { t: 'leave' }
   | { t: 'rename'; name: string }
   | { t: 'say'; p: number }
@@ -157,6 +157,7 @@ const SWAP_COOL_MS = 60_000;
 export class Room {
   d: RoomData;
   private timer: unknown = null;
+  private legacyNextAfter = 0;
   private deadlines: number[] = [0, 0, 0, 0];
   private deadlineKey = '';
   private thinking = new Set<string>();
@@ -474,7 +475,10 @@ export class Room {
         return null;
       }
       case 'next': {
-        if (this.d.stage !== 'result') return null;
+        if (this.d.stage !== 'result' || this.d.ready[s]) return null;
+        // 只确认本人看到的结算，晚到的消息不能替下一局点准备。
+        if (m.gid !== undefined && m.gid !== this.d.gid) return null;
+        if (m.gid === undefined && this.io.now() < this.legacyNextAfter) return null;
         this.d.ready[s] = true;
         seat.auto = false; seat.timeouts = 0; // 点了下一局说明人回来了
         this.touch(true);
@@ -712,8 +716,8 @@ export class Room {
     this.thinking.clear();
     this.banter.newHand(this.d.seats.map((x) => (x?.bot ? x.ai?.persona ?? '' : null)));
     this.banterN = -1; this.nagKey = ''; this.nagAt = Infinity;
-    if (this.d.game.phase === 'over') { this.finishHand(); return; } // 起手满贯
-    this.persist();
+    // 起手满贯也走统一的结算和广播路径。finishHand 已存档，避免重复写入。
+    if (this.d.game.phase !== 'over') this.persist();
     this.afterAction();
   }
 
@@ -769,6 +773,9 @@ export class Room {
     // 结算页请走的电脑没人补上：开局时补回电脑
     for (let i = 0; i < 4; i++) if (!this.d.seats[i]) { this.setSeat(i, this.makeBot(i, 0)); this.d.ready[i] = true; }
     this.startHand(false);
+    // 续局起手满贯时，任一旧页面都可能还有上局的连击在路上。
+    // 仅兼容不带 gid 的旧消息，带 gid 的新页面始终精确匹配牌局。
+    this.legacyNextAfter = this.d.stage === 'result' ? this.io.now() + 600 : 0;
     return true;
   }
 
@@ -1048,11 +1055,7 @@ export class Room {
     this.d.lastActive = this.io.now();
     if (this.d.stage !== 'playing') this.seatQueue(); // 局外有人走了、电脑被请走：排队的人入座
     // 这一下凑齐了开新局：开局已经存档、排定时、广播过了，不再多存一遍、多广播一遍（dir4 P1-03）
-    if (this.maybeNextHand()) {
-      // 新局起手满贯直接结算：startHand 那条路只存档不广播，这里补发一次（复核发现）
-      if (this.d.stage !== 'playing') this.broadcast();
-      return;
-    }
+    if (this.maybeNextHand()) return;
     if (persist) this.persist();
     this.schedule();
     this.broadcast();

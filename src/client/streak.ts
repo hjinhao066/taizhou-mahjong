@@ -102,6 +102,11 @@ let deps: FxDeps | null = null;
 export function initStreakFx(d: FxDeps) { deps = d; }
 
 const FX_DELAY = 1500; // 等「胡！」先亮一下
+let fxTimer: number | undefined;
+export function clearStreakFx() {
+  clearTimeout(fxTimer);
+  document.querySelectorAll('.streakfx').forEach(el => el.remove());
+}
 /**
  * 胡牌事件到了就调：庄家胡（连庄）或破庄时放特效，返回结算页要多等的毫秒数。
  * 中途进来、后台回来补的事件 main.ts 不会调到这里，所以不会重放。
@@ -110,20 +115,25 @@ export function streakFx(g: any): number {
   const r = g?.result;
   const s = r?.streak;
   if (!deps || !r || !s || r.winner === null) return 0;
+  clearStreakFx();
   const rm = deps.reduceMotion();
   if (r.winner === s.dealer && s.after >= 1) {
     const lvl = fxLevel(s.after);
     const word = streakWord(s.after);
     const hold = rm ? 1300 : 1100 + lvl * 250;
-    setTimeout(() => show(`k-streak l${lvl}`, word, deps!.nameOf(r.winner), hold, lvl >= 3 && !rm ? lvl : 0), FX_DELAY);
-    setTimeout(() => audio.say(lang, deps!.voiceOf(r.winner), 'streak-' + Math.min(s.after, 10), word, deps!.femaleSeat(r.winner)), FX_DELAY);
+    fxTimer = window.setTimeout(() => {
+      show(`k-streak l${lvl}`, word, deps!.nameOf(r.winner), hold, lvl >= 3 && !rm ? lvl : 0);
+      audio.say(lang, deps!.voiceOf(r.winner), 'streak-' + Math.min(s.after, 10), word, deps!.femaleSeat(r.winner));
+    }, FX_DELAY);
     return FX_DELAY + hold + 350; // 特效收完再出结算页，不叠
   }
   if (s.broken) {
     const word = tx('brk');
     const hold = 1300;
-    setTimeout(() => show('k-break', word, tx('brkBy', { who: deps!.nameOf(r.winner), n: s.before }), hold, 0), FX_DELAY);
-    setTimeout(() => audio.say(lang, deps!.voiceOf(r.winner), 'streak-break', word, deps!.femaleSeat(r.winner)), FX_DELAY);
+    fxTimer = window.setTimeout(() => {
+      show('k-break', word, tx('brkBy', { who: deps!.nameOf(r.winner), n: s.before }), hold, 0);
+      audio.say(lang, deps!.voiceOf(r.winner), 'streak-break', word, deps!.femaleSeat(r.winner));
+    }, FX_DELAY);
     return FX_DELAY + hold + 350;
   }
   return 0;

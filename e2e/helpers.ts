@@ -55,7 +55,8 @@ export async function waitMyTurn(page: Page, win = false, timeout = 90_000): Pro
   throw new Error('等不到自己的回合');
 }
 
-const isTouch = (page: Page) => page.evaluate(() => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
+// 触屏笔记本在桌面仿真中仍可能报告 10 个触点。按当前窗口的主指针选择输入。
+export const isTouch = (page: Page) => page.evaluate(() => matchMedia('(pointer: coarse)').matches);
 
 export async function center(page: Page, sel: string) {
   const b = await page.locator(sel).boundingBox();

@@ -2,11 +2,12 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import jsQR from 'jsqr';
 import { qrMatrix, qrSvg } from '../src/client/qr';
 import { createUpdater, holdReload } from '../src/client/pwa';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 
 /** 把二维码矩阵画成 RGBA 像素（每格 4 像素，四周留 4 格白边），给 jsQR 解 */
 function decode(m: boolean[][], scale = 4, quiet = 4): string | null {

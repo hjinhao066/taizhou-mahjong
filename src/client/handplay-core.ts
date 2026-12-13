@@ -1,6 +1,8 @@
 // 手牌上的两件事（老大 12-12），纯函数，不碰 DOM：
 // 1. 吃碰提示：上家打出能吃的牌，手里能参与吃的牌全亮；直接点手里的牌选吃法
 // 2. 预打（铁打）：没轮到自己时预选一张，轮到时按条件自动打出
+import { handKey } from './hand-key';
+
 const kindOf = (id: number) => Math.floor(id / 4);
 
 export interface ClaimHL {
@@ -59,7 +61,7 @@ export type QueueDecision =
 export function queueDecide(v: any, q: Queued | null, watch: boolean): QueueDecision {
   if (!q) return { do: 'wait' };
   const g = v?.game;
-  if (!g || watch || v.stage !== 'playing' || `${v.code}:${v.handNo}` !== q.key) return { do: 'clear', why: 'gone' };
+  if (!g || watch || v.stage !== 'playing' || handKey(v) !== q.key) return { do: 'clear', why: 'gone' };
   const P = g.players?.[v.me];
   if (!P?.hand) return { do: 'clear', why: 'gone' };
   // 吃碰时用掉了

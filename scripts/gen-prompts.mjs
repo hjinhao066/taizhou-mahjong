@@ -1,6 +1,7 @@
 // 把 prompts/*.md 打包成 TS 模块（Worker 和测试都能直接 import）
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const system = fs.readFileSync(root + 'prompts/system.md', 'utf8');
 const personas = {};
 let cur = null;

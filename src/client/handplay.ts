@@ -4,6 +4,7 @@
 // 2. 预打（铁打）：没轮到自己时长按一张（或拖出手牌区松手）设成「下轮必打」；轮到自己摸完牌按条件自动打出
 // 和 turncue 一样：样式状态每次画完重新挂上，不依赖整页重建；提示条是 body 下常驻元素。
 import { chiTap, claimHL, queueBan, queueDecide, type Queued } from './handplay-core';
+import { handKey } from './hand-key';
 import { cueOf } from './turncue-core';
 import { t, tileName } from './i18n';
 
@@ -112,7 +113,7 @@ function canQueueNow(): boolean {
 }
 
 function setQueue(id: number | null) {
-  q = id == null ? null : { id, key: `${view.code}:${view.handNo}` };
+  q = id == null ? null : { id, key: handKey(view) };
   paintQueue();
 }
 

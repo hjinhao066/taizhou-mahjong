@@ -616,7 +616,8 @@ export function sanitize(m: any): ClientMsg {
     case 'say': return { t: 'say', p: int(m.p, 0, 100) };
     case 'emote': return { t: 'emote', e: int(m.e, 0, 100), to: int(m.to, 0, 4) };
     case 'avatar': return { t: 'avatar', v: str(m.v, 24) };
-    case 'start': case 'next': case 'leave': return { t: m.t };
+    case 'next': return { t: 'next', gid: m.gid === undefined ? undefined : str(m.gid, 64) };
+    case 'start': case 'leave': return { t: m.t };
   }
   return { t: 'noop' } as any;
 }

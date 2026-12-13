@@ -296,10 +296,21 @@ describe('性能：一次决定几毫秒', () => {
     expect(act(g, 3, { type: 'discard', tile: g.p[3].hand[0] })).toBeNull();
     const L = legal(g, 0);
     expect(L.claim!.peng && L.claim!.gang && L.claim!.chi.length >= 2).toBe(true);
-    // 量 CPU 时间（process.cpuUsage），机器忙的时候墙钟会被别的进程拖长，CPU 时间不会
-    const cpuMs = (f: () => void) => { const c0 = process.cpuUsage(); f(); const d = process.cpuUsage(c0); return (d.user + d.system) / 1000; };
+    // Windows 上 process.cpuUsage() 一次跳 15–16ms，无法测单步 15ms 的预算。
+    // 该平台用高分辨率墙钟，其他平台继续用 CPU 时间排除调度等待。
+    const measureMs = (f: () => void) => {
+      if (process.platform === 'win32') {
+        const start = performance.now();
+        f();
+        return performance.now() - start;
+      }
+      const start = process.cpuUsage();
+      f();
+      const d = process.cpuUsage(start);
+      return (d.user + d.system) / 1000;
+    };
     let worst = 0;
-    for (let i = 0; i < 50; i++) worst = Math.max(worst, cpuMs(() => decide(g, 0, '激进赌徒')));
+    for (let i = 0; i < 50; i++) worst = Math.max(worst, measureMs(() => decide(g, 0, '激进赌徒')));
     // 随机整局
     let max = 0, total = 0, n = 0;
     for (let seed = 1; seed <= 40; seed++) {
@@ -307,7 +318,7 @@ describe('性能：一次决定几毫秒', () => {
       while (gg.phase !== 'over') {
         const s = waitingOn(gg)[0];
         let a = decide(gg, s, PERSONAS[s])!;
-        const d = cpuMs(() => { a = decide(gg, s, PERSONAS[s])!; });
+        const d = measureMs(() => { a = decide(gg, s, PERSONAS[s])!; });
         total += d; n++;
         if (seed > 2) max = Math.max(max, d); // 前两局是 JIT 热身
         act(gg, s, a);

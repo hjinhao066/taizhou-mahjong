@@ -1,5 +1,6 @@
 // 部署前的闸（12-12 事故：从没有 design/ 的 worktree 部署，public/ 缺牌面和素材、app.css 只有 32KB，线上整页没样式）
 // wrangler.jsonc 的 build.command 会在 wrangler deploy / dev 之前跑它；不满足就退出非 0，wrangler 拒绝继续
+import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 
 const p = (f) => new URL('../public/' + f, import.meta.url);
@@ -23,7 +24,7 @@ if (css < 80 * 1024) bad.push(`public/app.css 只有 ${Math.round(css / 1024)}KB
 // 只在有配音包的检出（主仓库）里卡；开源仓库、没拷配音的 worktree 没有 static/voice，语音不出声，照样能跑
 if (existsSync(new URL('../static/voice', import.meta.url))) {
   const { missingVoice } = await import('./check-voice.mjs');
-  const miss = missingVoice(new URL('../public/voice', import.meta.url).pathname);
+  const miss = missingVoice(fileURLToPath(new URL('../public/voice', import.meta.url)));
   if (miss.length) bad.push(`public/voice 缺 ${miss.length} 个配音文件，比如 ${miss.slice(0, 5).join('、')}`);
 }
 // 斗地主（/ddz）：页面三件、牌面（54 张 + 牌背）、地主/农民图标、特效（复审 25 提的：以前这里不查斗地主）

@@ -19,10 +19,11 @@ import { holdReload, initPwa, refreshBtn, refreshSetting, refreshNow } from './p
 import { closeQr, qrButton, qrPanel, toggleQr } from './share';
 import { flowerTip, isWildBan, wildBanText, wildIntro, wildTipEnd, wildTipSetting } from './wild';
 import { labelHtml, labelsOn, legendDue, legendOff, legendShown, setLabels, setLegendOff, tileFull } from './tilelabel';
-import { headerRengDan, histStreak, initStreakFx, plateStreak, settleStreakHead, statBestStreak, streakFx } from './streak';
+import { clearStreakFx, headerRengDan, histStreak, initStreakFx, plateStreak, settleStreakHead, statBestStreak, streakFx } from './streak';
 import { editWish, sendWish, syncWish, wishForm } from './wish';
 import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
 import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
+import { handKey } from './hand-key';
 import { syncCue } from './turncue';
 import { claimTap, dropTile, initHand, longPressTile, noteDiscard, syncHand } from './handplay';
 
@@ -122,7 +123,7 @@ const S = {
   /** 每家真人出牌/吃碰的截止时刻（本机时钟）；单人局作废时刻 */
   turnAt: [0, 0, 0, 0] as number[], voidAt: 0, swapAt: 0,
   urlLang: new URLSearchParams(location.search).get('lang') ?? '',
-  evKey: '', // 本局 code:handNo
+  evKey: '', // 已播报的牌局
   evSeen: 0, // 已经播过动画的事件编号
   holdSettle: 0, // 胡牌横幅播完再弹结算
 };
@@ -1152,7 +1153,7 @@ const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matche
 /** 收到新状态：找出这局里还没播过的事件（服务器给最近 6 个，带编号） */
 function noteEvents(m: any) {
   const g = m.game;
-  const key = m.code + ':' + m.handNo;
+  const key = handKey(m);
   const evs: any[] = g.evs ?? [];
   const top = evs.length ? evs[evs.length - 1].n ?? 0 : 0;
   if (S.evKey !== key) { S.evKey = key; S.evSeen = top; return; } // 中途进来的不补播
@@ -1206,7 +1207,7 @@ function diceFlash(g: any) {
   el.style.top = c.y + 'px';
   setTimeout(() => el.classList.add('out'), 1500);
   setTimeout(() => el.remove(), 1850);
-  for (let i = 0; i < 4; i++) setTimeout(() => audio.clack(0.45), i * 70);
+  for (let i = 0; i < 4; i++) setTimeout(() => { if (el.isConnected) audio.clack(0.45); }, i * 70);
 }
 function callout(type: string, seat: number, g: any) {
   document.querySelectorAll('.callout').forEach((x) => x.remove());
@@ -1541,8 +1542,23 @@ function tick() {
 setInterval(tick, 500);
 
 // ---------- 网络 ----------
+// 桌外的动画节点不随 #app 重绘消失。离桌、换房和被移出都要清理。
+function clearTableEffects() {
+  lastNextAt = -Infinity;
+  clearTimeout(toastTimer);
+  document.getElementById('toast')?.remove();
+  clearTimeout(diceTimer);
+  clearTimeout(prefetchTimer);
+  wildTipEnd(null);
+  clearStreakFx();
+  audio.cancelVoice();
+  S.holdSettle = 0;
+  document.querySelectorAll('body > :is(.bubble, .callout, .fly, .grab, .wildtip, #voidbar)').forEach(el => el.remove());
+}
+
 function connect(room: string, watch: boolean) {
   S.conn?.close();
+  clearTableEffects();
   S.watch = watch;
   S.screen = 'room';
   S.view = null;
@@ -1587,7 +1603,7 @@ function checkWin(v: any) {
     (g.phase === 'play' ? g.turn === v.me && legal.hu :
       (g.phase === 'claim' || g.phase === 'robkong') && legal.claim?.hu);
   if (!canWin) { pendingWin = ''; return; }
-  const key = [v.code, v.handNo, v.me, g.phase, g.seq].join('/');
+  const key = [handKey(v), v.me, g.phase, g.seq].join('/');
   if (key !== pendingWin) pendingWin = '';
   if (!S.autoHu || attemptedWin === key || S.status !== 'open') return;
   // 邀请链接预连可能一次补发多帧，只处理最新一帧，拒绝后仍可手动操作。
@@ -1615,7 +1631,9 @@ function onMsg(m: any) {
         toast(t('renameDone'));
       }
     }
-    if (prev?.code !== m.code || prev.stage !== m.stage || prev.handNo !== m.handNo) closeQr();
+    const key = handKey(m);
+    const changedHand = !prev || handKey(prev) !== key;
+    if (changedHand || prev.stage !== m.stage) closeQr();
     S.view = m;
     if (prev?.stage === 'lobby' && m.stage !== 'lobby' && S.overlay === 'settings') S.overlay = '';
     // 局中开着设置或快捷语时也能自动胡，转入结算就让出比分与下一局按钮。
@@ -1636,21 +1654,27 @@ function onMsg(m: any) {
       history.replaceState(null, '', '?' + q.toString());
     }
     // 新的一局：清选择；开局还没人出牌时放掷骰开牌
-    if (g && (!prev?.game || prev.code !== m.code || prev.handNo !== m.handNo || (prev.stage !== 'playing' && m.stage === 'playing'))) {
+    if (g && (!prev?.game || changedHand || (prev.stage !== 'playing' && m.stage === 'playing'))) {
       S.sel = -1; S.chiOpen = false; S.dismissed = -1;
     }
     // 起手满贯有可能直接收到结算帧；新坐下等下一局的人不算参加过这一局。
     if (g && !S.watch && m.me >= 0 && (m.stage === 'playing' ||
-      (m.stage === 'result' && prev?.code === m.code && prev.handNo !== m.handNo && m.played?.[m.me]?.currentSeat === m.me))) enterTheme(m);
+      (m.stage === 'result' && prev?.code === m.code && changedHand && m.played?.[m.me]?.currentSeat === m.me))) enterTheme(m);
     if (g && m.stage === 'playing') {
-      const key = m.code + ':' + m.handNo;
       // 亲眼看着换局的（上一条是准备、结算或上一局）一定放；中途重连进来的只在还没人出牌时放
-      const sawSwitch = !!prev && prev.code === m.code && (prev.stage !== 'playing' || prev.handNo !== m.handNo);
+      const sawSwitch = !!prev && prev.code === m.code && (prev.stage !== 'playing' || changedHand);
       const fresh = g.players.every((p: any) => p.discards.length === 0 && p.melds.length === 0);
       if (S.diceKey !== key) {
         S.diceKey = key;
         // 不再弹掷骰窗口挡着（老大：点了下一局就直接开打），只在牌桌中间闪一下骰子
-        if (sawSwitch || fresh) { setTimeout(() => diceFlash(g), 60); preloadVoices(); wildIntro(m, (id) => T(id, 'nod')); }
+        if (sawSwitch || fresh) {
+          clearTimeout(diceTimer);
+          diceTimer = window.setTimeout(() => {
+            if (S.view?.stage === 'playing' && S.diceKey === key) diceFlash(g);
+          }, 60);
+          preloadVoices();
+          wildIntro(m, (id) => T(id, 'nod'));
+        }
       }
     }
     if (g) noteEvents(m);
@@ -1708,20 +1732,23 @@ function onMsg(m: any) {
     render();
   } else if (m.t === 'err') {
     if (pendingWin) { pendingWin = ''; render(); }
-    toast(m.msg === 'wildBan' ? wildBanText() : errText(m.msg));
     // 打牌被拒（比如刚好超时）：手里先藏起来的那张放回来
     document.querySelectorAll('.hand .t.going').forEach((x) => x.classList.remove('going'));
     if (m.code === 'noroom' || m.code === 'full' || m.msg === 'left') {
       S.conn?.close();
       S.conn = null;
+      clearTableEffects();
       S.view = null;
       S.screen = 'home';
       history.replaceState(null, '', location.pathname + (S.urlLang ? '?lang=' + S.urlLang : ''));
       render();
     }
+    // 房间不存在等错误要在收起上一桌的提醒之后再显示。
+    toast(m.msg === 'wildBan' ? wildBanText() : errText(m.msg));
   }
 }
 let diceTimer: number | undefined;
+let lastNextAt = -Infinity;
 
 function send(m: object): boolean {
   if (pendingWin && 't' in m && m.t === 'act') return false;
@@ -1963,13 +1990,11 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   },
   leave() {
     if (S.view?.stage === 'playing' && !S.watch && !confirm(t('leaveConfirm'))) return;
-    document.querySelectorAll('.bubble').forEach((b) => b.remove()); // 别把桌上的气泡带回首页
     closeQr();
     if (!S.watch) send({ t: 'leave' });
     S.conn?.close();
     S.conn = null;
-    clearTimeout(prefetchTimer);
-    wildTipEnd(null);
+    clearTableEffects();
     S.view = null;
     S.screen = 'home';
     S.overlay = '';
@@ -1993,7 +2018,13 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   qrToggle() { toggleQr(); render(); },
   refresh() { void refreshNow(); },
   start() { send({ t: 'start' }); },
-  next() { send({ t: 'next' }); },
+  next() {
+    const v = S.view;
+    // 连点第二下时，另一局起手满贯的结算页可能已显示在同一位置。
+    const now = performance.now();
+    if (v?.stage !== 'result' || v.ready[v.me] || now - lastNextAt < 400) return;
+    if (send({ t: 'next', gid: v.gid })) lastNextAt = now;
+  },
   skipDice() { S.overlay = ''; clearTimeout(diceTimer); render(); },
   hu() { send({ t: 'act', a: { type: 'hu' } }); },
   peng() { send({ t: 'act', a: { type: 'peng' } }); },
@@ -2049,7 +2080,7 @@ function selectTile(id: number) {
 
 let lastTap = { id: -1, at: 0, key: '' };
 /** 两下点击要在同一个牌局时刻（同一局、同一步、轮到同一人）才算双击：别人回合点的一下不能和自己回合的一下凑成双击（dir3 08） */
-const tapKey = () => { const g = S.view?.game; return g ? `${S.view.handNo}:${g.seq}:${g.phase}:${g.turn}` : ''; };
+const tapKey = () => { const g = S.view?.game; return g ? `${handKey(S.view)}:${g.seq}:${g.phase}:${g.turn}` : ''; };
 interface Drag { id: number; x0: number; y0: number; el: HTMLElement; ghost: HTMLElement | null; th: number; over: boolean; pointer: number; vy: number; lt: number; ly: number; long?: boolean }
 /** 长按 0.5 秒、手指不动：没轮到自己时设成预打（handplay.ts） */
 let lpTimer = 0;

@@ -1,5 +1,6 @@
 // 得（赖子）保护的界面（RULES.md 1，老大 12-12 定）：得不能打——点、拖都不出牌，牌抖一下加提示；
 // 每局翻得以后弹「本局得（赖子）：[牌面] X」，手里的得高亮一下；提示里能勾「以后不再提示」，设置面板里能重新打开。
+import { handKey } from './hand-key';
 import { DEFAULT_RULES } from '../engine/config';
 import { lang, tileName, type Lang } from './i18n';
 
@@ -72,6 +73,7 @@ export function flowerTip(n: number, flowerKind: number, l: Lang = lang, hu = DE
 let tipKey = '';
 let hideTimer = 0;
 let showTimer = 0;
+let flashTimer = 0;
 let tickTimer = 0;
 /** 现在开着的提示怎么收（连同挂在 document 上的监听一起摘掉） */
 let curHide: (() => void) | null = null;
@@ -85,9 +87,10 @@ export function wildIntro(view: any, tileHtml: (id: number) => string, delay = 1
   const g = view?.game;
   const noWild = !!g && (g.wilds === false || g.rules?.wilds === false || view.wilds === false);
   if (!g || (!noWild && !(g.deKind >= 0))) return;
-  const key = `${view.code}:${view.handNo}`;
+  const key = handKey(view);
   if (tipKey === key) return;
   tipKey = key;
+  clearFlash();
   // 花数现在就记下：开局补花已经补完，过两秒自己摸到的花不算起手
   const mine = view.me >= 0 ? g.players?.[view.me] : null; // 观战（me = -1）不写
   // 13 张版（RULES v2）没有花：这行改写「白板当 X 用」，配白板牌面；16 张版写亮了几张白板（红中当花时红中）
@@ -106,17 +109,23 @@ export function wildTipEnd(view: any) {
   const g = view?.game;
   if (g && view.stage === 'playing' && g.phase !== 'over') return;
   clearTimeout(showTimer);
+  clearFlash();
   curHide?.();
   document.querySelectorAll('.wildtip:not(.out)').forEach((x) => { x.classList.add('out'); setTimeout(() => x.remove(), 300); });
+}
+
+function clearFlash() {
+  clearTimeout(flashTimer);
+  document.documentElement.classList.remove('de-flash');
 }
 
 /** 手里的得播一段高亮（CSS 管动画，减少动态效果时只亮不动） */
 export function flashWilds() {
   const root = document.documentElement;
-  root.classList.remove('de-flash');
+  clearFlash();
   void root.offsetWidth;
   root.classList.add('de-flash');
-  setTimeout(() => root.classList.remove('de-flash'), 2600);
+  flashTimer = window.setTimeout(clearFlash, 2600);
 }
 
 function showTip(g: any, tileHtml: (id: number) => string, fl = '', noWild = false, flKind = 33) {

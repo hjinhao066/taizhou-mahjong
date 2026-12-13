@@ -2,7 +2,7 @@
 // ②预打（铁打）：没轮到时长按或拖出一张设成「下轮必打」，轮到时按条件自动打出
 // 做法同 chi-pick.pw.ts：在真实牌局里冻住服务器推送，自己造局面，动作只记下不真发
 import { expect, test, type Page } from '@playwright/test';
-import { roomWithBots, waitMyTurn } from './helpers';
+import { isTouch, roomWithBots, waitMyTurn } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -73,14 +73,14 @@ const tile = (page: Page, tid: number) => page.locator(`.hand .t[data-id="${tid}
 async function tapTile(page: Page, tid: number) {
   const b = (await tile(page, tid).boundingBox())!;
   const x = b.x + b.width / 2, y = b.y + b.height / 2;
-  if (page.viewportSize()!.width < 900 && (await page.evaluate(() => navigator.maxTouchPoints > 0))) await page.touchscreen.tap(x, y);
+  if (page.viewportSize()!.width < 900 && (await isTouch(page))) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }
 /** 长按 0.65 秒，手指不动 */
 async function longPress(page: Page, tid: number) {
   const b = (await tile(page, tid).boundingBox())!;
   const x = b.x + b.width / 2, y = b.y + b.height / 2;
-  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+  if (await isTouch(page)) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
     await page.waitForTimeout(650);
@@ -255,7 +255,7 @@ test.describe('预打', () => {
     const from = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
     const board = (await page.locator('.board').boundingBox())!;
     const to = { x: board.x + board.width / 2, y: board.y + board.height / 2 };
-    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+    if (await isTouch(page)) {
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
       for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * i / 10, y: from.y + (to.y - from.y) * i / 10 }] }); await page.waitForTimeout(16); }
@@ -318,7 +318,7 @@ test.describe('找虫第二轮', () => {
     await myTurn(page, hand, id(5));
     // 自己马上双击摸到的那张
     const b = (await tile(page, id(5)).boundingBox())!;
-    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) { await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(80); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }
+    if (await isTouch(page)) { await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(80); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }
     else await page.mouse.dblclick(b.x + b.width / 2, b.y + b.height / 2);
     await page.waitForTimeout(900);
     expect(await acts(page, 'discard')).toEqual([{ type: 'discard', tile: id(5) }]);

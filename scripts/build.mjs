@@ -1,10 +1,11 @@
 // 构建：打包客户端、拷贝素材，最后生成 Worker 的提示词
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
 import { buildTileInk } from './tile-ink.mjs';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const p = (x) => root + x;
 const out = p('public/');
 

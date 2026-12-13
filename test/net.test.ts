@@ -29,6 +29,34 @@ const mk = async () => {
 };
 
 describe('Conn 重连', () => {
+  it('一直停在前台，握手卡住 8 秒自动重试，旧连接晚到无效', async () => {
+    const { c, msgs } = await mk();
+    const old = FakeWS.all[0];
+    const late = old.onmessage;
+    vi.advanceTimersByTime(7999);
+    expect(FakeWS.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeWS.all).toHaveLength(2);
+    expect(old.readyState).toBe(3);
+    const next = FakeWS.all[1];
+    expect(next.url).toBe(old.url);
+    next.open();
+    late({ data: '{"t":"state","code":"99999"}' });
+    next.msg('{"t":"state","code":"12345"}');
+    vi.advanceTimersByTime(8000);
+    expect(msgs).toEqual([{ t: 'state', code: '12345' }]);
+    expect(FakeWS.all).toHaveLength(2);
+    c.close();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it('握手卡住时主动退房，不再开连接', async () => {
+    const { c } = await mk();
+    vi.advanceTimersByTime(6000);
+    c.close();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(16000);
+    expect(FakeWS.all).toHaveLength(1);
+  });
   it('断了立刻重连一次，再退避', async () => {
     const { st } = await mk();
     FakeWS.all[0].open();
@@ -90,6 +118,18 @@ describe('Conn 重连', () => {
     vi.advanceTimersByTime(8_001);
     c.kick();
     expect(FakeWS.all.length).toBe(3);
+  });
+  it('接手邀请页还在握手的连接，8 秒从首次握手算起', async () => {
+    const pre = new FakeWS('wss://x.test/ws?room=12345&pid=p1&name=A');
+    (globalThis as any).__ews = { url: pre.url, ws: pre, q: [], t: Date.now() };
+    vi.advanceTimersByTime(7000);
+    const { c } = await mk();
+    vi.advanceTimersByTime(999);
+    expect(FakeWS.all).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(FakeWS.all).toHaveLength(2);
+    expect(pre.readyState).toBe(3);
+    c.close();
   });
   it('接手 index.html 提前开的连接，补发它已经收到的消息', async () => {
     const pre = new FakeWS('wss://x.test/ws?room=12345&pid=p1&name=A');

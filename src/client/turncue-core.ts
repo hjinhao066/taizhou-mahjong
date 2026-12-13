@@ -1,4 +1,6 @@
 // 轮到你提示：什么时候算「轮到自己」（纯函数，不碰 DOM，单元测试直接测它）
+import { handKey } from './hand-key';
+
 export type CueKind = '' | 'play' | 'claim';
 export interface Cue { kind: CueKind; key: string; btns: boolean }
 const NONE: Cue = { kind: '', key: '', btns: false };
@@ -10,7 +12,7 @@ export function cueOf(v: any, watch: boolean): Cue {
   if (v.seats?.[v.me]?.auto) return NONE; // 托管中电脑替你打，别催
   const L = g.legal;
   if (!L) return NONE;
-  const base = `${v.code}:${v.handNo}:`;
+  const base = handKey(v) + ':';
   if (g.phase === 'play' && g.turn === v.me) {
     // 一个出牌回合以「打出一张」结束：用自己打过几张区分回合，杠完补牌还是同一回合，不再响
     const n = g.players?.[v.me]?.discards?.length ?? 0;

@@ -96,12 +96,15 @@ export function setSound(on: boolean) {
   syncKeepAlive();
   store('mj-sound2', on ? '1' : '0');
   if (sfxBus && ctx) sfxBus.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
-  if (!on) {
-    ++voiceGen;
-    pending = null;
-    phraseUntil = phraseLoadingUntil = 0;
-    stopVoice();
-  }
+  if (!on) cancelVoice();
+}
+
+/** 离桌时也取消正在加载和等待解锁的配音，保留音乐和声音偏好。 */
+export function cancelVoice() {
+  ++voiceGen;
+  pending = null;
+  phraseUntil = phraseLoadingUntil = 0;
+  stopVoice();
 }
 export function setMusic(on: boolean) {
   prefs.music = on;
