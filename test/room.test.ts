@@ -42,6 +42,7 @@ describe('房间', () => {
     const f = fakeIO();
     const r = Room.create('12345', f.io);
     expect(r.connect('p1', '老大')).toBeNull();
+    r.d.picked = ['p1']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
     for (let i = 0; i < 3; i++) expect(r.handle('p1', { t: 'addBot' })).toBeNull();
     expect(r.handle('p1', { t: 'start' })).toBeNull();
     r.handle('p1', { t: 'auto' }); // 单人局不再自动托管：挂着打要自己点托管（老大 12-12）
@@ -302,6 +303,7 @@ describe('观战、快捷语、大模型 AI', () => {
       const f = fakeIO(seed);
       const r = Room.create('6666' + seed, f.io);
       r.connect('p1', '老大');
+      r.d.picked = ['p1']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
       if (twoHumans) r.connect('p2', '老二');
       r.handle('p1', { t: 'start' });
       for (let step = 0; step < 3000 && r.d.stage === 'playing'; step++) {

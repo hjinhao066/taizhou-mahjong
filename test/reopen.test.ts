@@ -9,6 +9,7 @@ it.each([[1, 3175], [4, 647]])('新桌 %i 人开局即满贯，玩家和观众�
   const room = Room.create('12345', io);
   const players = Array.from({ length: humans }, (_, i) => 'user' + i);
   players.forEach((id, i) => room.connect(id, 'P' + i));
+  if (humans === 1) room.d.picked = [players[0]]; // 固定东位，不让抽座改变满贯牌序
   io.rnd = mulberry32(seed);
   log.length = 0;
   expect(room.handle(players[0], { t: 'start' })).toBeNull();
@@ -29,6 +30,7 @@ it('原桌重发一副牌时提示新回合，同一副牌重连不重复提醒'
   const { io, run } = fakeIO();
   const room = Room.create('12345', io);
   room.connect('user0', 'Ix');
+  room.d.picked = ['user0']; // 两次都从同一座位观察提示
   const start = () => {
     io.rnd = mulberry32(1);
     room.handle('user0', { t: 'start' });

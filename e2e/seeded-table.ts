@@ -22,6 +22,8 @@ export async function openTable(page: Page, { first = 1, second = 3175, slowNext
     };
     const room = Room.create(String(60000 + ++tables), io);
     join = () => room.connect('friend', 'OldTableGuest');
+    // 固定牌序以东位玩家为基准。单人开局若另抽座位，会抢先消耗洗牌的随机数。
+    room.d.picked = ['user0'];
     socket.onMessage(data => {
       if (data === 'ping') return socket.send('pong');
       const m = JSON.parse(String(data));

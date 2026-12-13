@@ -24,12 +24,20 @@ export async function trackSends(page: Page) {
 export const sent = (page: Page) => page.evaluate(() => ((window as any).__sent as string[]).length);
 
 /** 开房间、坐满 3 个电脑、开始、跳过掷骰 */
+/** 单人房开局会随机座位（老大 12-13）；老用例默认真人坐东、坐庄：先坐南再坐回东，算「自己选过座」，就不随机了 */
+export async function pinEast(page: Page) {
+  await page.click('.seat-list [data-act="sit"][data-seat="1"]');
+  await expect(page.locator('.seat-list [data-act="sit"][data-seat="0"]')).toBeVisible();
+  await page.click('.seat-list [data-act="sit"][data-seat="0"]');
+  await expect(page.locator('.seat-list [data-act="sit"][data-seat="1"]')).toBeVisible();
+}
 export async function roomWithBots(page: Page, lang: 'zh' | 'en' = 'zh', name = 'Tester') {
   await page.goto(`/?lang=${lang}`);
   await page.evaluate((n) => localStorage.setItem('mj-name', n), name);
   await page.click('[data-act=\"quick\"]');
   await expect(page.locator('.seat-list')).toBeVisible();
   await fastIfRemote(page);
+  await pinEast(page);
   // 空位不用一个个加：直接开始，电脑自动补上
   await page.click('[data-act="start"]');
   // 手机竖着会提示横过来：测试里点「先竖着看」

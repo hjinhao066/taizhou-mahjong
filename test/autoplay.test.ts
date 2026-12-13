@@ -15,6 +15,7 @@ function setup(humans: string[], seed = 4) {
   f.io.record = (r) => { recs.push(...r); };
   const r = Room.create('61240', f.io);
   for (const h of humans) r.connect(h, h);
+  r.d.picked = [...humans]; // 固定座位：这里测的不是随机座位（老大 12-13 单人房随机座位）
   r.handle(humans[0], { t: 'start' });
   // 电脑都用大模型，好数调用次数
   for (const x of r.d.seats) if (x?.bot) x.ai = { model: 'haiku', persona: '稳健老手' };

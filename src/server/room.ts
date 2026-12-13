@@ -59,6 +59,8 @@ export interface RoomData {
   aiLog?: AILog[];
   /** 电脑出牌速度，默认慢（每家约 5 秒） */
   pace?: Pace;
+  /** 自己点「坐这里」选过座位的真人（pid）：单人房开局不再随机他的座位（老大 12-13） */
+  picked?: string[];
   /** 牌数版本：16 张（椒江，默认）/ 13 张（快速）；一局中间不能换 */
   tiles?: Variant;
   /** 有没有得（赖子），默认有；false = 无赖子版（RULES.md 7）。和张数互不影响，一局中间不能换 */
@@ -353,6 +355,7 @@ export class Room {
         const to = m.seat;
         if (!Number.isInteger(to) || to < 0 || to > 3 || to === s) return null;
         const t = this.d.seats[to];
+        this.markPicked(pid);
         if (!t || t.bot) { this.swapSeats(s, to); this.touch(true); return null; }
         if (!seat.online || !t.online) return 'swapOffline';
         if (this.swapReq) return 'swapBusy';
@@ -374,7 +377,7 @@ export class Room {
         if (this.io.now() >= q.at + SWAP_MS) { this.endSwap('swapTimeout'); return null; }
         const a = this.d.seats[q.from], b = this.d.seats[q.to];
         const ok = m.ok && this.d.stage !== 'playing' && a?.pid === q.fp && b?.pid === q.tp; // 两边还是原来那两个人
-        if (ok) this.swapSeats(q.from, q.to);
+        if (ok) { this.swapSeats(q.from, q.to); this.markPicked(q.tp); }
         this.endSwap(ok ? '' : 'swapDeclined');
         if (ok) this.touch(true);
         return null;
@@ -422,6 +425,7 @@ export class Room {
       case 'start': {
         if (this.d.stage !== 'lobby') return 'started';
         if (!this.isHost(pid)) return 'hostOnly';
+        this.randomSoloSeat();
         // 空位直接补规则电脑（不用一个个加）
         for (let i = 0; i < 4; i++) if (!this.d.seats[i]) { this.setSeat(i, this.makeBot(i, 0)); this.d.ready[i] = true; }
         this.startHand(false);
@@ -1030,6 +1034,22 @@ export class Room {
   }
   /** 两个座位对调（或者坐到空位上）：人带着累计分走，庄家和风位跟座位走（RULES：庄家是座位，按座位轮庄）。
    *  准备状态、往局记录里的输赢也跟着人走 */
+  private markPicked(pid: string) {
+    const p = (this.d.picked ??= []);
+    if (!p.includes(pid)) p.push(pid);
+  }
+  /** 单人房第一局开局前：唯一的真人随机坐到东南西北之一（io.rnd 线上是 crypto 随机数）。
+   *  他自己选过座、房间里有 2 个及以上真人、已经打过局的，都不动。庄家仍是东位（d.dealer 不变） */
+  private randomSoloSeat() {
+    const d = this.d;
+    if (d.handNo !== 0 || d.history.length) return;
+    const humans = d.seats.map((x, i) => (x && !x.bot ? i : -1)).filter((i) => i >= 0);
+    if (humans.length !== 1) return;
+    const s = humans[0];
+    if (d.picked?.includes(d.seats[s]!.pid)) return;
+    const to = Math.min(3, Math.floor(this.io.rnd() * 4));
+    if (to !== s) this.swapSeats(s, to);
+  }
   private swapSeats(a: number, b: number) {
     const d = this.d;
     [d.seats[a], d.seats[b]] = [d.seats[b], d.seats[a]];

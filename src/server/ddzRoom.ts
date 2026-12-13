@@ -22,6 +22,8 @@ export interface DdzRoomData {
   game: DdzGame | null;
   ready: boolean[];
   history: DdzHand[];
+  /** 自己点「坐这里」选过座的真人：单人房开局不随机他的座位（老大 12-13） */
+  picked?: string[];
   lastActive: number;
   pauseSeq?: number;
   idleFrom?: number;
@@ -235,6 +237,7 @@ export class DdzRoom {
         if (!Number.isInteger(to) || to < 0 || to >= this.n || to === s) return null;
         const t = this.d.seats[to];
         if (t && !t.bot) return 'seatTaken';
+        if (!(this.d.picked ??= []).includes(pid)) this.d.picked.push(pid);
         this.swapSeats(s, to);
         this.touch(true);
         return null;
@@ -242,6 +245,7 @@ export class DdzRoom {
       case 'start': {
         if (this.d.stage !== 'lobby') return 'started';
         if (!this.isHost(pid)) return 'hostOnly';
+        this.randomSoloSeat();
         for (const i of this.seatIdx()) if (!this.d.seats[i]) { this.d.seats[i] = this.makeBot(i, 0); this.d.ready[i] = true; }
         this.startHand(false);
         return null;
@@ -351,6 +355,17 @@ export class DdzRoom {
   }
 
   /** 人带着累计分换位子；往局记录里的输赢也跟着人走 */
+  /** 单人房第一局开局前：唯一的真人随机换个座位（地主照样按叫分定，只随机座位顺序）。选过座、多人房、打过局的不动 */
+  private randomSoloSeat() {
+    const d = this.d;
+    if (d.handNo !== 0 || d.history.length) return;
+    const humans = this.seatIdx().filter((i) => d.seats[i] && !d.seats[i]!.bot);
+    if (humans.length !== 1) return;
+    const s = humans[0];
+    if (d.picked?.includes(d.seats[s]!.pid)) return;
+    const to = Math.min(this.n - 1, Math.floor(this.io.rnd() * this.n));
+    if (to !== s) this.swapSeats(s, to);
+  }
   private swapSeats(a: number, b: number) {
     const d = this.d;
     [d.seats[a], d.seats[b]] = [d.seats[b], d.seats[a]];

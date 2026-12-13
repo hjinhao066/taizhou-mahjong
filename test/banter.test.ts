@@ -45,6 +45,7 @@ describe('电脑主动说话', () => {
       const f = fakeIO(seed);
       const r = Room.create(String(40000 + seed), f.io);
       r.connect('p1', '老大');
+      r.d.picked = ['p1']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
       r.handle('p1', { t: 'start' });
       r.handle('p1', { t: 'auto' }); // 单人局不再自动托管，改成真的点「托管」（老大 12-12） // 真人托管，让牌局自己往下走
       for (let hand = 0; hand < 2; hand++) {
@@ -69,6 +70,7 @@ describe('电脑主动说话', () => {
     const f = fakeIO(5);
     const r = Room.create('45555', f.io);
     r.connect('p1', '老大');
+    r.d.picked = ['p1']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
     r.handle('p1', { t: 'start' });
     r.handle('p1', { t: 'auto' }); // 单人局不再自动托管，改成真的点「托管」（老大 12-12）
     for (let i = 0; i < 4000 && r.d.stage === 'playing'; i++) f.run(1000);
@@ -82,6 +84,7 @@ describe('电脑主动说话', () => {
     const f = fakeIO(9);
     const r = Room.create('46666', f.io);
     r.connect('p1', '老大');
+    r.d.picked = ['p1']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
     r.handle('p1', { t: 'start' });
     const g = r.d.game!;
     expect(waitingOn(g)).toContain(0); // 庄家是真人，先出牌
@@ -99,6 +102,7 @@ describe('电脑主动说话', () => {
     const f = fakeIO(13);
     const r = Room.create('47777', f.io);
     r.connect('p1', '老大');
+    r.d.picked = ['p1']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
     r.handle('p1', { t: 'start' });
     r.handle('p1', { t: 'auto' }); // 单人局不再自动托管，改成真的点「托管」（老大 12-12）
     for (let i = 0; i < 4000 && r.d.stage === 'playing'; i++) f.run(1000);
@@ -123,6 +127,7 @@ describe('电脑主动说话', () => {
       const f = fakeIO(seed);
       const r = Room.create(String(48000 + seed), f.io);
       r.connect('p1', '老大');
+      r.d.picked = ['p1']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
       r.handle('p1', { t: 'start' });
       r.handle('p1', { t: 'auto' }); // 单人局不再自动托管，改成真的点「托管」（老大 12-12）
       for (let i = 0; i < 4000 && r.d.stage === 'playing'; i++) f.run(1000);

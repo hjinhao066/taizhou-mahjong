@@ -12,6 +12,7 @@ function soloUntilHumanWin(seed: number) {
   const f = fakeIO(seed);
   const r = Room.create('61299', f.io);
   r.connect('A', 'A');
+  r.d.picked = ['A']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
   r.handle('A', { t: 'start' });
   for (let i = 0; i < 3000; i++) {
     if (r.d.stage !== 'playing') return null;
@@ -48,6 +49,7 @@ describe('复审 20：托管干等计时、turnLeft', () => {
       const f = fakeIO(seed);
       const r = Room.create('61298', f.io);
       r.connect('A', 'A');
+      r.d.picked = ['A']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
       r.handle('A', { t: 'start' });
       for (let i = 0; i < 2000 && r.d.stage === 'playing'; i++) {
         const g = r.d.game!;

@@ -11,6 +11,7 @@ it.each([1, 4])('下一局也起手满贯，%i 人桌重复的准备消息不会
   const r = Room.create('61234', io);
   const players = Array.from({ length: n }, (_, i) => 'p' + i);
   players.forEach(p => r.connect(p, p));
+  if (n === 1) r.d.picked = ['p0']; // 牌序从发牌开始，跳过抽座
   io.rnd = mulberry32(n === 1 ? 3175 : 647);
   r.handle('p0', { t: 'start' });
   expect(r.d.stage).toBe('result');
@@ -38,6 +39,7 @@ it.each([20, 450])('旧版不带牌局标识，%i 毫秒的连击不能越过下
   const { io, run } = fakeIO();
   const r = Room.create('61234', io);
   r.connect('p0', 'Ix');
+  r.d.picked = ['p0']; // 固定东位，不让抽座改变满贯牌序
   io.rnd = mulberry32(3175);
   r.handle('p0', { t: 'start' });
   io.rnd = mulberry32(647);
