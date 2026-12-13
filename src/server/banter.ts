@@ -3,6 +3,8 @@
 // 限流：每个电脑每局 2–3 句（表情也算一句），全桌两句之间至少隔 6–8 秒，语音不叠。
 // 不泄露牌情：「手气太差」这类是开局随机虚张声势，不看真实手牌；只对亮出来的东西（碰、杠、白板）起哄。
 
+import { MEMORY_FIRST } from '../engine/chat';
+
 /** 句子分类 → PHRASES 下标（见 src/engine/chat.ts） */
 export const LINES = {
   envy: [14, 8],              // 你的牌也太好了吧 / 你这牌打得太精了
@@ -45,7 +47,8 @@ export const GAP_MIN_MS = 6000, GAP_MAX_MS = 8000;
 /** 真人想多久开始催 */
 export const NAG_MIN_MS = 12000, NAG_MAX_MS = 14000;
 
-export type Utter = { seat: number; kind: 'say'; p: number } | { seat: number; kind: 'emote'; e: number; to: number };
+/** mem：上局记忆那一句（hand-memory.ts）。只有带 mem 的才能用 MEMORY_FIRST 以后的编号，别的来源（闲聊、大模型）一律挡掉 */
+export type Utter = { seat: number; kind: 'say'; p: number; mem?: true } | { seat: number; kind: 'emote'; e: number; to: number };
 
 /** 一局里的说话状态（不进存档：DO 重启后这局最多少说几句，无所谓） */
 export class Banter {
@@ -102,22 +105,31 @@ export class Banter {
 
   /** 放进队列：等到 at 以后、满足间隔再说；过了 until 还没说就算了 */
   enqueue(u: Utter, at: number, until: number, stack = false) {
+    if (u.kind === 'say' && (u.p >= MEMORY_FIRST) !== !!u.mem) return; // 记忆专用编号只给记忆句用，记忆句也只能用专用编号
     if (!stack && this.queue.some((q) => q.u.seat === u.seat)) return; // 打牌中一个人别排两句（结算页补话可以叠）
     if (this.left(u.seat) - this.queue.filter((q) => q.u.seat === u.seat).length <= 0) return;
     this.queue.push({ at, u, until });
     this.queue.sort((a, b) => a.at - b.at);
   }
 
-  /** 队首能说的那句（不移除过期以外的） */
-  next(now: number): Utter | null {
+  /** 队首能说的那句（不移除过期以外的）。hold 返回 true 的这一刻不能说（比如正在吃碰胡、局已结束），留在队里等下次 */
+  next(now: number, hold?: (u: Utter) => boolean): Utter | null {
     this.queue = this.queue.filter((q) => q.until >= now && this.left(q.u.seat) > 0);
-    if (!this.queue.length || !this.canSpeak(now) || this.queue[0].at > now) return null;
-    return this.queue.shift()!.u;
+    if (!this.queue.length || !this.canSpeak(now)) return null;
+    const i = this.queue.findIndex((q) => q.at <= now && !hold?.(q.u));
+    return i < 0 ? null : this.queue.splice(i, 1)[0].u;
   }
 
-  /** 下次该醒来看看队列的时间（没有就 Infinity） */
-  wakeAt(): number {
-    if (!this.queue.length) return Infinity;
-    return Math.max(this.queue[0].at, this.lastAt + this.gap);
+  /** 扔掉还没说的记忆句（局结束、作废、离桌换人时：不许结算后补发）；返回有没有扔掉 */
+  dropMem(): boolean {
+    const n = this.queue.length;
+    this.queue = this.queue.filter((q) => !(q.u.kind === 'say' && q.u.mem));
+    return this.queue.length < n;
+  }
+
+  /** 下次该醒来看看队列的时间（没有就 Infinity）。hold 住的不算：它们等牌局事件（afterAction）放开，不用定时器空转 */
+  wakeAt(hold?: (u: Utter) => boolean): number {
+    const q = hold ? this.queue.find((x) => !hold(x.u)) : this.queue[0];
+    return q ? Math.max(q.at, this.lastAt + this.gap) : Infinity;
   }
 }

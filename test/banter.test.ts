@@ -37,10 +37,11 @@ function fakeIO(seed = 1) {
   return { io, run, log, now: () => now };
 }
 
-const talk = (log: { to: string; at: number; m: any }[], to = 'p1') => log.filter((x) => x.to === to && (x.m.t === 'chat' || x.m.t === 'emote'));
+const talk = (log: { to: string; at: number; m: any }[], to = 'p1') => log.filter((x) => x.to === to && (x.m.t === 'chat' || x.m.t === 'emote' || x.m.t === 'memory'));
 
 describe('电脑主动说话', () => {
-  it('每个电脑每局说 2–3 句（快捷语或表情都算），连打 6 局', () => {
+  it('每个电脑每局说 2–3 句（快捷语、表情、复盘记忆气泡都算），连打 6 局', () => {
+    let sawMemory = false;
     for (const seed of [3, 7, 11]) {
       const f = fakeIO(seed);
       const r = Room.create(String(40000 + seed), f.io);
@@ -54,7 +55,13 @@ describe('电脑主动说话', () => {
         expect(r.d.stage).toBe('result');
         f.run(60_000); // 结算页把排队的话说完
         const said = [0, 0, 0, 0];
-        for (const x of talk(f.log.slice(from))) said[x.m.seat]++;
+        const handTalk = talk(f.log.slice(from));
+        for (const x of handTalk) said[x.m.seat]++;
+        const mem = handTalk.filter((x) => x.m.t === 'memory');
+        if (mem.length) sawMemory = true;
+        expect(mem.length, `seed ${seed} hand ${hand} memory`).toBeLessThanOrEqual(1); // 每局最多 1 条记忆气泡
+        const gaps = handTalk.map((x) => x.at);
+        for (let i = 1; i < gaps.length; i++) expect(gaps[i] - gaps[i - 1], `seed ${seed} hand ${hand} gap`).toBeGreaterThanOrEqual(GAP_MIN_MS); // 全桌间隔含记忆气泡
         for (const s of [1, 2, 3]) {
           expect(said[s], `seed ${seed} hand ${hand} seat ${s}`).toBeGreaterThanOrEqual(2);
           expect(said[s]).toBeLessThanOrEqual(3);
@@ -64,6 +71,7 @@ describe('电脑主动说话', () => {
         r.handle('p1', { t: 'auto' }); // 单人局不再自动托管，改成真的点「托管」（老大 12-12）
       }
     }
+    expect(sawMemory, '整个覆盖里至少出现过一次 memory').toBe(true);
   });
 
   it('全桌限流：电脑两句之间至少隔 6 秒，语音不叠', () => {

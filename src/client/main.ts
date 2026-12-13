@@ -2,7 +2,7 @@
 // 牌桌的 DOM 结构和 class 照设计会话的 design/mockup/table.js，样式直接用它的 table.css。
 import { homeSide } from './homeside';
 import { morphHTML } from './morph';
-import { EMOTES, PHRASES, QUICK_COUNT, VOICED_COUNT } from '../engine/chat';
+import { EMOTES, MEMORY_FIRST, PHRASES, QUICK_COUNT, VOICED_COUNT } from '../engine/chat';
 import { PERSONAS } from '../server/ai/catalog';
 import {
   code, detectLang, emoteLabel, errText, itemText, lang, modelLabel, personaLabel, phrase, seatName, setLang, t,
@@ -31,6 +31,7 @@ import { ring, type Side } from './river-core';
 /** 写实牌河用：牌桌宽高折成几张牌宽（layout() 里算，和 .board 的 --bw/--bh 一致） */
 let boardTr = { w: 15, h: 15 };
 import { claimTap, dropTile, initHand, longPressTile, noteDiscard, syncHand } from './handplay';
+import { reviewBack, reviewFail, reviewPick, reviewReset, reviewSend, reviewState, reviewToggle } from './hand-review';
 
 declare const ASSETS: string[]; // 构建时写进页面：assets/ 里实际有的可选图片
 
@@ -1564,6 +1565,14 @@ function rotateSheet(): string {
     <h2 id="rot-t">${esc(t('rotateTitle'))}</h2><p>${esc(t('rotateBody'))}</p>
     <button type="button" class="btn ghost" data-act="keepPortrait">${esc(t('rotateKeep'))}</button></div></div>`;
 }
+/** 关键一手：只在需要时把 sel 滚进结算 .st-body 的可视区（不动整页）；放不下就让上沿对齐 */
+function hrReveal(sel: string) {
+  const el = document.querySelector(sel), box = el?.closest<HTMLElement>('.st-body');
+  if (!el || !box) return;
+  const a = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (a.top < b.top) box.scrollTop -= b.top - a.top;
+  else if (a.bottom > b.bottom) box.scrollTop += Math.min(a.bottom - b.bottom, a.top - b.top);
+}
 let renderLater = false;
 function render() {
   // 拖牌中途不重画（重画会把手里那张牌换掉，iPad 上拖到一半就断了）
@@ -1697,6 +1706,7 @@ setInterval(tick, 500);
 // 桌外的动画节点不随 #app 重绘消失。离桌、换房和被移出都要清理。
 function clearTableEffects() {
   lastNextAt = -Infinity;
+  reviewReset(); // 换房、离桌、被移出：关键一手记录一并清掉
   clearTimeout(toastTimer);
   document.getElementById('toast')?.remove();
   clearTimeout(diceTimer);
@@ -1721,6 +1731,7 @@ function connect(room: string, watch: boolean) {
   S.avSent = '\u0000'; // 新连接：头像要重新报
   S.conn = new Conn(room, (): Record<string, string> => (watch ? { watch: '1' } : { pid, name: store('mj-name') || name }), onMsg, (st) => {
     S.status = st;
+    if (st !== 'open') reviewFail(); // 断线：发出去了没有不确定的那一手不记
     liveView = null;
     pendingWin = attemptedWin = '';
     if (st === 'open' && !S.watch) {
@@ -1787,6 +1798,7 @@ function onMsg(m: any) {
     const changedHand = !prev || handKey(prev) !== key;
     if (changedHand || prev.stage !== m.stage) closeQr();
     S.view = m;
+    reviewState(m, S.watch); // 关键一手复盘：服务器确认的出牌才记（hand-review-core.ts）
     if (prev?.stage === 'lobby' && m.stage !== 'lobby' && S.overlay === 'settings') S.overlay = '';
     // 局中开着设置或快捷语时也能自动胡，转入结算就让出比分与下一局按钮。
     if (prev?.stage === 'playing' && m.stage === 'result' && (S.overlay === 'settings' || S.overlay === 'chat')) S.overlay = '';
@@ -1857,8 +1869,17 @@ function onMsg(m: any) {
     }
   } else if (m.t === 'chat') {
     if (S.muted.has(m.seat)) return;
-    bubble(m.seat, phrase(m.p));
+    if (!Number.isInteger(m.p) || m.p >= MEMORY_FIRST) return; // 记忆句只走 memory 消息
+    const txt = phrase(m.p);
+    if (!txt) return;
+    bubble(m.seat, txt);
     playVoice(m.p, m.seat);
+  } else if (m.t === 'memory') {
+    // 上局记忆：无声，只出气泡
+    if (S.muted.has(m.seat)) return;
+    if (!Number.isInteger(m.p) || m.p < MEMORY_FIRST) return;
+    const txt = phrase(m.p);
+    if (txt) bubble(m.seat, txt);
   } else if (m.t === 'emote') {
     if (S.muted.has(m.seat)) return;
     throwEmote(m.seat, m.to, m.e);
@@ -1883,6 +1904,7 @@ function onMsg(m: any) {
     if (m.msg === 'nameSame') S.overlay = ''; else S.renErr = renErrText(m.msg);
     render();
   } else if (m.t === 'err') {
+    reviewFail(); // 这一手被服务器拒了：不记
     if (pendingWin) { pendingWin = ''; render(); }
     // 打牌被拒（比如刚好超时）：手里先藏起来的那张放回来
     document.querySelectorAll('.hand .t.going').forEach((x) => x.classList.remove('going'));
@@ -1930,9 +1952,10 @@ async function copy(text: string) {
 }
 const link = (watch: boolean) => `${location.origin}/?room=${S.view.code}${watch ? '&watch=1' : ''}&lang=${lang}`;
 
-function discard(id: number) {
+function discard(id: number, queued = false) {
   // 断线发不出去：牌留在手里、照样能点，只提示在重连（dir3 07）
   if (!send({ t: 'act', a: { type: 'discard', tile: id } })) return;
+  reviewSend(S.view, S.watch, id, queued); // 预打（queued）不记；其余等服务器确认才记
   noteDiscard();
   S.sel = -1;
   // 手里那张立刻收起来，不等服务器回话（不重画整页，免得一抖）
@@ -2145,6 +2168,9 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     applyFinish();
     selectSwatch(el);
   },
+  hrToggle() { reviewToggle(); render(); hrReveal('.hr.open'); },
+  hrPick(el) { reviewPick(Number(el.dataset.v)); render(); hrReveal('.hr-cmp'); },
+  hrBack() { reviewBack(); render(); (document.querySelector('.hr-t.played') as HTMLElement | null)?.focus({ preventScroll: true }); },
   hideHint() { store('mj-hint-off', '1'); $('.scene > .hint')?.remove(); },
   hideFit() { dismissFit(); $('.fit-hint')?.remove(); },
   unauto() { send({ t: 'unauto' }); },
@@ -2513,7 +2539,7 @@ addEventListener('online', () => S.conn?.kick());
 
 // ---------- 启动 ----------
 initHand({
-  discard(id) { const el = $(`.hand .t[data-id="${id}"]`); if (el) noteFly(el.getBoundingClientRect()); discard(id); },
+  discard(id) { const el = $(`.hand .t[data-id="${id}"]`); if (el) noteFly(el.getBoundingClientRect()); discard(id, true); }, // 预打：提前设好的，不算当刻的选择
   chi(pair) { S.chiOpen = false; send({ t: 'act', a: { type: 'chi', tiles: pair } }); },
   toast,
 });

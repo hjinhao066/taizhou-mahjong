@@ -2,8 +2,9 @@
 // 和运行环境无关，DO 和测试都用它。
 import { DEFAULT_RULES, DEFAULT_TIMING, PACES, VARIANTS, rulesFor, type Pace, type RuleConfig, type TimingConfig, type Variant } from '../engine/config';
 import { decide } from '../engine/ai';
-import { CHAT_COOLDOWN_MS, EMOTES, PHRASES, QUICK_COUNT } from '../engine/chat';
-import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat } from './banter';
+import { CHAT_COOLDOWN_MS, EMOTES, MEMORY_FIRST, PHRASES, QUICK_COUNT } from '../engine/chat';
+import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat, type Utter } from './banter';
+import { MEM_DELAY_MS, MEM_HOLD_MS, memorySeed, plan as planMemory, sameTable, snapshot, type Prev } from './hand-memory';
 import { GREEN, RED, mulberry32 } from '../engine/tiles';
 import { act, canHuWith, isTenpai, legal, newGame, waitingOn, type Action, type Game } from '../engine/game';
 import { beginStreak, settleStreak, streakOfSeat, streakRecord, streakView } from '../engine/streak';
@@ -205,7 +206,10 @@ export class Room {
       seat.online = true;
       this.thaw();
       if (this.d.stage === 'result' && this.d.offReady?.includes(s)) { this.d.ready[s] = false; this.d.offReady = this.d.offReady.filter((x) => x !== s); }
-      if (acct !== undefined) { seat.uid = acct?.uid; seat.akey = acct?.key; }
+      if (acct !== undefined) {
+        if (seat.uid !== acct?.uid) this.forgetHand(); // 同一个 pid 换了账号（或登录、退出）：不是原来那个人了
+        seat.uid = acct?.uid; seat.akey = acct?.key;
+      }
       // 托管不因为重连就取消（开个新标签页不该偷偷收回托管）；要自己打点「我自己打」
       if (name) seat.name = name;
       // 掉线时倒计时被缩成 1.5 秒；连回来了，把原来剩的时间还给你（不是重新给满：开新标签页不能续时）
@@ -402,6 +406,7 @@ export class Room {
         if (entry.paid && !this.d.aiUnlocked) return 'needPass';
         if (!entry.ready) return 'noKey';
         if (!(PERSONAS as readonly string[]).includes(m.persona)) return 'noPersona';
+        if (t.ai?.persona !== m.persona || t.ai?.model !== m.model) this.forgetHand(); // 换了电脑的性格：不是上局那个人了（换回来也不算）
         t.ai = { model: m.model, persona: m.persona };
         this.touch(true);
         return null;
@@ -489,6 +494,7 @@ export class Room {
         return null;
       }
       case 'leave': {
+        this.forgetHand(); // 明确离桌：就算马上同一个 pid 回来、局中只是挂机，也不再认他是上局那位
         if (this.swapReq && (this.swapReq.from === s || this.swapReq.to === s)) this.dropSwap();
         if (this.d.stage === 'lobby') this.setSeat(s, null);
         else if (this.d.stage === 'result') this.replaceWithBot(s);
@@ -548,6 +554,23 @@ export class Room {
   private banter!: Banter;
   private chatTimer: unknown = null;
   private banterN = -1;
+  /** 上一局的公开结果快照（只在内存，不存盘：DO 重启后没有，不会补发）。见 hand-memory.ts */
+  private prevHand: Prev | null = null;
+  /** 连着几次有话可接却没说（错过就下次必说）。属于现在这位真人，换人就清零 */
+  private memQuiet = 0;
+  /** 这一局打到一半有人离桌、换座、换账号：这局结束不留记忆（下一局开局时清掉） */
+  private memBroken = false;
+  /** 桌上的人或电脑变了（离桌、换座、换账号、换电脑和性格）：上局的事不再是这些人的事，当场忘掉，
+   *  含还没说出口的那句。短线重连同一个人不算，不走这里 */
+  private forgetHand() {
+    this.prevHand = null;
+    this.memQuiet = 0;
+    this.memBroken = true;
+    if (this.banter.dropMem()) this.pumpChat(); // 重排队列醒来的时间，不留给空队列的闹钟
+  }
+  /** 记忆句只在牌局进行、没人在吃碰杠胡回应的当口说（不盖出牌和胡牌的动静）；别的时候留在队里等，局一结束就作废。
+   *  不用轮询：每次出牌和回应都会走 afterAction → pumpChat，到点自然放开 */
+  private holdMem = (x: Utter) => x.kind === 'say' && !!x.mem && !(this.d.stage === 'playing' && this.d.game?.phase === 'play');
   private nagKey = '';
   private nagAt = Infinity;
   private persona(s: number) { return this.d.seats[s]?.ai?.persona; }
@@ -642,15 +665,15 @@ export class Room {
         if (b >= 0) this.banter.enqueue({ seat: b, kind: 'say', p: this.banter.pick(b, this.persona(b), 'hurry') }, now, now + 6000);
       }
     }
-    let u = this.banter.next(now);
+    let u = this.banter.next(now, this.holdMem);
     // 排队时那家电脑已经被真人顶掉了：这句作废（不能让真人「说」电脑的话）
-    while (u && !this.d.seats[u.seat]?.bot) u = this.banter.next(now);
+    while (u && !this.d.seats[u.seat]?.bot) u = this.banter.next(now, this.holdMem);
     if (u) {
-      if (u.kind === 'say') this.chat(u.seat, { t: 'chat', seat: u.seat, p: u.p }, true);
+      if (u.kind === 'say') this.chat(u.seat, { t: u.p >= MEMORY_FIRST ? 'memory' : 'chat', seat: u.seat, p: u.p }, true); // 记忆句走专用消息，旧客户端会忽略
       else this.chat(u.seat, { t: 'emote', seat: u.seat, e: u.e, to: u.to }, true);
       this.banter.spoke(now, u.seat);
     }
-    const at = Math.min(this.banter.wakeAt(), this.nagAt);
+    const at = Math.min(this.banter.wakeAt(this.holdMem), this.nagAt);
     if (at < Infinity) this.chatTimer = this.io.setTimer(Math.max(50, at - now), () => { this.chatTimer = null; this.pumpChat(); });
   }
   /** 轮到真人（在线、没托管）就记下开始时间，12–14 秒还没动就催 */
@@ -668,6 +691,7 @@ export class Room {
   private setSeat(s: number, seat: Seat | null) {
     this.d.seats[s] = seat;
     this.d.seatVersion = (this.d.seatVersion ?? 0) + 1;
+    this.forgetHand();
   }
 
   private makeBot(i: number, score: number): Seat {
@@ -701,7 +725,23 @@ export class Room {
     this.schedule();
   }
 
+  /** 上局记忆：只有「这一局是紧接着上一局、同一桌同一批人」才可能说一句；每局最多排一句，开局后 10 秒才说 */
+  private queueMemory(prev: Prev | null) {
+    if (!prev || !sameTable(prev, { seats: this.d.seats, handNo: this.d.handNo - 1, dealer: this.d.dealer })) return;
+    const rnd = mulberry32(memorySeed(this.d.code ?? '', this.d.handNo));
+    const m = planMemory(prev, (s) => this.banter.left(s), rnd, this.memQuiet);
+    if (m === null) return;
+    if (m === 'quiet') { this.memQuiet++; return; }
+    this.memQuiet = 0;
+    const now = this.io.now();
+    this.banter.enqueue({ seat: m.seat, kind: 'say', p: m.p, mem: true }, now + MEM_DELAY_MS, now + MEM_HOLD_MS);
+  }
+
   private startHand(aborted: boolean) {
+    // 取出上局快照并立刻清掉：只用这一次（重连、重建、作废重发都不会再用）
+    const prev = aborted ? null : this.prevHand;
+    this.prevHand = null;
+    this.memBroken = false; // 新的一局重新算有没有人中途离桌换人
     this.d.pauseSeq = -1;
     this.d.idleFrom = undefined; // 上一局留下的干等计时不带进新一局（复审 20-1）
     this.dropSwap(); // 换座请求不带进牌局（复审 20-5）
@@ -720,6 +760,7 @@ export class Room {
     this.thinking.clear();
     this.banter.newHand(this.d.seats.map((x) => (x?.bot ? x.ai?.persona ?? '' : null)));
     this.banterN = -1; this.nagKey = ''; this.nagAt = Infinity;
+    this.queueMemory(prev);
     // 起手满贯也走统一的结算和广播路径。finishHand 已存档，避免重复写入。
     if (this.d.game.phase !== 'over') this.persist();
     this.afterAction();
@@ -729,6 +770,9 @@ export class Room {
     const g = this.d.game!;
     const r = g.result!;
     settleStreak(this.d, g);
+    // 上局记忆：趁座位还是打牌时的样子（排队入座、换座之前）拍公开结果快照；中途有人离桌换人的这局不记；没说出口的记忆句不许在结算页补发
+    this.prevHand = this.memBroken ? null : snapshot(this.d, r);
+    this.banter.dropMem();
     this.d.idleFrom = undefined; // 结算页停多久都不算干等（复审 20-1）
     r.money.forEach((m, i) => { this.d.seats[i]!.score += m; });
     const cost = (this.d.usage ?? []).reduce((a, u) => a + (u?.cost ?? 0), 0);
@@ -863,6 +907,7 @@ export class Room {
     d.pauseSeq = -1;
     if (this.chatTimer !== null) { this.io.clearTimer(this.chatTimer); this.chatTimer = null; }
     this.banter.queue.length = 0;
+    this.forgetHand(); // 作废的一局不留记忆
     d.ready = [false, false, false, false];
     d.played = undefined;
     for (const x of d.seats) if (x) { x.auto = false; x.timeouts = 0; }
@@ -1054,6 +1099,7 @@ export class Room {
     const d = this.d;
     [d.seats[a], d.seats[b]] = [d.seats[b], d.seats[a]];
     d.seatVersion = (d.seatVersion ?? 0) + 1;
+    this.forgetHand(); // 换座（换回原位也算）：座位和说话的人对不上了
     [d.ready[a], d.ready[b]] = [d.ready[b], d.ready[a]];
     if (d.usage) [d.usage[a], d.usage[b]] = [d.usage[b], d.usage[a]];
     const m = (i: number) => (i === a ? b : i === b ? a : i);

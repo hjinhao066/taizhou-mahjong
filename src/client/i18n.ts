@@ -1,5 +1,5 @@
 // 界面文字只从这里出（WA9）：中英两份，键一一对应；测试会检查两边键一样、英文里没有汉字。
-import { EMOTES, PHRASES, PHRASES_EN } from '../engine/chat';
+import { EMOTES, MEMORY_FIRST, PHRASES, PHRASES_EN, memoryPhrase } from '../engine/chat';
 
 export type Lang = 'zh' | 'en';
 
@@ -218,6 +218,11 @@ const zh = {
   tenpai: '听牌', tenpaiTip: '已经听牌：再来一张就能胡',
   fitHint: '竖过来再横回去，就能全屏',
   tingWait: '听', tingAfter: '打{tile}听', tingLeft: '{tile}剩 {n} 张', twAria: '，打了能听牌',
+  // 结算页「关键一手」复盘（src/client/hand-review.ts）；「未见」包括其他三家手牌和牌墙，不是牌墙余牌
+  hrTitle: '关键一手 · 换一张打呢？', hrLead: '点一张牌，看看换打后能听什么', hrHandAria: '当时的手牌',
+  hrPlayed: '实打', hrTry: '换成', hrBack: '回到实打', hrNoWait: '打{tile}后不听牌', hrLeft: '{tile}未见 {n} 张', hrTotal: '共未见 {n} 张', hrUnseen: '未见',
+  hrTileAria: '对比改打{tile}', hrPlayedAria: '{tile}，当时实际打出', hrOff: '当时不能打',
+  hrNote: '未见包括其他三家的手牌和牌墙。',
   rotateTitle: '请把手机横过来', rotateBody: '这个游戏横屏玩，牌更大、看得更清楚。', rotateKeep: '先竖着看',
   diceFlash: '{wind}家 {name} 坐庄，开牌',
   avatarPick: '换头像', avatarAuto: '自动', avatarMine: '我上传的', avatarN: '头像 {n}', avatarUpload: '上传自己的照片', avatarUploading: '上传中…', avatarLoginToUpload: '登录后可以上传自己的照片', avatarSaved: '头像换好了', err_badAvatar: '这张图用不了，换一张照片试试', err_badPhoto: '读不了这个文件，请选一张照片', err_avatarLimit: '今天换照片次数用完了，明天再换',
@@ -435,6 +440,10 @@ const en: Record<Key, string> = {
   tenpai: 'Ready', tenpaiTip: 'Ready: one tile away from winning',
   fitHint: 'Turn to portrait and back for full screen',
   tingWait: 'Waits', tingAfter: 'Drop {tile} → waits', tingLeft: '{tile}, {n} left', twAria: ', leaves you ready',
+  hrTitle: 'Key discard · What if?', hrLead: 'Tap a tile to try that discard.', hrHandAria: 'Your hand then',
+  hrPlayed: 'Played', hrTry: 'Instead', hrBack: 'Back to played', hrNoWait: 'Dropping {tile} leaves no wait', hrLeft: '{tile}, {n} unseen', hrTotal: '{n} unseen in all', hrUnseen: 'unseen',
+  hrTileAria: 'Compare dropping {tile}', hrPlayedAria: '{tile}, the tile you played', hrOff: 'Could not be discarded then',
+  hrNote: 'Unseen includes tiles in other hands and the wall.',
   rotateTitle: 'Turn your phone sideways', rotateBody: 'This game plays in landscape: bigger tiles, easier to read.', rotateKeep: 'Stay in portrait',
   diceFlash: '{wind} {name} deals',
   avatarPick: 'Change avatar', avatarAuto: 'Auto', avatarMine: 'My photo', avatarN: 'Avatar {n}', avatarUpload: 'Upload a photo', avatarUploading: 'Uploading…', avatarLoginToUpload: 'Log in to upload your own photo', avatarSaved: 'Avatar updated', err_badAvatar: "That image can't be used. Try another photo.", err_badPhoto: "Can't read that file. Please pick a photo.", err_avatarLimit: 'No more photo changes today. Try tomorrow.',
@@ -521,7 +530,7 @@ export function modelLabel(id: string, label: string): string {
   return label.replace('（OpenRouter）', ' (OpenRouter)').replace(/[（]/g, ' (').replace(/[）]/g, ')');
 }
 
-export function phrase(i: number): string { return (lang === 'zh' ? PHRASES : PHRASES_EN)[i] ?? ''; }
+export function phrase(i: number): string { return i >= MEMORY_FIRST ? memoryPhrase(i, lang !== 'zh') : (lang === 'zh' ? PHRASES : PHRASES_EN)[i] ?? ''; }
 export function emoteLabel(i: number): string { const e = EMOTES[i]; return e ? (lang === 'zh' ? e.label : e.en) : ''; }
 
 // ---------- 算分项 ----------

@@ -59,6 +59,44 @@ export const PHRASES_EN = [
   "How did you pull that one?",
   "Winner buys us all a midnight snack!",
 ] as const;
+
+/** 牌友记忆句（src/server/hand-memory.ts）：同桌接着打的下一局，电脑偶尔接一句「上把」。
+ *  独立于 PHRASES：没有配音（VOICED_COUNT 不变），不进快捷语、闲聊和大模型。编号 = MEMORY_FIRST + 在 MEMORY_LINES 里的位置，
+ *  这张表是编号和句子唯一的定义处；只能往后追加，不能改顺序。旧客户端认不得的编号 phrase() 返回空串。
+ *  ctx：h = 真人（「你」），b = 说话的电脑（「我」）；persona 空 = 所有性格都能说，否则只有这个性格说 */
+export type MemCtx = 'hZimo' | 'hWinOnMe' | 'hWon' | 'bZimo' | 'bWinOnH' | 'bWon' | 'draw' | 'hStreak' | 'bStreak';
+export interface MemoryLine { ctx: MemCtx; persona?: string; zh: string; en: string }
+export const MEMORY_LINES: readonly MemoryLine[] = [
+  { ctx: 'hZimo', zh: '上把你自摸，这把我可盯着你呢', en: 'Self-draw last hand? I\'m watching you.' },
+  { ctx: 'hWinOnMe', zh: '上把是我放的炮，这把我得小心了', en: 'I fed you last hand. Playing safer now.' },
+  { ctx: 'hWon', zh: '上把你胡了，这把轮到我了', en: 'You won last hand. My turn now.' },
+  { ctx: 'bZimo', zh: '上把我自摸了，这把再来一个', en: 'That self-draw was mine. Encore!' },
+  { ctx: 'bWinOnH', zh: '你上把那张牌，正好让我胡了！', en: 'Your last discard was my winner!' },
+  { ctx: 'bWon', zh: '上把是我胡的，这把接着来', en: 'I won last hand. Let\'s keep going.' },
+  { ctx: 'draw', zh: '上把流局了，这把总得分个胜负吧', en: 'Last hand was a draw. Let\'s settle it.' },
+  { ctx: 'hStreak', zh: '你连庄了，这把得拦住你', en: 'You\'re on a dealer streak. Time to stop you.' },
+  { ctx: 'bStreak', zh: '上把我胡了，这庄我接着坐', en: 'I won, so I\'m still dealer.' },
+  { ctx: 'draw', persona: '话痨阿姨', zh: '上把流局，白忙活一场，这把咱们边聊边打！', en: 'A draw, what a waste! Let\'s chat and play.' },
+  { ctx: 'hZimo', persona: '话痨阿姨', zh: '哎呀，上把你自摸，我看得眼都直了！', en: 'Your self-draw left me speechless!' },
+  { ctx: 'bWinOnH', persona: '激进赌徒', zh: '你那张牌送我胡了，这把我还敢追！', en: 'Your tile won it for me. Still chasing!' },
+  { ctx: 'bStreak', persona: '激进赌徒', zh: '我连庄了，这把继续冲！', en: 'Still dealer. Charging ahead!' },
+  { ctx: 'hWinOnMe', persona: '稳健老手', zh: '上把我放了炮，这把我稳着点打', en: 'I fed you last hand. Playing it steady now.' },
+  { ctx: 'bZimo', persona: '稳健老手', zh: '上把自摸是稳扎稳打的结果，这把照旧', en: 'Steady play got me that self-draw. Same again.' },
+  { ctx: 'hStreak', persona: '冷面高手', zh: '你连庄了，这把不会让你得手', en: 'Dealer again? Not this time.' },
+  { ctx: 'bWon', persona: '冷面高手', zh: '上把我胡了，这把照旧', en: 'I won last hand. Same again.' },
+];
+/** 记忆句从这个编号开始（= 旧句子数）；之前的编号才允许快捷语、电脑闲聊、大模型使用 */
+export const MEMORY_FIRST = PHRASES.length;
+/** 某场景（和性格）的记忆句编号；没有返回 -1。persona 空 = 通用句 */
+export const memoryNo = (ctx: MemCtx, persona?: string): number => {
+  const i = MEMORY_LINES.findIndex((l) => l.ctx === ctx && l.persona === (persona || undefined));
+  return i < 0 ? -1 : MEMORY_FIRST + i;
+};
+/** 记忆句的文字；不是记忆句编号返回空串 */
+export const memoryPhrase = (i: number, en: boolean): string => {
+  const l = Number.isInteger(i) ? MEMORY_LINES[i - MEMORY_FIRST] : undefined;
+  return l ? (en ? l.en : l.zh) : '';
+};
 /** 电脑玩家固定场景用的句子编号 */
 /** 电脑胡了说「不好意思，又要胡了」；被碰了说「你这牌打得太精了」 */
 export const SAY_WIN = 1, SAY_PUNGED = 8;

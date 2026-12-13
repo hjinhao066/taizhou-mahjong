@@ -3,6 +3,7 @@
 import { DEFAULT_RULES } from '../engine/config';
 import { num, xferMath } from '../engine/explain';
 import { itemText, lang, seatName, t, tileName, windShort, windWord, type Item, type Key } from './i18n';
+import { reviewSection } from './hand-review';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const kindOf = (id: number) => id >> 2;
@@ -268,6 +269,6 @@ export function settleSheet(): string {
     ${ready ? `<span class="muted wait">${esc(waiting.length ? t('waitFor', { names: waiting.map(nameOfSeat).join(lang === 'zh' ? '、' : ', ') }) : t('ready'))}</span>` : `<button type="button" class="btn primary" data-act="next">${esc(t('next'))}</button>`}`;
   return `<div class="veil"><section class="sheet settle" role="dialog" aria-label="${esc(t('settleTitle'))}">
     <div class="sh-head">${head}${big}</div>
-    <div class="st-body" data-keep-scroll="settle:${esc(key)}"><div class="st-grid${top ? '' : ' draw'}">${top}<div class="sh-pay">${table}</div>${xfer}${C.aiPanel()}</div></div>
+    <div class="st-body" data-keep-scroll="settle:${esc(key)}">${reviewSection(v, !!S.watch, C)}<div class="st-grid${top ? '' : ' draw'}">${top}<div class="sh-pay">${table}</div>${xfer}${C.aiPanel()}</div></div>
     <div class="sh-foot"><span class="foot-l">${S.watch ? C.ib('exit', t('leaveWatch'), 'leave') : C.ib('exit', t('leave'), 'leave')}${C.langBtn()}${C.footExtra ? C.footExtra() : ''}</span>${foot}</div></section></div>`;
 }
