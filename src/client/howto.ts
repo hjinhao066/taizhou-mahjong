@@ -8,12 +8,12 @@ const TEXT = {
   zh: {
     title: '第一次玩？3 分钟学会台州麻将',
     steps: ['摸一张、打一张，凑齐 5 组加 1 对就胡', '上家打的牌能吃，谁打的都能碰、杠', '「得」是赖子，能顶替任何牌；白板是花，自动补牌', '牌点按胡数算，每有 1 番翻一倍；没胡的人之间也互算'],
-    tut: '开始教程', rules: '看完整规则', sub13: '13 张版：白板当本局得原来那张牌用',
+    tut: '开始教程', rules: '看完整规则', sub13: '13 张版：白板不当花，有得时当本局得原来那张牌用',
   },
   en: {
     title: 'New here? Learn Taizhou Mahjong in 3 minutes',
     steps: ['Draw one, discard one. 5 sets + 1 pair wins', 'Chow from the player before you; Pung or Kong from anyone', 'The Wild stands in for any tile; White Dragons are flowers', 'Points start from Hu and double once per Fan; non-winners settle too'],
-    tut: 'Start tutorial', rules: 'Full rules', sub13: "13-tile mode: White plays as the wild's original tile",
+    tut: 'Start tutorial', rules: 'Full rules', sub13: "13-tile mode: White is not a flower; with Wilds it plays as the Wild's original tile",
   },
 };
 

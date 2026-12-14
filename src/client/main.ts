@@ -1272,6 +1272,8 @@ function throwEmote(from: number, to: number, i: number) {
   el.style.width = el.style.height = `${Math.round(s * 1.1)}px`;
   el.animate(frames, { duration: reduce ? 1 : 700, easing: 'cubic-bezier(.3,.1,.6,1)', fill: 'forwards' }).onfinish = () => {
     // 命中：各道具自己的动画 + 音效（giftfx.ts / giftsound.ts），结束后连飞过来的图一起删掉
+    // 飞行中离桌（clearTableEffects 已把图摘掉）：动画照样跑完，这里不能再把命中层和音效加到首页上（找虫 12-13）
+    if (!el.isConnected) return;
     giftHit(id, el, { x: t.x, y: t.y, s, dy: ady, av: ta, to }, reduce);
     giftSound(id);
   };
@@ -1408,7 +1410,8 @@ function avoidControls(h: HTMLElement, sc: DOMRect) {
     const hr = h.getBoundingClientRect();
     const hit = els.filter((r) => r.left < hr.right - 1 && hr.left < r.right - 1 && r.top < hr.bottom - 1 && hr.top < r.bottom - 1);
     if (!hit.length) return;
-    h.style.bottom = Math.max(8, sc.bottom - Math.min(...hit.map((r) => r.top)) + 6) + 'px';
+    // 往上让，但不超过牌桌顶（找虫 12-13：最多挪 4 次，没有上限会被顶出屏）
+    h.style.bottom = Math.min(Math.max(8, sc.bottom - Math.min(...hit.map((r) => r.top)) + 6), Math.max(8, sc.height - hr.height - 8)) + 'px';
   }
 }
 /** 宽条压到自己牌河就从后往前收，收掉的算进「+N」，最少留一种（找虫 12-13：等 9 种的条盖住 12 张牌河里的 9 张） */
@@ -2568,7 +2571,7 @@ document.title = t('title');
   else {
     // 斗地主页面点「登录」过来的：直接打开登录框
     if (q.get('acct') === '1') { S.overlay = 'acct'; S.acctTab = 'login'; history.replaceState(null, '', '/'); }
-    else { const rl = rulesLink(location.search, location.hash); if (rl) { S.overlay = 'rules'; if (rl === 'score') wantRule('score'); } } // 规则深链接 /?rules=score、#rules-score
+    else { const rl = rulesLink(location.search, location.hash); if (rl) { S.overlay = 'rules'; if (rl === 'score') wantRule('score'); history.replaceState(null, '', location.pathname + (S.urlLang ? '?lang=' + S.urlLang : '')); } } // 规则深链接 /?rules=score、#rules-score；打开一次就从地址里拿掉，刷新不再弹（找虫 12-13）
     render();
     // 游客首次打开时 me 接口通常返回空账号，首屏无需再重绘一次。
     void refreshMe().then(() => { if (S.screen === 'home' && S.user) render(); });

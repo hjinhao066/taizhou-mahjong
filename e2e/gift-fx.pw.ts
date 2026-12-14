@@ -128,3 +128,17 @@ test('截图：每个道具命中动画的中间帧（GIFT_SHOTS）', async ({ p
     await page.locator('.gfx').waitFor({ state: 'detached', timeout: 5000 });
   }
 });
+
+test('飞行中离桌：命中层和音效不跟到首页（找虫 12-13）', async ({ page }) => {
+  await roomWithBots(page);
+  await ready(page);
+  const me = await page.evaluate(() => (window as any).__mj.view.me as number);
+  await page.evaluate(() => { (window as any).__gfxSeen = 0; new MutationObserver(() => { if (document.querySelector('.gfx')) (window as any).__gfxSeen++; }).observe(document.body, { childList: true }); });
+  await page.evaluate(({ from, to }) => (window as any).__mjEmote(from, to, 5), { from: (me + 1) % 4, to: me });
+  page.once('dialog', (d) => d.accept());
+  await page.locator('.top [data-act="leave"]').click();
+  await expect(page.locator('.home')).toBeVisible();
+  await page.waitForTimeout(1200); // 飞行 0.7 秒；没拦住的话这时命中层已经加到首页上
+  expect(await page.evaluate(() => (window as any).__gfxSeen)).toBe(0);
+  await expect(page.locator('.gfx, .fly')).toHaveCount(0);
+});

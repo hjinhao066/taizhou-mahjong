@@ -34,9 +34,9 @@ describe('13 张版白板说明', () => {
   });
 
   it('首页卡片：开了以后第 3 条后面补一句（中英），关着没有；英文没有汉字', () => {
-    expect(strip(howtoCard('zh', true))).toContain('13 张版：白板当本局得原来那张牌用');
+    expect(strip(howtoCard('zh', true))).toContain('13 张版：白板不当花，有得时当本局得原来那张牌用');
     const en = strip(howtoCard('en', true));
-    expect(en).toContain("13-tile mode: White plays as the wild&#39;s original tile");
+    expect(en).toContain("13-tile mode: White is not a flower; with Wilds it plays as the Wild&#39;s original tile");
     expect(en).not.toMatch(CJK);
     expect(howtoCard('zh', false)).not.toContain('howto-note');
   });
