@@ -1062,7 +1062,13 @@ function autoBtn(): string {
 /** 选座换座按钮（局与局之间，老大 12-12）：空位「坐这里」，电脑「换到这」直接换，真人「换座」要对方同意 */
 function sitBtn(s: number): string {
   const v = S.view;
-  if (!v || v.stage === 'playing' || S.watch || v.me < 0 || s === v.me) return '';
+  if (!v || v.stage === 'playing' || S.watch || v.me < 0) return '';
+  if (s === v.me) {
+    // 单人房第一局开局前：自己的座位「留在这」，点了算选定、开局不随机；选定后换成小标记（规则会话 12-14）
+    if (v.seatPick === 'set') return `<i class="tag">${esc(t('seatSet'))}</i>`;
+    if (v.seatPick !== 'open') return '';
+    return `<button type="button" class="btn ghost sm sit" data-act="sit" data-seat="${s}" data-version="${v.seatVersion}" data-key="sit-${v.seatVersion}-${s}">${esc(t('stayHere'))}</button>`;
+  }
   const x = v.seats[s];
   const q = v.swapReq;
   if (x && !x.bot) {

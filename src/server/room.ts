@@ -369,7 +369,7 @@ export class Room {
         const to = m.seat;
         if (!Number.isInteger(to) || to < 0 || to > 3) return null;
         // 点自己的座位：想留在这儿（单人房就不随机了）。选座只在真选成以后才记（规则会话 12-14）
-        if (to === s) { this.markPicked(pid); this.persist(); return null; }
+        if (to === s) { this.markPicked(pid); this.persist(); this.broadcast(); return null; }
         const t = this.d.seats[to];
         if (!t || t.bot) { this.swapSeats(s, to); this.markPicked(pid); this.touch(true); return null; }
         if (!seat.online || !t.online) return 'swapOffline';
@@ -1123,6 +1123,15 @@ export class Room {
     const p = (this.d.picked ??= []);
     if (!p.includes(pid)) p.push(pid);
   }
+  /** 单人房第一局开局前，自己的座位还会不会被随机：'open' 会（前端显示「留在这」），'set' 已定（显示「已选定」）；
+   *  别的情况（多人房、打过局、观战）不发，前端不显示（规则会话 12-14） */
+  private seatPickView(me: number, watcher: boolean): 'open' | 'set' | undefined {
+    const d = this.d;
+    if (watcher || me < 0 || d.stage !== 'lobby' || d.handNo !== 0 || d.history.length) return undefined;
+    const x = d.seats[me];
+    if (!x || x.bot || d.seats.filter((y) => y && !y.bot).length !== 1) return undefined;
+    return d.picked?.includes(x.pid) ? 'set' : 'open';
+  }
   /** 单人房第一局开局前：唯一的真人随机坐到东南西北之一（io.rnd 线上是 crypto 随机数）。
    *  他自己选过座、房间里有 2 个及以上真人、已经打过局的，都不动。庄家仍是东位（d.dealer 不变） */
   private randomSoloSeat() {
@@ -1245,6 +1254,7 @@ export class Room {
       // 单人局干等：离作废还剩多少（前端剩 1 分钟时提醒一次）
       // 换座请求：发起方、被问的人、还剩多少秒
       seatVersion: d.stage === 'playing' || watcher ? undefined : d.seatVersion ?? 0,
+      seatPick: this.seatPickView(me, watcher),
       swapReq: this.swapReq ? { id: this.swapReq.id, from: this.swapReq.from, to: this.swapReq.to, left: Math.max(0, this.swapReq.at + SWAP_MS - this.io.now()) } : null,
       voidLeft: d.stage === 'playing' && d.idleFrom !== undefined ? Math.max(0, d.idleFrom + this.timing.voidMs - this.io.now()) : 0,
       played: d.stage === 'result' && d.played ? d.played.map((x, i) => x && { name: x.name, bot: x.bot, moved: x.pid !== d.seats[i]?.pid, currentSeat: this.seatOf(x.pid) }) : undefined, // moved：这个座位换人了（改名不算，复审 2）
