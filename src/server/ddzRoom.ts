@@ -22,7 +22,7 @@ export interface DdzRoomData {
   game: DdzGame | null;
   ready: boolean[];
   history: DdzHand[];
-  /** 自己点「坐这里」选过座的真人：单人房开局不随机他的座位（老大 12-13） */
+  /** 座位已定的真人：自己点「坐这里」选过座、或单人房随机过一次；单人房开局不再随机他的座位（老大 12-13，规则会话 12-14） */
   picked?: string[];
   lastActive: number;
   pauseSeq?: number;
@@ -365,6 +365,8 @@ export class DdzRoom {
     if (d.picked?.includes(d.seats[s]!.pid)) return;
     const to = Math.min(this.n - 1, Math.floor(this.io.rnd() * this.n));
     if (to !== s) this.swapSeats(s, to);
+    // 随机过一次就定下来：第一局作废重开（handNo 退回 0）时不再重新随机（规则会话 12-14，照麻将 -58）
+    (d.picked ??= []).push(d.seats[to]!.pid);
   }
   private swapSeats(a: number, b: number) {
     const d = this.d;
