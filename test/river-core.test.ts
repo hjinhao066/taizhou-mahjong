@@ -40,6 +40,37 @@ describe('写实牌河 ring()', () => {
     expect(ring(ids(14), '20001:3:0', 'bottom', BOARDS.big)).not.toEqual(a);
   });
 
+  // 12-13 找虫 P2：缩放一变整圈重排（会滑动）。一局里每家缩放只降不升、要缩一次留出 5 张余量 → 打到 22 张最多重排 2 次（改前 16 张以后每一两张一次，最多 5 次）
+  it('牌越打越多：整圈重排（缩放变了）打到 22 张最多 2 次；缩放没变时前面的牌一张不动', () => {
+    let s = 7;
+    const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+    for (const [orient, board] of Object.entries(BOARDS)) for (const side of SIDES) for (let t = 0; t < 3; t++) {
+      const deal = Array.from({ length: 136 }, (_, i) => i).sort(() => r() - 0.5);
+      const seed = `grow-${orient}:${t}:${side}`;
+      let prev = ring([], seed, side, board), changes = 0;
+      for (let n = 1; n <= 22; n++) {
+        const p = ring(deal.slice(0, n), seed, side, board);
+        if (p.k !== prev.k) changes++;
+        else expect(p.spots.slice(0, n - 1), `${orient} ${side} 第 ${n} 张`).toEqual(prev.spots);
+        expect(p.k, `${orient} ${side} 第 ${n} 张：缩放只降不升`).toBeLessThanOrEqual(prev.k);
+        prev = p;
+      }
+      expect(changes, `${orient} ${side} 第 ${t} 局重排次数`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('被吃碰杠拿走最后一张：缩放不放大回去，剩下的牌一张不动', () => {
+    for (const [orient, board] of Object.entries(BOARDS)) for (const side of SIDES) {
+      const seed = `claim-${orient}:${side}`, all = ids(22, 3);
+      let n = 1, p = ring(all.slice(0, 1), seed, side, board);
+      while (p.k === 1 && n < 22) p = ring(all.slice(0, ++n), seed, side, board); // 打到刚好要缩
+      if (p.k === 1) continue; // 这个尺寸 22 张都不用缩
+      const back = ring(all.slice(0, n - 1), seed, side, board);
+      expect(back.k, `${orient} ${side}`).toBe(p.k);
+      expect(back.spots, `${orient} ${side}`).toEqual(p.spots.slice(0, n - 1));
+    }
+  });
+
   it('多打一张：前面的牌不动（缩放没变时）', () => {
     const a = ring(ids(9), 's', 'left', BOARDS.big), b = ring(ids(10), 's', 'left', BOARDS.big);
     expect(b.k).toBe(a.k);
