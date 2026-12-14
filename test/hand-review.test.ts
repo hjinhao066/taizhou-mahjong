@@ -406,3 +406,17 @@ describe('一局只留一份最有价值的', () => {
     expect(r.peek()!.score).toBe(5 * 100 + 1 * 10 + 1);
   });
 });
+
+describe('找虫 12-13：13 张版白板顶替时，听口未见张数数的是白板', () => {
+  it('得是五条、白板当五条：听五条时数别人打出的白板，不数五条（五条都是得）', () => {
+    const v = turn({ deKind: S(5), discards: [[], [WHITE * 4, WHITE * 4 + 1], [WHITE * 4 + 2], []] });
+    v.game.whiteAs = S(5);
+    // 只验「数几张」：听口按手造（打 9p 听 2s、5s；打 2s 听 9p），不让手里的得把听口搅乱
+    const marks = new Map<number, number[]>([[P(9), [S(2), S(5)]], [S(2), [P(9)]]]);
+    const r = new HandReview();
+    play(r, v, NINE_P, marks);
+    const s = r.peek()!;
+    const w5 = s.options.find((o) => o.kind === P(9))!.waits.find((w) => w.kind === S(5))!;
+    expect(w5.left).toBe(1); // 4 张白板，看见 3 张
+  });
+});

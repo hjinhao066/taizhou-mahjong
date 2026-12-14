@@ -82,6 +82,8 @@ export interface Game {
   discard: { tile: number; seat: number } | null;
   claims: (ClaimOpt | null)[];
   responses: (Action | null)[];
+  /** 这一轮回应里系统替真人过的（被动托管、超时；不是本人选的）：不记过胡不胡、过碰不碰（老大 12-14） */
+  sysPass?: boolean[];
   rob: { seat: number; tile: number; kind: number } | null;
   result: HandResult | null;
   events: GameEvent[];
@@ -374,6 +376,7 @@ function resolveClaims(g: Game) {
   for (let s = 0; s < 4; s++) {
     const o = g.claims[s], r = g.responses[s];
     if (!o || !r || s === best) continue;
+    if (g.sysPass?.[s] && r.type === 'pass') continue; // 系统替他过的，不拿来罚他
     if (o.hu && r.type !== 'hu') g.p[s].noHu = true;
     if (o.peng && r.type !== 'peng' && r.type !== 'gang' && r.type !== 'hu' && g.discard) g.p[s].noPeng.push(kindAs(g, g.discard.tile));
   }
@@ -381,6 +384,7 @@ function resolveClaims(g: Game) {
   // 能碰却选了吃：也算放过一次碰（RULES §3 过碰不碰）
   if (best >= 0 && g.claims[best]!.peng && g.responses[best]!.type === 'chi' && g.discard) g.p[best].noPeng.push(kindAs(g, g.discard.tile));
   g.claims = [null, null, null, null];
+  g.sysPass = undefined;
   const resp = best >= 0 ? g.responses[best]! : null;
   g.responses = [null, null, null, null];
 

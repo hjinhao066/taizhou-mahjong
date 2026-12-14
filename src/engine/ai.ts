@@ -416,6 +416,18 @@ export function decide(g: Game, seat: number, persona?: string): Action | null {
   return think(buildView(g, seat), styleOf(persona)).action;
 }
 
+/** 被动托管（系统替真人托管：出牌超时、掉线、离桌；老大 12-14）：胡必须本人点，所以只出牌——
+ *  不自摸、不暗杠补杠，吃碰杠胡、抢杠胡一律过。出哪张照电脑的挑法，挑的不是合法的出牌就打刚摸的（不行再打最后一张能打的） */
+export function decidePassive(g: Game, seat: number, persona?: string): Action | null {
+  if (g.phase === 'claim' || g.phase === 'robkong') return g.claims[seat] && !g.responses[seat] ? { type: 'pass' } : null;
+  if (g.phase !== 'play' || g.turn !== seat) return null;
+  const L = legal(g, seat);
+  if (!L.discard.length) return null;
+  const a = decide(g, seat, persona);
+  if (a?.type === 'discard' && L.discard.includes(a.tile)) return a;
+  return { type: 'discard', tile: L.discard.includes(g.drawn) ? g.drawn : L.discard[L.discard.length - 1] };
+}
+
 /** 老接口：挑一张打（只在轮到自己时有意义） */
 export function chooseDiscard(g: Game, seat: number, persona?: string): number {
   const a = decide(g, seat, persona);

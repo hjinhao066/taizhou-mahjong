@@ -7,6 +7,7 @@
 // 一局只留一份最有价值的；换局、换房、换座、离桌都清空。算听口用 engine/waits 的 discardWaits（调用方把 ting.ts
 // 已缓存的结果传进来）、seenTiles、leftOf；没有选择的出牌（绝大多数）这里只做几次数组判断，不重算。
 import { leftOf, seenTiles, type Wait } from '../engine/waits';
+import { WHITE } from '../engine/tiles';
 import { handKey } from './hand-key';
 
 const kindOf = (id: number) => id >> 2;
@@ -31,6 +32,8 @@ interface Pending {
   raw: {
     hand: number[]; drawn: number; legal: number[]; melds: Snap['melds']; flowers: number[];
     deKind: number; flowerKind: number; wilds: boolean; seen: number[]; marks: [number, number[]][];
+    /** 13 张版白板顶替的那种牌（-1 没有）：听这种牌时未见张数数的是白板（和 waitsWithLeft 一样，找虫 12-13） */
+    whiteAs: number;
   };
 }
 
@@ -112,7 +115,7 @@ export class HandReview {
       raw: {
         hand: P.hand.slice(), drawn: g.drawn >= 0 && P.hand.includes(g.drawn) ? g.drawn : -1, legal: g.legal.discard.slice(),
         melds: copyMelds(P.melds), flowers: (P.flowers ?? []).slice(), deKind: g.deKind, flowerKind: g.flowerKind, wilds: g.wilds !== false,
-        seen: seenTiles(g, me), marks: [...marks].map(([k, w]) => [k, w.slice()] as [number, number[]]),
+        seen: seenTiles(g, me), marks: [...marks].map(([k, w]) => [k, w.slice()] as [number, number[]]), whiteAs: g.whiteAs ?? -1,
       },
     };
     return true;
@@ -124,7 +127,8 @@ export class HandReview {
     const seen = new Set(raw.seen), marks = new Map(raw.marks);
     const actual = kindOf(p.tile);
     const options: Option[] = [...new Set(raw.legal.map(kindOf))].sort((a, b) => a - b).map((kind) => {
-      const waits = (marks.get(kind) ?? []).map((k) => ({ kind: k, left: leftOf(k, seen) }));
+      const wa = raw.whiteAs;
+      const waits = (marks.get(kind) ?? []).map((k) => ({ kind: k, left: leftOf(k === wa && wa >= 0 ? WHITE : k, seen) }));
       return { kind, waits, total: waits.reduce((a, w) => a + w.left, 0) };
     });
     const mine = options.find((o) => o.kind === actual);

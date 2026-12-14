@@ -228,3 +228,18 @@ describe('规则深链接', () => {
     expect(rulesLink('', '')).toBeNull();
   });
 });
+
+describe('找虫 12-13：13 张有得、得是白板时，得还原成白板的刻子不算中发番', () => {
+  it('和 16 张同一手牌的番数一样，没有「中发」那一条', () => {
+    // 1–3 万、1–3 条、1–3 筒、四万将 + 3 张得（得是白板，凑成白板刻子最划算）
+    const base = { handKinds: [0, 1, 2, 9, 10, 11, 18, 19, 20, 3, 3], wilds: 3, deKind: WHITE, winTile: 0 };
+    const s13 = scoreWinner(win({ ...base, flowerKind: -1, whiteAs: -1 }), R13);
+    const s16 = scoreWinner(win({ ...base, flowerKind: RED }), R);
+    expect(s13.items.some((i: any) => i.why === 'dragon')).toBe(false);
+    expect(s13.fan).toBe(s16.fan);
+  });
+  it('13 张无赖子版：白板刻子照样是中发番', () => {
+    const s = scoreWinner(win({ handKinds: [WHITE, WHITE, WHITE, 0, 1, 2, 9, 10, 11, 18, 19, 20, 3, 3], deKind: -1, flowerKind: -1, whiteAs: -1, winTile: 3 }), rulesFor(13, R, false));
+    expect(s.items.some((i: any) => i.why === 'dragon')).toBe(true);
+  });
+});

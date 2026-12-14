@@ -1,7 +1,7 @@
 // 房间：座位、电脑玩家（规则机器人或大模型）、计时托管、断线重连、局间准备、累计分、观战、快捷语音表情。
 // 和运行环境无关，DO 和测试都用它。
 import { DEFAULT_RULES, DEFAULT_TIMING, capOf, divOf, PACES, VARIANTS, rulesFor, type Pace, type RuleConfig, type TimingConfig, type Variant } from '../engine/config';
-import { decide } from '../engine/ai';
+import { decide, decidePassive } from '../engine/ai';
 import { CHAT_COOLDOWN_MS, EMOTES, MEMORY_FIRST, PHRASES, WILD_IDS, isQuick } from '../engine/chat';
 import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat, type Utter, wildOpening } from './banter';
 import { MEM_DELAY_MS, MEM_HOLD_MS, memorySeed, plan as planMemory, sameTable, snapshot, type Prev } from './hand-memory';
@@ -19,6 +19,10 @@ export interface Seat {
   pid: string; name: string; bot: boolean; online: boolean; score: number;
   /** 连续超时，进入托管 */
   auto: boolean; timeouts: number;
+  /** 谁让他托管的（auto 为 true 时才有）：self = 自己点「托管」，电脑照旧替他胡、吃碰杠；
+   *  system = 系统替他托管（出牌超时、离桌），电脑只出牌、回应一律过，胡必须本人点（老大 12-14）。
+   *  没有（旧存档）按 system 算；掉线没托管的真人同样只出牌不胡 */
+  autoBy?: 'self' | 'system';
   ai?: AIConf;
   /** 登录用户的账号 id（游客没有）：用账号名入座，结算时记战绩 */
   uid?: number;
@@ -201,8 +205,12 @@ export class Room {
   connect(pid: string, name: string, acct?: Acct | null): string | null {
     if (acct) name = acct.name;
     let s = this.seatOf(pid);
+    let back = false;
     if (s >= 0) {
       const seat = this.d.seats[s]!;
+      // 掉线、离桌后回来：系统替他托管的收回，座位还给本人（能胡等他自己点）；自己点的托管不动
+      back = !seat.online && seat.auto && seat.autoBy !== 'self';
+      if (back) this.manual(seat);
       seat.online = true;
       this.thaw();
       if (this.d.stage === 'result' && this.d.offReady?.includes(s)) { this.d.ready[s] = false; this.d.offReady = this.d.offReady.filter((x) => x !== s); }
@@ -217,6 +225,8 @@ export class Room {
       const before = this.beforeHurry[s];
       this.beforeHurry[s] = 0;
       if (g && this.d.stage === 'playing' && waitingOn(g).includes(s) && this.deadlines[s] && before && this.hurryKey[s] === this.deadlineKey) this.deadlines[s] = Math.max(this.deadlines[s], before);
+      // 系统托管收回了：按本人重新给期限（托管时只排了 1.5 秒）
+      if (back && g && this.d.stage === 'playing' && waitingOn(g).includes(s) && this.deadlines[s]) this.deadlines[s] = Math.max(this.deadlines[s], this.io.now() + this.delayFor(s, g));
     } else {
       s = this.d.seats.findIndex((x) => x === null);
       if (s < 0 && this.d.stage !== 'playing') s = this.d.seats.findIndex((x) => x?.bot);
@@ -335,7 +345,7 @@ export class Room {
         if (!g || this.d.stage !== 'playing') return 'notStarted';
         const err = act(g, s, m.a);
         if (err) return err;
-        seat.timeouts = 0; seat.auto = false;
+        this.manual(seat);
         this.d.idleFrom = undefined; // 真人动了就清零（复审 20-2）
         this.afterAction();
         return null;
@@ -467,8 +477,9 @@ export class Room {
       }
       case 'auto': {
         // 自己点「托管」：电脑替你打（单人局不再自动进托管，想挂着就自己点，老大 12-12）
-        if (seat.auto || this.d.stage !== 'playing') return null;
-        seat.auto = true;
+        // 系统托管中再点「托管」：改成自己托管（电脑可以替他胡）
+        if ((seat.auto && seat.autoBy === 'self') || this.d.stage !== 'playing') return null;
+        seat.auto = true; seat.autoBy = 'self';
         const g = this.d.game;
         if (g && waitingOn(g).includes(s)) this.deadlines[s] = this.io.now() + this.delayFor(s, g);
         this.touch(false);
@@ -477,7 +488,7 @@ export class Room {
       case 'unauto': {
         // 取消托管：自己接着打；只重算自己的倒计时（不动别人的，也不打断在想的大模型）
         if (!seat.auto) return null;
-        seat.auto = false; seat.timeouts = 0;
+        this.manual(seat);
         const g = this.d.game;
         if (g && this.d.stage === 'playing' && waitingOn(g).includes(s) && this.deadlines[s]) this.deadlines[s] = this.io.now() + this.delayFor(s, g);
         this.touch(false);
@@ -489,7 +500,7 @@ export class Room {
         if (m.gid !== undefined && m.gid !== this.d.gid) return null;
         if (m.gid === undefined && this.io.now() < this.legacyNextAfter) return null;
         this.d.ready[s] = true;
-        seat.auto = false; seat.timeouts = 0; // 点了下一局说明人回来了
+        this.manual(seat); // 点了下一局说明人回来了
         this.touch(true);
         return null;
       }
@@ -498,7 +509,7 @@ export class Room {
         if (this.swapReq && (this.swapReq.from === s || this.swapReq.to === s)) this.dropSwap();
         if (this.d.stage === 'lobby') this.setSeat(s, null);
         else if (this.d.stage === 'result') this.replaceWithBot(s);
-        else { seat.online = false; seat.auto = true; this.hurry(s); }
+        else { seat.online = false; seat.auto = true; seat.autoBy = 'system'; this.hurry(s); }
         if (this.d.host === pid) this.setHost(this.d.seats.find((x) => x && !x.bot && x.online)?.pid ?? '');
         this.touch(true);
         return null;
@@ -925,10 +936,18 @@ export class Room {
     this.forgetHand(); // 作废的一局不留记忆
     d.ready = [false, false, false, false];
     d.played = undefined;
-    for (const x of d.seats) if (x) { x.auto = false; x.timeouts = 0; }
+    for (const x of d.seats) if (x) this.manual(x);
     const msg = JSON.stringify({ t: 'notice', key: 'handVoid' });
     for (const x of d.seats) if (x && !x.bot && x.online) this.io.send(x.pid, msg);
     this.touch(true);
+  }
+
+  /** 本人收回座位：不托管、超时清零 */
+  private manual(x: Seat) { x.auto = false; x.timeouts = 0; delete x.autoBy; }
+  /** 这家真人现在是不是被动托管（系统替他托管、或掉线没托管）：电脑只出牌、回应一律过；自己点的托管不算（老大 12-14） */
+  private passive(s: number): boolean {
+    const x = this.d.seats[s];
+    return !!x && !x.bot && !(x.auto && x.autoBy === 'self');
   }
 
   private usesModel(s: number): boolean {
@@ -976,9 +995,13 @@ export class Room {
         }
         // 出牌超时一次就托管：电脑替你打，别人不用每手干等 35 秒；点「我自己打」随时收回
         seat.timeouts++;
-        seat.auto = true;
+        seat.auto = true; seat.autoBy = 'system';
       }
-      const a = decide(g, s, this.persona(s)); // 人设只当偏好：每把自己选求胡或做大（ai.ts）
+      // 系统替真人托管（超时、掉线、离桌）只出牌、回应一律过，胡必须本人点；电脑和自己点托管的照旧（老大 12-14）
+      const passive = this.passive(s);
+      const a = passive ? decidePassive(g, s, this.persona(s)) : decide(g, s, this.persona(s)); // 人设只当偏好：每把自己选求胡或做大（ai.ts）
+      // 系统替他过的胡（被动托管、超时）不是他本人选的：不记过胡不胡，回来照常能胡别人打的牌；自己开托管替他过的照旧上锁（老大 12-14）
+      if (a?.type === 'pass' && passive && g.claims[s]) (g.sysPass ??= [false, false, false, false])[s] = true;
       if (a) act(g, s, a);
       break; // 一次只动一个人，然后重新排
     }
@@ -987,6 +1010,7 @@ export class Room {
 
   /** 交给大模型想；返回 false 表示不用想（能胡直接胡、只有一个选择） */
   private startThinking(g: Game, s: number, tag: string): boolean {
+    if (this.passive(s)) return false; // 被动托管的真人不调模型，只出牌（onTimer 里 decidePassive）
     const L = legal(g, s);
     if ((g.phase === 'play' && L.hu) || L.claim?.hu) return false; // 能胡就胡
     const choices = choicesFor(g, s);

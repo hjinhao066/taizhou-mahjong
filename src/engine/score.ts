@@ -3,8 +3,9 @@ import { DEFAULT_RULES, capOf, type RuleConfig } from './config';
 import { Group, enumerateDecomps } from './hu';
 import { countsOf, isDragon, isSuit, isTerminalOrHonor, isWind, kindName, suitOf, EAST, NORTH, WHITE } from './tiles';
 
-/** 中、发；13 张版（白板不当花）白板也算，和中发一样（RULES.md 5.2、6） */
-const dragonFor = (k: number, cfg: RuleConfig) => isDragon(k) || (k === WHITE && cfg.whiteIsFlower === false);
+/** 中、发；13 张无赖子版白板也算，和中发一样（RULES.md 5.2「13 张无赖子版含白板」、6）。
+ *  13 张有得的桌：白板顶替得原来那张牌，手里不会以白板出现；得是白板时剩下的白板是得，得还原成白板不算中发（找虫 12-13） */
+const dragonFor = (k: number, cfg: RuleConfig) => isDragon(k) || (k === WHITE && cfg.whiteIsFlower === false && cfg.wilds === false);
 
 export type MeldType = 'chi' | 'peng' | 'mgang' | 'agang' | 'bgang';
 export interface MeldLite { type: MeldType; kind: number }
