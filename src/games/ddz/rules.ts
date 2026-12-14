@@ -60,9 +60,9 @@ export const FOUR: DdzRules = {
 };
 
 /**
- * 四人两副牌：引擎、电脑、房间都做好了，但老大 12-13 定先只上经典 3 人，
- * 四人版等经典上线后再定。false 时页面不给选、服务器不让开（DDZ.md 4.1）。
+ * 四人两副牌：老大 12-13 先只上经典 3 人，经典上线后同意打开四人（首页、大厅可选 3 人 / 4 人，默认 3 人）。
+ * 开关留着：改成 false 时页面不给选、服务器不让开（DDZ.md 4.1），出问题能一行关掉。
  */
-export const FOUR_ENABLED = false;
+export const FOUR_ENABLED = true;
 
 export const rulesFor = (mode: DdzMode, over: Partial<DdzRules> = {}): DdzRules => ({ ...(mode === 'four' ? FOUR : CLASSIC), ...over });

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { fakeIO } from './helpers';
 import { DdzRoom } from '../src/server/ddzRoom';
+import { FOUR_ENABLED } from '../src/games/ddz/rules';
 import { AccountStore } from '../src/server/accounts';
 import type { PlayRecord } from '../src/server/accounts';
 
@@ -21,8 +22,8 @@ function playOut(r: DdzRoom, f: ReturnType<typeof fakeIO>, pids: string[], maxMs
   }
 }
 
-// 四人局开关测试里会临时打开，每条测试后关回去
-afterEach(() => { DdzRoom.allowFour = false; });
+// 四人局开关测试里会临时改，每条测试后改回默认（老大 12-13 已开四人）
+afterEach(() => { DdzRoom.allowFour = FOUR_ENABLED; });
 
 describe('斗地主房间', () => {
   it('一个真人 + 两个电脑：开局、叫分、打完、结算对账', () => {
@@ -130,10 +131,10 @@ describe('斗地主房间', () => {
     expect(r.d.seats[0]!.auto).toBe(false);
   });
 
-  it('四人局默认关着：房主选四人被拒（老大 12-13：先只上经典）', () => {
+  it('四人局开关关着时：房主选四人被拒（开关留着，出问题能一行关掉）', () => {
     const r = DdzRoom.create('51240', fakeIO(14).io);
     r.connect('a-aaaaaaaaaaaaaaaa', 'A');
-    expect(DdzRoom.allowFour).toBe(false);
+    DdzRoom.allowFour = false;
     expect(r.handle('a-aaaaaaaaaaaaaaaa', { t: 'mode', v: 'four' })).toBe('fourOff');
     expect(r.d.mode).toBe('classic');
   });

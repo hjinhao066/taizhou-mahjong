@@ -1,7 +1,6 @@
 // 斗地主端到端（DDZ.md 4.6）：一人加电脑开一局打完、结算对账；四人两副也打完；手机横屏、竖屏、桌面都不溢出；
 // 选了不成牌型的牌点出牌不发消息、提示原因；英文模式牌桌上没有汉字。
 import { expect, test, type Page } from '@playwright/test';
-import { FOUR_ENABLED } from '../src/games/ddz/rules';
 
 const ddz = (page: Page) => page.evaluate(() => (window as any).__ddz());
 
@@ -129,8 +128,6 @@ test('出牌：选不成牌型的牌，点出牌不发消息、提示原因；�
 });
 
 test('四人两副：25 张起手、底牌 8 张，打完一局结算对账', async ({ page }, info) => {
-  // 四人局先关着（老大 12-13：先只上经典 3 人）；打开 rules.ts 的 FOUR_ENABLED 再跑
-  test.skip(!FOUR_ENABLED, '四人局未开放');
   await openRoom(page, 'four');
   const v0 = (await ddz(page)).view;
   expect(v0.g.hand.length).toBe(25);
@@ -142,18 +139,6 @@ test('四人两副：25 张起手、底牌 8 张，打完一局结算对账', as
   expect(v.g.result.money.reduce((a: number, b: number) => a + b, 0)).toBe(0);
   await expect(page.locator('.sheet.result tbody tr')).toHaveCount(4);
   await page.screenshot({ path: `test-results/ddz4-${info.project.name}-result.png` });
-});
-
-test('四人局关着时首页和大厅都没有「四人」选项', async ({ page }) => {
-  test.skip(FOUR_ENABLED, '四人局已开放');
-  await page.goto('/ddz');
-  await page.evaluate(() => localStorage.setItem('mj-name', 'Tester'));
-  await expect(page.locator('[data-act="quick"]')).toBeVisible();
-  await expect(page.locator('[data-v="four"]')).toHaveCount(0);
-  await page.click('[data-act="quick"]');
-  await expect(page.locator('.seat-list')).toBeVisible();
-  await expect(page.locator('[data-v="four"]')).toHaveCount(0);
-  await expect(page.locator('.seat-list > li')).toHaveCount(3);
 });
 
 test('320 宽的小手机竖屏：叫分四个键、地主 20 张都不溢出', async ({ page }, info) => {

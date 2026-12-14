@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 (globalThis as any).document = { documentElement: {} };
 (globalThis as any).localStorage = { getItem: () => null, setItem: () => {} };
 const { setLang } = await import('../src/client/ddz/i18n');
-const { ddzRulesHTML, EXAMPLES, KICKER_BAD, KICKER_OK, handText } = await import('../src/client/ddz/rules');
-const { CLASSIC, rulesFor } = await import('../src/games/ddz/rules');
+const { ddzRulesHTML, EXAMPLES, KICKER_BAD, KICKER_OK, FOUR_OK, FOUR_BAD, FOUR_BEATS, handText } = await import('../src/client/ddz/rules');
+const { CLASSIC, FOUR, rulesFor } = await import('../src/games/ddz/rules');
+const { howtoCard } = await import('../src/client/ddz/howto');
 const { parseAll, beats, pickCombo } = await import('../src/games/ddz/combo');
 const { parseRanks, pickIds, deckSize } = await import('../src/games/ddz/cards');
 
@@ -81,5 +82,61 @@ describe('规则页：第 5 节老大 12-13 定的选项都写着', () => {
     const s = text(ddzRulesHTML(CLASSIC, 'score'));
     expect(s.match(/[　-鿿＀-￯]/g)).toBeNull();
     for (const w of ['Bidding (default)', 'Grab (host can switch in the room)', 'After 3 deals in a row with no bid', 'grabbing back makes them the landlord', 'no cap', '5555+33', 'This room', '= 24: the landlord wins +48, each peasant −24']) expect(s).toContain(w);
+  });
+});
+
+describe('规则页：四人两副一节（老大 12-13 开四人）', () => {
+  const deck2 = Array.from({ length: deckSize(2) }, (_, i) => i);
+  const c4 = (h: string) => parseAll(pickIds(parseRanks(h), deck2)!, FOUR);
+  it('写着能出的，四人规则认成那个牌型', () => {
+    for (const e of FOUR_OK) expect(c4(e.hand).map((c) => c.type), e.hand).toContain(e.type);
+  });
+  it('写着不行的，四人规则拒', () => {
+    for (const h of FOUR_BAD) expect(c4(h), h).toEqual([]);
+  });
+  it('写着压得住的，真压得住；反过来压不住', () => {
+    for (const [a, b] of FOUR_BEATS) {
+      const pa = c4(a), pb = c4(b);
+      expect(pa.some((x) => pb.some((y) => beats(x, y))), `${a} 压 ${b}`).toBe(true);
+      expect(pb.some((x) => pa.some((y) => beats(x, y))), `${b} 不压 ${a}`).toBe(false);
+    }
+  });
+  it('中文：张数、底牌、抢地主 +1、三带二、炸弹倍数、地主 3 份、手算例子', () => {
+    setLang('zh');
+    const s = text(ddzRulesHTML(CLASSIC));
+    for (const w of ['四人两副', '两副牌 108 张，每人 25 张，留 8 张底牌', '一共 33 张，一个人打三个农民', '每抢一次倍数 +1，叫地主的人不能再抢回来',
+      '没有三带一（555+8 不行），也没有四带二', '33333 压得住 2222', '天王炸', '打出 4 张、5 张的炸弹 不翻倍', '打出 6 张、7 张的炸弹 ×2', '打出 8 张的炸弹、天王炸 ×3',
+      '+3 份', '−3 份', '倍数 3 × 2 × 3 × 2 = 36，地主赢 +108，三个农民各 −36']) expect(s.replace(/\s/g, ''), w).toContain(w.replace(/\s/g, ''));
+    // 首页：四人一节在三人规则后面，不标本房间
+    expect(s.indexOf('四人两副')).toBeGreaterThan(s.indexOf('结算'));
+  });
+  it('四人房间：四人一节放最前面、标本房间，后面跟着完整的三人规则', () => {
+    setLang('zh');
+    const s = text(ddzRulesHTML(CLASSIC, 'score', 'four'));
+    expect(s.startsWith(' 四人两副 本房间') || s.startsWith('四人两副 本房间')).toBe(true);
+    expect(s).toContain('三人经典');
+    expect(s.indexOf('三人经典')).toBeGreaterThan(s.indexOf('天王炸'));
+    expect(s).toMatch(/叫分（默认） 本房间/);
+    // 三人房间不标四人
+    expect(text(ddzRulesHTML(CLASSIC, 'score', 'classic'))).not.toMatch(/四人两副 本房间/);
+  });
+  it('数值跟四人配置走：倍数表和例子从 FOUR 算出来', () => {
+    expect(FOUR.handSize * 4 + FOUR.bottom).toBe(108);
+    setLang('zh');
+    expect(text(ddzRulesHTML(CLASSIC))).toContain(`留 ${FOUR.bottom} 张底牌`);
+  });
+  it('英文：四人一节零汉字，关键词都在', () => {
+    setLang('en');
+    const s = text(ddzRulesHTML(CLASSIC, 'rob', 'four'));
+    expect(s.match(/[　-鿿＀-￯]/g)).toBeNull();
+    for (const w of ['4 players, two decks', 'This room', 'Each player gets 25; 8 go face down', '33 in all', 'adds 1 to the multiplier', 'cannot grab back',
+      'four-joker rocket', '33333 beats 2222', 'Classic 3 players', '= 36: the landlord wins +108, each peasant −36']) expect(s, w).toContain(w);
+  });
+  it('新手卡片提一句四人局（中英）', () => {
+    setLang('zh');
+    expect(text(howtoCard('zh'))).toContain('4 人局用两副牌');
+    const en = text(howtoCard('en'));
+    expect(en).toContain('4 players use two decks');
+    expect(en.match(/[　-鿿＀-￯]/g)).toBeNull();
   });
 });

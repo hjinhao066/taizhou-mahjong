@@ -160,7 +160,7 @@ function card(id: number, cls = '', ix = -1): string {
 const roleIcon = (lord: boolean) => `<img class="ico" src="ddz/icons/${lord ? 'landlord' : 'farmer'}.svg" alt="" width="22" height="22">`;
 const back = (cls = '') => `<div class="cd bk ${cls}" aria-hidden="true"></div>`;
 function pile(ids: number[], cls = ''): string {
-  return `<div class="pile ${cls}">${sortByCount(ids).map((id) => card(id, 'sm')).join('')}</div>`;
+  return `<div class="pile ${cls}" style="--n:${ids.length}">${sortByCount(ids).map((id) => card(id, 'sm')).join('')}</div>`;
 }
 function sortedHand(ids: number[]): number[] {
   return S.sort === 'count' ? sortByCount(ids) : sortCards(ids);
@@ -184,7 +184,8 @@ function layout() {
   const avail = W - pad * 2 - cw;
   let step = per > 1 ? Math.min(cw * 0.52, avail / (per - 1)) : 0;
   if (step < 15) { step = 15; cw = Math.max(36, (W - pad * 2 - step * (per - 1))); cw = Math.min(cw, ch / 1.4); }
-  const pw = clamp(30, cw * 0.62, 56);
+  // 矮横屏四人：三家出的牌排一排，牌面用最小号（ddz.css 四人横屏）
+  const pw = N() === 4 && !portrait && H <= 500 ? 30 : clamp(30, cw * 0.62, 56);
   root.style.setProperty('--cw', cw.toFixed(1) + 'px');
   root.style.setProperty('--ch', (cw * 1.4).toFixed(1) + 'px');
   root.style.setProperty('--step', step.toFixed(1) + 'px');
@@ -219,10 +220,11 @@ const rulesBtn = () => ib('rule', t('rules'), 'rules');
 /** 规则页（DDZ.md 第 1 节）：首页、房间页、牌桌顶栏都能开，/ddz?rules=1 直接开。米黄底深棕字，深色模式也不变（老大 12-13 嫌深底规则页看不清） */
 function rulesSheet(): string {
   const inRoom = S.screen === 'room' && S.view;
-  const R = inRoom ? rules() : rulesFor('classic');
+  // 正文按三人经典写（带房间的叫法），四人的不同单独一节；四人房间那一节放最前面
+  const R = rulesFor('classic', inRoom ? { bidMode: rules().bidMode } : {});
   return `<div class="veil" data-key="rules-veil" data-act="closeOverlay"></div><div class="sheet rules" data-key="rules" role="dialog" aria-modal="true" aria-label="${esc(t('rules'))}">
     <div class="sh-top"><b>${esc(t('rules'))}</b><span class="sp"></span>${langBtn()}${ib('close', t('close'), 'closeOverlay')}</div>
-    <div class="scroll rules-body" tabindex="0">${ddzRulesHTML(R, inRoom ? R.bidMode : undefined)}</div></div>`;
+    <div class="scroll rules-body" tabindex="0">${ddzRulesHTML(R, inRoom ? R.bidMode : undefined, inRoom ? S.view.mode : undefined)}</div></div>`;
 }
 /** 规则是从首页「规则」大按钮打开的：关掉时焦点还给它 */
 let rulesFromHome = false;
@@ -260,10 +262,11 @@ function plate(s: number): string {
   const lord = g && g.landlord === s;
   const count = g ? g.counts[s] : 0;
   const left = turn && S.turnLeft > 0 ? Math.ceil(Math.max(0, S.turnLeft - (Date.now() - S.turnAt)) / 1000) : 0;
-  const tags = [x.auto ? t('auto') : '', !x.online && !x.bot ? t('offline') : ''].filter(Boolean).join(' · ');
+  // 掉线的人反正由电脑替打，只标「离线」；标签做成头像上的小牌，不占名牌宽度、不加高（四人 320 找虫第 2 轮）
+  const tags = !x.online && !x.bot ? t('offline') : x.auto ? t('auto') : '';
   return `<div class="plate${turn ? ' turn' : ''}${lord ? ' lord' : ''}" data-pos="${pos}" data-seat="${s}">
-    <div class="avw">${avatar(s)}${left ? `<span class="cdn num">${left}</span>` : ''}</div>
-    <div class="info"><span class="nm">${esc(seatName(x.name))}</span>${g && g.landlord >= 0 ? `<span class="role${lord ? ' lord' : ''}">${roleIcon(lord)}${esc(lord ? t('landlord') : t('farmer'))}</span>` : ''}${tags ? `<span class="tag">${esc(tags)}</span>` : ''}</div>
+    <div class="avw">${avatar(s)}${left ? `<span class="cdn num">${left}</span>` : ''}${tags ? `<span class="tag">${esc(tags)}</span>` : ''}</div>
+    <div class="info"><span class="nm">${esc(seatName(x.name))}</span>${g && g.landlord >= 0 ? `<span class="role${lord ? ' lord' : ''}">${roleIcon(lord)}${esc(lord ? t('landlord') : t('farmer'))}</span>` : ''}</div>
     ${pos !== 'me' && g ? `<div class="cnt${count <= 2 && count > 0 ? ' warn' : ''}" aria-label="${esc(t('cards', { n: count }))}"><span class="bkmini"></span><b class="num">${count}</b></div>` : ''}
   </div>`;
 }

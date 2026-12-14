@@ -3,7 +3,7 @@
 // 跟牌：能顺着压就压，压不住、或者要拆坏好几手的看情况不要；对手快走完了才拆牌、上炸弹；
 // 农民之间：队友出的牌不压（除非自己能一把走完），队友快走完时喂小牌。
 import { countsOf, deckSize, pickIds, rankOf, RANK_2, RANK_A, RANK_BJ, RANK_SJ, RANKS } from './cards';
-import { beats, bombsOf, build, followPlays, pickKickers, type Combo, type Play } from './combo';
+import { beats, bombsOf, build, followPlays, parseCounts, pickCombo, pickKickers, type Combo, type Play } from './combo';
 import { bidOptions, canPass, type DdzAction, type DdzGame, type Trick } from './game';
 import type { DdzRules } from './rules';
 
@@ -187,6 +187,9 @@ function toAction(v: BotView, ranks: number[]): DdzAction {
 function leadChoice(v: BotView): Play {
   const R = v.rules;
   const cnt = countsOf(v.hand);
+  // 整手就是一手合法的牌：直接出完（拆牌为了好算会把带 2、带王的翅膀拆开，漏掉这种一把走，找虫 12-13）
+  const whole = pickCombo(parseCounts(cnt, v.hand.length, R));
+  if (whole) return { ranks: v.hand.map(rankOf), combo: whole };
   const d = decompose(cnt, R);
   if (d.plays.length === 1) return d.plays[0];
   const unk = unknownCounts(v);

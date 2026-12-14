@@ -8,11 +8,13 @@ const TEXT = {
   zh: {
     title: '第一次玩？3 分钟学会斗地主',
     steps: ['叫分最高的当地主，一个人对两个农民', '跟上一家同样的牌型、比它大，或者「不要」', '炸弹压一切，王炸最大，每打一个倍数 ×2', '谁先出完谁那一方赢，地主赢拿两份'],
+    four: '4 人局用两副牌：一个地主打三个农民，炸弹张数多的大，四张王最大。',
     open: '斗地主怎么玩', sheet: '斗地主怎么玩', prev: '上一页', next: '下一页', done: '知道了', page: '第 {n} 页，共 {m} 页',
   },
   en: {
     title: 'New here? Learn Dou Dizhu in 3 minutes',
     steps: ['The highest bidder is the Landlord, alone against two Farmers', 'Beat the last play with the same combo, or pass', 'A Bomb beats anything; the Rocket beats all; each doubles the stakes', 'First to empty their hand wins for their side'],
+    four: '4 players use two decks: one Landlord against three Farmers; longer Bombs win, and all four Jokers beat everything.',
     open: 'How to play', sheet: 'How to play Dou Dizhu', prev: 'Previous', next: 'Next', done: 'Got it', page: 'Page {n} of {m}',
   },
 };
@@ -48,6 +50,7 @@ export function howtoCard(lang: L): string {
   const T = TEXT[lang];
   return `<section class="howto" aria-labelledby="howto-t"><h2 id="howto-t">${esc(T.title)}</h2>
     <ol>${T.steps.map((s, i) => `<li><b aria-hidden="true">${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ol>
+    <p class="howto-four">${esc(T.four)}</p>
     <div class="howto-acts"><button type="button" class="btn ghost" data-act="howtoOpen">${esc(T.open)}</button></div></section>`;
 }
 

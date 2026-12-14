@@ -204,6 +204,21 @@ html[lang="en"] .fx .word { font: 800 clamp(32px, 9vh, 68px)/1 Georgia, serif; }
 .av.empty { background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
 .cdn { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .55); color: var(--gold); font-size: 20px; }
 .plate .info { display: flex; flex-direction: column; min-width: 0; }
+/* 「托管 / 离线」是头像底下的小牌：名牌高度、宽度都不变，竖屏自己的名牌不会长高顶到出牌键（四人 320 量出来的） */
+.plate .avw { display: flex; }
+.plate .avw .tag { position: absolute; left: 50%; bottom: -2px; transform: translateX(-50%); z-index: 1; font-size: 10px; line-height: 1; padding: 2px 4px; border-radius: 7px; background: rgba(0, 0, 0, .78); color: #FFC9A8; white-space: nowrap; }
+/* 四人竖屏小手机：左右两家各不到半屏，头像和张数缩一号，两个字的名字不被省略 */
+@media (max-width: 400px) {
+  html[data-orient="portrait"] .four .plate { gap: 5px; padding: 4px 6px 4px 4px; }
+  html[data-orient="portrait"] .four .plate[data-pos="right"] { padding: 4px 4px 4px 6px; }
+  html[data-orient="portrait"] .four .plate .av { width: 32px; height: 32px; }
+  html[data-orient="portrait"] .four .plate .nm { font-size: 14px; }
+  html[data-orient="portrait"] .four .plate .cnt b { font-size: 18px; }
+  html[data-orient="portrait"] .four .plate .cnt { padding-left: 0; gap: 2px; }
+  html[data-orient="portrait"] .four .plate .bkmini { width: 10px; height: 14px; }
+  html[data-orient="portrait"] .four .plate .role { font-size: 12px; gap: 2px; }
+  html[data-orient="portrait"] .four .plate .role svg { width: 12px; height: 12px; }
+}
 .plate .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9em; }
 .role { display: inline-flex; align-items: center; gap: 3px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 .role svg { width: 14px; height: 14px; fill: currentColor; }
@@ -222,11 +237,12 @@ html[lang="en"] .fx .word { font: 800 clamp(32px, 9vh, 68px)/1 Georgia, serif; }
 .plate[data-pos="right"] { right: max(8px, env(safe-area-inset-right)); top: 56px; flex-direction: row-reverse; padding: 6px 6px 6px 10px; }
 .plate[data-pos="right"] .info { align-items: flex-end; }
 .plate[data-pos="top"] { left: 50%; transform: translateX(-50%); top: 52px; }
-/* 每家面前出的牌 */
-.spot { position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 3; }
+/* 每家面前出的牌。--sw 是这家能占的宽：牌多了（四人局 33 张、结算亮出剩的牌）就压紧间距，不出界、不压到别家 */
+.spot .pile .cd + .cd { margin-left: min(calc(var(--pw) * -.56), calc((var(--sw) - var(--pw)) / max(1, var(--n) - 1) - var(--pw))); }
+.spot { --sw: 88vw; position: absolute; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 3; }
 .spot .say { font: 700 20px/1 var(--font); color: #FFF4D6; background: rgba(0, 0, 0, .35); padding: 8px 14px; border-radius: 16px; white-space: nowrap; }
-.spot[data-pos="left"] { left: max(14px, env(safe-area-inset-left)); top: 116px; justify-content: flex-start; max-width: 44vw; }
-.spot[data-pos="right"] { right: max(14px, env(safe-area-inset-right)); top: 116px; justify-content: flex-end; max-width: 44vw; }
+.spot[data-pos="left"] { left: max(14px, env(safe-area-inset-left)); top: 116px; justify-content: flex-start; max-width: 44vw; --sw: 44vw; }
+.spot[data-pos="right"] { right: max(14px, env(safe-area-inset-right)); top: 116px; justify-content: flex-end; max-width: 44vw; --sw: 44vw; }
 .spot[data-pos="top"] { left: 50%; transform: translateX(-50%); top: 112px; }
 .spot[data-pos="me"] { left: 50%; transform: translateX(-50%); bottom: calc(var(--ch) * 1.2 + 70px + env(safe-area-inset-bottom)); }
 .four .spot[data-pos="left"], .four .spot[data-pos="right"] { top: 120px; }
@@ -247,13 +263,16 @@ html[lang="en"] .fx .word { font: 800 clamp(32px, 9vh, 68px)/1 Georgia, serif; }
 /* 竖屏：两家对手在上面左右，出的牌在名牌下面；手牌可两行 */
 html[data-orient="portrait"] .plate { max-width: 48vw; }
 html[data-orient="portrait"] .plate .nm { max-width: 6em; }
-html[data-orient="portrait"] .spot[data-pos="left"], html[data-orient="portrait"] .spot[data-pos="right"] { top: 120px; max-width: 48vw; }
+html[data-orient="portrait"] .spot[data-pos="left"], html[data-orient="portrait"] .spot[data-pos="right"] { top: 120px; max-width: calc(50vw - 20px); --sw: calc(50vw - 20px); }
+/* 四人竖屏：左右两家名牌同一排，各占不到一半，长名字省略，不互相压 */
+html[data-orient="portrait"] .four .plate[data-pos="left"], html[data-orient="portrait"] .four .plate[data-pos="right"] { max-width: calc(50vw - 12px); }
 html[data-orient="portrait"] .four .plate[data-pos="top"] { top: 112px; }
 html[data-orient="portrait"] .four .spot[data-pos="top"] { top: 176px; }
-html[data-orient="portrait"] .four .spot[data-pos="left"], html[data-orient="portrait"] .four .spot[data-pos="right"] { top: 236px; }
-html[data-orient="portrait"] .mine { bottom: calc(var(--ch) * (1.2 + (var(--rows) - 1) * .38) + 64px + env(safe-area-inset-bottom)); }
-html[data-orient="portrait"] .mine .plate { bottom: -58px; }
-html[data-orient="portrait"] .spot[data-pos="me"] { bottom: calc(var(--ch) * (1.2 + (var(--rows) - 1) * .38) + 124px + env(safe-area-inset-bottom)); }
+html[data-orient="portrait"] .four .spot[data-pos="left"], html[data-orient="portrait"] .four .spot[data-pos="right"] { top: 244px; }
+/* 手牌两排时一共高 (1.2 + .58) 张牌（第二排压住第一排 .62）；自己的名牌底边要在第一排选起的牌上面，不然选中的牌钻到名牌下（四人局量出来的） */
+html[data-orient="portrait"] .mine { bottom: calc(var(--ch) * (1.2 + (var(--rows) - 1) * .58) + 64px + env(safe-area-inset-bottom)); }
+html[data-orient="portrait"] .mine .plate { bottom: -54px; }
+html[data-orient="portrait"] .spot[data-pos="me"] { bottom: calc(var(--ch) * (1.2 + (var(--rows) - 1) * .58) + 124px + env(safe-area-inset-bottom)); }
 html[data-orient="portrait"] .counter { grid-template-columns: repeat(8, 1fr); left: 8px; }
 /* 竖屏底牌缩小：四人局 8 张，或者 360 宽以下的小屏 */
 html[data-orient="portrait"] .kitty.many .cd.xs { --cw: 16px; --ch: 22px; width: 16px; height: 22px; }
@@ -266,7 +285,28 @@ html[data-orient="portrait"] .kitty.many .cd.xs .s { font-size: 8px; top: 11px; 
 }
 html[data-orient="portrait"] .kitty { gap: 1px; }
 /* 四人局底牌 8 张：竖屏叠着放，每张露 10px，看得到点数 */
-html[data-orient="portrait"] .kitty.many .cd + .cd { margin-left: -7px; box-shadow: -1px 0 2px rgba(0, 0, 0, .25); }
+/* 两排、每排 4 张（16×22），只占 43px 宽，320 宽的顶栏也放得下规则键 */
+html[data-orient="portrait"] .kitty.many { display: grid; grid-template-columns: repeat(3, 9px) 16px; grid-auto-rows: 22px; gap: 0; }
+html[data-orient="portrait"] .kitty.many .cd { box-shadow: -1px 0 2px rgba(0, 0, 0, .25); }
+/* 四人横屏（老大 12-13 开四人，量 568×320、844×390、桌面）：对手三家出的牌各占三分之一宽，压紧不压到别家 */
+html[data-orient="landscape"] .four .spot[data-pos="left"], html[data-orient="landscape"] .four .spot[data-pos="right"], html[data-orient="landscape"] .four .spot[data-pos="top"] { max-width: 30vw; --sw: 30vw; }
+/* 矮横屏四人：名牌缩一号贴着顶栏，三家出的牌排在名牌下面一排；自己出的牌挪到出牌键右边（中间放不下两家的牌）；底牌两排 */
+@media (orientation: landscape) and (max-height: 500px) {
+  html[data-orient="landscape"] .four .plate[data-pos] { padding-top: 4px; padding-bottom: 4px; max-width: calc(33vw - 14px); }
+  html[data-orient="landscape"] .four .plate:not([data-pos="me"]) { top: 48px; }
+  html[data-orient="landscape"] .four .plate[data-pos] .av { width: 32px; height: 32px; }
+  html[data-orient="landscape"] .four .plate { gap: 6px; }
+  html[data-orient="landscape"] .four .plate .nm { font-size: 14px; }
+  html[data-orient="landscape"] .four .plate .cnt { padding-left: 0; }
+  html[data-orient="landscape"] .four .plate .cnt b { font-size: 20px; }
+  html[data-orient="landscape"] .four .plate .role { font-size: 12px; }
+  html[data-orient="landscape"] .four .spot[data-pos="left"], html[data-orient="landscape"] .four .spot[data-pos="right"], html[data-orient="landscape"] .four .spot[data-pos="top"] { top: 98px; }
+  html[data-orient="landscape"] .four .spot[data-pos="me"] { left: auto; right: max(14px, env(safe-area-inset-right)); transform: none; bottom: calc(var(--ch) * 1.2 + 12px + env(safe-area-inset-bottom)); height: 52px; justify-content: flex-end; max-width: calc(50vw - 150px); --sw: calc(50vw - 150px); }
+  .kitty.many { display: grid; grid-template-columns: repeat(3, 9px) 16px; grid-auto-rows: 22px; gap: 0; }
+  .kitty.many .cd.xs { --cw: 16px; --ch: 22px; width: 16px; height: 22px; box-shadow: -1px 0 2px rgba(0, 0, 0, .25); }
+  .kitty.many .cd.xs .r { font-size: 9px; width: 16px; }
+  .kitty.many .cd.xs .s { font-size: 8px; top: 11px; width: 16px; }
+}
 html[data-orient="portrait"] .code .w { display: none; }
 html[data-orient="portrait"] .code { padding: 0 4px; font-size: 13px; }
 html[data-orient="portrait"] .mult { margin: 0 4px; font-size: 18px; }
@@ -310,6 +350,7 @@ html[data-orient="portrait"] .lb { grid-template-columns: 1fr; align-content: st
 .rules-body li + li { margin-top: 3px; }
 .rules-body p { margin: 6px 0; }
 .rules-body .note { color: var(--panel-ink-2); font-size: 14px; }
+.rules-body h2 .cur { margin-left: 8px; vertical-align: 2px; }
 .rules-body .cur { font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 8px; border-radius: 10px; background: rgba(176, 120, 30, .16); color: #5A3608; }
 .rules-body .hd { display: inline-block; white-space: nowrap; font-weight: 700; color: #2B2014; letter-spacing: .02em; }
 .rules-body .rt { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: 14px; }
@@ -347,6 +388,7 @@ html[data-orient="portrait"] .lb { grid-template-columns: 1fr; align-content: st
 .howto ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .howto li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.45; }
 .howto li b { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 var(--num, system-ui); color: #3A2408; background: linear-gradient(180deg, #FBE3A4, #E2AE48); }
+.howto-four { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid rgba(233, 196, 110, .25); font-size: 14px; line-height: 1.45; color: #E9DDBF; }
 .howto-acts { margin-top: 14px; }
 .howto .btn { height: 44px; font-size: 16px; }
 .hero { justify-content: safe center; }
@@ -365,6 +407,7 @@ html[data-orient="portrait"] .lb { grid-template-columns: 1fr; align-content: st
   .howto h2 { font-size: 15px; margin-bottom: 6px; }
   .howto li { font-size: 13px; line-height: 1.35; }
   .howto li:nth-child(4) { display: none; }
+  .howto-four { display: none; }
   .howto-acts { margin-top: 8px; }
 }
 @media (orientation: landscape) and (max-width: 700px) { .howto li:nth-child(n+3) { display: none; } }
