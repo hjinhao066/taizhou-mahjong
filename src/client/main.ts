@@ -100,7 +100,7 @@ const S = {
   view: null as View,
   conn: null as Conn | null,
   status: 'closed' as Status,
-  autoHu: store('mj-auto-hu') !== '0',
+  autoHu: false, // 老大 12-14：关掉自动胡牌（本地存的 mj-auto-hu 一律不再生效；设置里也不再显示）
   watch: false,
   /** 局中进来坐不下：先观战，这局打完自动入座（老大 12-12） */
   queued: false,
@@ -1137,7 +1137,7 @@ function settingsPanel(): string {
     <div class="looks">${lookControls()}</div>
     <h3>${esc(t('setRiver'))}</h3><div class="segs set-river" role="group" aria-label="${esc(t('setRiver'))}">${(['tidy', 'nat'] as const).map((k) => `<button type="button" class="seg${root.dataset.river === k ? ' on' : ''}" data-act="setRiver" data-v="${k}" aria-pressed="${root.dataset.river === k}">${esc(t(('river_' + k) as Key))}</button>`).join('')}</div>
     <h3>${esc(t('setLang'))}</h3><div class="set-lang">${langBtn()}</div>${tileLabelSetting()}
-    <h3>${esc(t('setPlay'))}</h3>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}<label class="set-check"><input type="checkbox" data-act="autoHu"${S.autoHu ? ' checked' : ''}><span>${esc(t('autoHu'))}</span></label>${wildTipSetting()}${wishForm()}${refreshSetting()}</div></section>`;
+    <h3>${esc(t('setPlay'))}</h3>${autoBtn() ? `<div class="set-auto"><button type="button" class="btn ghost sm" data-act="autoOn">${svg('bot')}${esc(t('autoOn'))}</button></div>` : ''}${wildTipSetting()}${wishForm()}${refreshSetting()}</div></section>`;
 }
 /** 设置：牌面角标开关（英文默认开、中文默认关），英文再给一个打开牌面图例的入口 */
 function tileLabelSetting(): string {
