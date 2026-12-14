@@ -2,20 +2,49 @@
 export const SCENES = ['moon', 'rail', 'whale', 'cat', 'court', 'firebird', 'koi', 'crane', 'dragon'] as const;
 export const CLOTHS = ['jade', 'night', 'autumn', 'purple', 'tide', 'grove', 'plum', 'sand', 'stars'] as const;
 export const SKINS = [...SCENES, ...CLOTHS];
-export const FINS = ['ivory', 'pearl', 'porcelain', 'celadon', 'glacier', 'amber', 'bamboo', 'agate'] as const;
-type Finish = typeof FINS[number];
-export type Look = readonly [typeof SKINS[number], Finish, Finish | 'match'];
+export const FINS = ['ivory', 'pearl', 'porcelain', 'celadon', 'glacier', 'agate'] as const;
+// 牌背只有纯色（12-14 老大：图案牌背叠成一排看不清）。id 不与牌材重名，旧存值才能分清含义。
+export const BACKS = ['pine', 'navy', 'wine', 'bone', 'ink', 'honey', 'violet', 'azure'] as const;
+export type Finish = typeof FINS[number];
+export type Back = typeof BACKS[number];
+export type Look = readonly [typeof SKINS[number], Finish, Back | 'match'];
 export type Favorites = { sets: Look[]; only: boolean };
+// 「随牌材」配的牌背与这款牌材的底座同色。
+export const MATCH: Record<Finish, Back> = {
+  ivory: 'honey', pearl: 'violet', porcelain: 'navy', celadon: 'pine', glacier: 'azure', agate: 'wine',
+};
+export const DEFAULT_FIN: Finish = 'ivory';
+// 碳纤维（amber）和榫接竹（bamboo）12-14 下架，存过的换成默认牌材。
+export function toFinish(v: unknown): Finish | null {
+  if (v === 'amber' || v === 'bamboo') return DEFAULT_FIN;
+  return FINS.find(f => f === v) ?? null;
+}
+// 旧牌背按牌材取名（橘猫=ivory…），换成同色系纯色；两款下架牌材的牌背回到「随牌材」。
+const LEGACY_BACK: Record<string, Back | 'match'> = {
+  ivory: 'honey', pearl: 'violet', porcelain: 'navy', celadon: 'pine', glacier: 'azure', agate: 'wine',
+  amber: 'match', bamboo: 'match',
+};
+export function toBack(v: unknown): Back | 'match' | null {
+  if (v === 'match') return 'match';
+  if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_BACK, v)) return LEGACY_BACK[v];
+  return BACKS.find(b => b === v) ?? null;
+}
+export function backOf(fin: Finish, back: Back | 'match'): Back { return back === 'match' ? MATCH[fin] : back; }
 const defaults: Look[] = [
-  ['moon', 'ivory', 'match'], ['rail', 'bamboo', 'match'], ['whale', 'pearl', 'match'], ['cat', 'glacier', 'match'],
-  ['court', 'amber', 'match'], ['firebird', 'agate', 'match'], ['koi', 'celadon', 'match'], ['crane', 'porcelain', 'match'],
+  ['moon', 'ivory', 'match'], ['rail', 'glacier', 'ink'], ['whale', 'pearl', 'match'], ['cat', 'glacier', 'match'],
+  ['court', 'ivory', 'pine'], ['firebird', 'agate', 'match'], ['koi', 'celadon', 'match'], ['crane', 'porcelain', 'match'],
 ];
 
 export function lookId(set: Look) { return set.join('/'); }
 
-function valid(v: unknown): v is Look {
-  return Array.isArray(v) && v.length === 3 && SKINS.includes(v[0]) &&
-    FINS.includes(v[1]) && (v[2] === 'match' || FINS.includes(v[2]));
+// 收藏里的旧值就地换新；无法识别的整套丢掉。
+function migrate(v: unknown): Look | null {
+  if (!Array.isArray(v) || v.length !== 3 || !SKINS.includes(v[0])) return null;
+  const tiles = toFinish(v[1]);
+  let reverse = toBack(v[2]);
+  // 旧牌背换出来正好是这款的随牌材色（如奶油瓷配橘猫），记成随牌材，和同款的随牌材收藏合并
+  if (tiles && reverse && reverse !== 'match' && reverse !== v[2] && reverse === MATCH[tiles]) reverse = 'match';
+  return tiles && reverse ? [v[0], tiles, reverse] : null;
 }
 
 export function readFavorites(raw: string): Favorites {
@@ -24,8 +53,9 @@ export function readFavorites(raw: string): Favorites {
     const data = raw && JSON.parse(raw);
     if (Array.isArray(data?.sets)) {
       const seen = new Set<string>();
-      for (const set of data.sets) {
-        if (!valid(set) || seen.has(lookId(set))) continue;
+      for (const raw of data.sets) {
+        const set = migrate(raw);
+        if (!set || seen.has(lookId(set))) continue;
         seen.add(lookId(set));
         sets.push(set);
       }

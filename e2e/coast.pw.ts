@@ -39,14 +39,13 @@ test('十八桌八材，切换保留节点、牌背和英文牌标，刷新恢�
   const english = await page.locator('.hand .t .tl').allTextContents();
   expect(english).toHaveLength(await page.locator('.hand .t').count());
   expect(english.length).toBeGreaterThan(0);
-  expect([...assets].filter(p => p.startsWith('/assets/stone-')).sort()).toEqual([
-    '/assets/stone-ivory-back.webp', '/assets/stone-ivory-face.webp',
-  ]);
+  // 牌背是纯色（CSS），只下载一张正面图
+  expect([...assets].filter(p => p.startsWith('/assets/stone-')).sort()).toEqual(['/assets/stone-ivory-face.webp']);
   const first = await page.locator('.hand .t.can img').first().elementHandle();
   await page.click('[data-act=settings]');
   const skins = page.locator('[data-act=setSkin]'), fins = page.locator('[data-act=setFin]');
   expect(await skins.count()).toBeGreaterThanOrEqual(18);
-  expect(await fins.count()).toBeGreaterThanOrEqual(8);
+  expect(await fins.count()).toBe(6);
   await expect(page.locator('.set-panel')).not.toContainText(/[\u4e00-\u9fff]/);
   for (const [choices, key] of [[skins,'skin'],[fins,'tiles']] as const) {
     for (const el of await choices.all()) {
@@ -127,14 +126,14 @@ test('深色模式十八套桌布与色样匹配，所有材质组合都能显�
         for (const [set, sel] of [[faces, front], [backs, back]] as const) {
           const img = document.querySelector<HTMLImageElement>(sel)!;
           await img.decode();
-          set.add(img.src + style(sel).backgroundImage);
+          set.add(img.src + style(sel).backgroundImage + style(sel).backgroundColor);
         }
         if (doc.dataset.skin !== skin.dataset.v || doc.dataset.tiles !== fin.dataset.v) bad.push(skin.dataset.v + '/' + fin.dataset.v);
       }
     }
     return { colors: colors.size, faces: faces.size, backs: backs.size, bad };
   });
-  expect(result).toEqual({ colors: 18, faces: 8, backs: 8, bad: [] });
+  expect(result).toEqual({ colors: 18, faces: 6, backs: 6, bad: [] });
 });
 
 test('开局提示不遮住设置，离桌后不再出现', async ({ page }) => {

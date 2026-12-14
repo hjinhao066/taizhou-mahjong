@@ -30,25 +30,25 @@ test('每局按序轮换，同一局重复消息和刷新不跳，关闭保留�
   expect(await current(page)).toEqual(sets[0]);
   for(let i=2; i<=9; i++){await hand(page,i); sets.push(await current(page));}
   expect(sets.map(s=>s[0])).toEqual(['moon','rail','whale','cat','court','firebird','koi','crane','moon']);
-  expect(new Set(sets.map(s=>s[1])).size).toBe(8);
-  expect(sets.every(s=>s[1]===s[2])).toBe(true);
+  expect(sets.map(s=>s[1])).toEqual(['ivory','glacier','pearl','glacier','ivory','agate','celadon','porcelain','ivory']);
+  expect(sets.map(s=>s[2])).toEqual(['honey','ink','violet','azure','pine','wine','pine','navy','honey']);
   await page.click('.top [data-act=settings]');
   const auto = page.locator('[data-act=rotateThemes]');
   await expect(auto).toBeChecked();
   await auto.uncheck();
-  for(const [k,v] of [['Skin','dragon'],['Fin','bamboo'],['Back','agate']]) await page.click('[data-act=set'+k+'][data-v='+v+']');
+  for(const [k,v] of [['Skin','dragon'],['Fin','celadon'],['Back','wine']]) await page.click('[data-act=set'+k+'][data-v='+v+']');
   await page.keyboard.press('Escape');
   await hand(page,10);
-  expect(await current(page)).toEqual(['dragon','bamboo','agate']);
+  expect(await current(page)).toEqual(['dragon','celadon','wine']);
   await page.reload();
   await page.locator('.hand .t').first().waitFor({state:'attached'});
   if (await page.locator('[data-act=keepPortrait]').isVisible()) await page.click('[data-act=keepPortrait]');
   await page.click('.top [data-act=settings]');
   await expect(auto).not.toBeChecked();
   await hand(page,11);
-  expect(await current(page)).toEqual(['dragon','bamboo','agate']);
+  expect(await current(page)).toEqual(['dragon','celadon','wine']);
   await auto.check();
-  expect(await current(page)).toEqual(['dragon','bamboo','agate']);
+  expect(await current(page)).toEqual(['dragon','celadon','wine']);
   await hand(page,12);
   expect((await current(page))[0]).not.toBe('dragon');
 });
@@ -137,9 +137,9 @@ test('老玩家开局前手选后刷新仍用本次搭配，下一局再继续�
   await page.click('[data-act=start]');
   if ((page.viewportSize()?.height ?? 0) > (page.viewportSize()?.width ?? 0)) await page.click('[data-act=keepPortrait]');
   await page.waitForSelector('.hand .t');
-  expect(await current(page)).toEqual(['cat','agate','agate']);
+  expect(await current(page)).toEqual(['cat','agate','wine']);
   await hand(page,2);
-  expect(await current(page)).toEqual(['court','amber','amber']);
+  expect(await current(page)).toEqual(['court','ivory','pine']);
 });
 
 test('同一桌景收藏不同牌背，隔局按收藏轮换，关掉后保持整套', async ({page}) => {
@@ -153,11 +153,11 @@ test('同一桌景收藏不同牌背，隔局按收藏轮换，关掉后保持�
   const only = page.locator('[data-act=onlyLooks]');
   await expect(star).toBeVisible({ timeout: 2500 });
   await page.click('[data-act=setSkin][data-v=rail]');
-  await page.click('[data-act=setFin][data-v=amber]');
-  await page.click('[data-act=setBack][data-v=agate]');
+  await page.click('[data-act=setFin][data-v=glacier]');
+  await page.click('[data-act=setBack][data-v=wine]');
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'true');
-  await page.click('[data-act=setBack][data-v=pearl]');
+  await page.click('[data-act=setBack][data-v=bone]');
   await expect(star).toHaveAttribute('aria-pressed', 'false');
   await star.click();
   await list.click();
@@ -172,8 +172,8 @@ test('同一桌景收藏不同牌背，隔局按收藏轮换，关掉后保持�
     });
   });
   await only.check();
-  await expect(page.locator('.theme-next')).toContainText('绯樱');
-  const a = ['rail','amber','agate'], b = ['rail','amber','pearl'];
+  await expect(page.locator('.theme-next')).toContainText('酒红');
+  const a = ['rail','glacier','wine'], b = ['rail','glacier','bone'];
   await page.reload();
   await page.locator('.hand .t').first().waitFor({state:'attached'});
   if (await page.locator('[data-act=keepPortrait]').isVisible()) await page.click('[data-act=keepPortrait]');
@@ -199,7 +199,7 @@ test('同一桌景收藏不同牌背，隔局按收藏轮换，关掉后保持�
   await star.click();
   await expect(list).toHaveCount(0);
   await hand(page, 27);
-  expect(await current(page)).toEqual(['whale','pearl','pearl']);
+  expect(await current(page)).toEqual(['whale','pearl','violet']);
 });
 
 test('收藏在准备页一键套用，切语言和刷新不丢，拒绝写入时说明只在本页生效', async ({page}) => {
@@ -222,7 +222,7 @@ test('收藏在准备页一键套用，切语言和刷新不丢，拒绝写入�
   await page.click('[data-act=setSkin][data-v=cat]');
   await page.click('[data-act=showLooks]');
   await page.click('[data-act=useLook]');
-  expect(await current(page)).toEqual(['moon','ivory','ivory']);
+  expect(await current(page)).toEqual(['moon','ivory','honey']);
   await page.click('.set-panel [data-act=lang]');
   await expect(star).toHaveAttribute('aria-pressed','true');
   await page.reload();
@@ -254,7 +254,7 @@ test('另一个标签页的收藏消息晚到，恢复写入时保留双方修�
   await tab.goto('/blank-local');
   const save = page.locator('[data-act=saveLook]');
   const stored = () => tab.evaluate(() => JSON.parse(localStorage.getItem('mj-looks')!).sets);
-  const other = ['rail','amber','pearl'];
+  const other = ['rail','glacier','bone'];
   await tab.evaluate(a => localStorage.setItem('mj-looks',JSON.stringify({sets:[a],only:false})), other);
   await save.click();
   await expect(save).toHaveAttribute('aria-pressed', 'true');
@@ -282,4 +282,46 @@ test('另一个标签页的收藏消息晚到，恢复写入时保留双方修�
   const onDisk = await page.evaluate(()=>['mj-skin','mj-tiles','mj-back'].map(k=>localStorage.getItem(k)));
   expect(onDisk).toEqual([null,null,null]);
   await tab.close();
+});
+
+test('存过碳纤维、榫接竹和旧图案牌背的老玩家：换成默认牌材和纯色，收藏去重后照常轮换', async ({page}) => {
+  await installFreeze(page);
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('mj-tut-off', '1');
+    localStorage.setItem('mj-skin', 'rail');
+    localStorage.setItem('mj-tiles', 'amber');
+    localStorage.setItem('mj-back', 'bamboo');
+    localStorage.setItem('mj-looks', JSON.stringify({ only: true, sets: [
+      ['rail','bamboo','match'], ['rail','ivory','match'], ['court','amber','glacier'], ['koi','celadon','amber'],
+    ]}));
+  });
+  const stone: string[] = [];
+  page.on('request', r => { if (r.url().includes('/assets/stone-')) stone.push(new URL(r.url()).pathname); });
+  const errors: string[] = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await roomWithBots(page);
+  expect(await current(page)).toEqual(['rail','ivory','honey']);
+  expect(await page.evaluate(() => ['mj-tiles','mj-back'].map(k => localStorage.getItem(k)))).toEqual(['ivory','match']);
+  // 正面有图、牌背有颜色，不是空白牌
+  const face = page.locator('.hand .t img').first();
+  await expect.poll(() => face.evaluate(i => getComputedStyle(i).backgroundImage)).toContain('stone-ivory-face.webp');
+  expect(await page.locator('.opp-top .bk img').first().evaluate(i => getComputedStyle(i).backgroundColor)).toBe('rgb(184, 102, 31)');
+  await page.click('.top [data-act=settings]');
+  await expect(page.locator('[data-act=setFin][aria-pressed=true]')).toHaveAttribute('data-v', 'ivory');
+  await expect(page.locator('[data-act=setBack][aria-pressed=true]')).toHaveAttribute('data-v', 'match');
+  await page.click('[data-act=showLooks]');
+  await expect(page.locator('[data-act=useLook]')).toHaveCount(3);
+  await expect(page.locator('.look-list')).not.toContainText(/碳纤维|榫接竹|竞速|月岭/);
+  await expect(page.locator('[data-act=onlyLooks]')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await hand(page, 2);
+  expect(await current(page)).toEqual(['court','ivory','azure']);
+  await hand(page, 3);
+  expect(await current(page)).toEqual(['koi','celadon','pine']);
+  await hand(page, 4);
+  expect(await current(page)).toEqual(['rail','ivory','honey']);
+  expect(stone.filter(p => /amber|bamboo|-back\./.test(p))).toEqual([]);
+  expect(errors).toEqual([]);
 });

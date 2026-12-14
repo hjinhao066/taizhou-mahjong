@@ -24,7 +24,7 @@ import { clearStreakFx, headerRengDan, histStreak, initStreakFx, plateStreak, se
 import { editWish, sendWish, syncWish, wishForm } from './wish';
 import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
 import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
-import { SCENES, CLOTHS, SKINS, FINS, nextLook, lookId, readFavorites, mergeFavorites, type Look, type Favorites } from './looks';
+import { SCENES, CLOTHS, SKINS, FINS, BACKS, MATCH, DEFAULT_FIN, toFinish, toBack, backOf, nextLook, lookId, readFavorites, mergeFavorites, type Look, type Favorites } from './looks';
 import { handKey } from './hand-key';
 import { syncCue } from './turncue';
 import { AIM, aimDy, fxSize, hit as giftHit, type GiftId } from './giftfx';
@@ -150,11 +150,14 @@ const nameOf = nameOfSeat;
 
 // ---------- 桌面和牌材分别保存，旧选择继续有效 ----------
 const savedFin = store('mj-tiles'), savedBack = store('mj-back');
-let fin: Look[1] = FINS.find(f => f === savedFin) ?? 'ivory';
-let back: Look[2] = FINS.find(f => f === savedBack) ?? 'match';
+let fin: Look[1] = toFinish(savedFin) ?? DEFAULT_FIN;
+let back: Look[2] = toBack(savedBack) ?? 'match';
+// 下架牌材、旧图案牌背换成新值后写回，下次不用再换。
+if (savedFin && savedFin !== fin) store('mj-tiles', fin);
+if (savedBack && savedBack !== back) store('mj-back', back);
 function applyFinish() {
   root.dataset.tiles = fin;
-  root.dataset.back = back === 'match' ? fin : back;
+  root.dataset.back = backOf(fin, back);
 }
 applyFinish();
 const savedSkin = store('mj-skin') || 'moon';
@@ -273,7 +276,7 @@ function updateThemeNote() {
 }
 function lookPreview([skin, tiles, reverse]: Look) {
   const art = SCENES.some(s => s === skin) ? ' illustrated' : '';
-  return `<span class="look-cover chip chip-${skin}${art}" aria-hidden="true" data-skin="${skin}" data-tiles="${tiles}" data-back="${reverse === 'match' ? tiles : reverse}">
+  return `<span class="look-cover chip chip-${skin}${art}" aria-hidden="true" data-skin="${skin}" data-tiles="${tiles}" data-back="${backOf(tiles, reverse)}">
     <span class="sample bk"><img src="${tileBase}back.svg" alt=""></span><span class="sample"><img src="${tileBase}dr.svg" alt=""></span>
   </span>`;
 }
@@ -1135,15 +1138,15 @@ function settingsPanel(): string {
   const swatch = (k: typeof SKINS[number]) => `<button type="button" class="sw${root.dataset.skin === k ? ' on' : ''}" data-act="setSkin" data-v="${k}" aria-pressed="${root.dataset.skin === k}"><i class="chip chip-${k}" data-skin="${k}"></i><span>${esc(t(`skin_${k}`))}</span></button>`;
   const fins = FINS.map((f) => {
     return `<button type="button" class="fin${fin === f ? ' on' : ''}" data-act="setFin" data-v="${f}" aria-pressed="${fin === f}">
-      <span class="fin-tiles" data-tiles="${f}" data-back="${f}">
+      <span class="fin-tiles" data-tiles="${f}" data-back="${MATCH[f]}">
         <span class="sample bk"><img src="${tileBase}back.svg" alt=""></span>
         <span class="sample"><img src="${tileBase}dr.svg" alt=""></span>
       </span><span>${esc(t(`fin_${f}`))}</span></button>`;
   }).join('');
-  const backs = (['match', ...FINS] as const).map(f => {
+  const backs = (['match', ...BACKS] as const).map(f => {
     const label = f === 'match' ? t('matchBack') : t(`back_${f}`);
     return `<button type="button" class="sw${back === f ? ' on' : ''}" data-act="setBack" data-v="${f}" aria-pressed="${back === f}">
-      ${f === 'match' ? '' : `<i data-back="${f}" aria-hidden="true"></i>`}<span>${esc(label)}</span></button>`;
+      <i data-back="${f === 'match' ? MATCH[fin] : f}" aria-hidden="true"></i><span>${esc(label)}</span></button>`;
   }).join('');
   return `<section class="pop set-panel" data-keep-scroll="settings" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>
     <label class="theme-switch"><span>${esc(t('themeRotate'))}</span><input type="checkbox" data-act="rotateThemes"${rotateThemes ? ' checked' : ''}></label>
@@ -2301,9 +2304,11 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     fin = v;
     applyFinish();
     selectSwatch(el);
+    const auto = document.querySelector<HTMLElement>('[data-act=setBack][data-v=match] i');
+    if (auto) auto.dataset.back = MATCH[v];
   },
   setBack(el) {
-    const v = el.dataset.v === 'match' ? 'match' : FINS.find(f => f === el.dataset.v);
+    const v = el.dataset.v === 'match' ? 'match' : BACKS.find(b => b === el.dataset.v);
     if (!v || v === back) return;
     back = v;
     applyFinish();

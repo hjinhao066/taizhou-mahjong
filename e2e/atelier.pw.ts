@@ -76,34 +76,44 @@ test('桌景及材质下载失败仍能看到牌字、牌背、底色并出牌',
   await expect(page.locator('.hand .t[data-id="' + id + '"]')).toHaveCount(0);
 });
 
-test('八副牌正反、侧家和预览一致，厚边与外形有区别', async ({page}) => {
+test('六副牌正面、侧家和预览一致；底座与牌背是纯色，外形各有区别', async ({page}) => {
   await page.addInitScript(() => localStorage.setItem('mj-tut-off', '1'));
   await roomWithBots(page);
   await page.click('[data-act=settings]');
   const result = await page.evaluate(async () => {
-    const shapes = new Set<string>(), edges = new Set<string>();
+    const shapes = new Set<string>(), bases = new Set<string>(), backs = new Set<string>();
     const wrong: string[] = [];
     const style = (sel: string, pseudo?: string) => getComputedStyle(document.querySelector(sel)!, pseudo);
+    // 纯色：没有图片、没有重复条纹；只允许统一的高光和明暗渐变
+    const plain = (s: CSSStyleDeclaration) => !/url\(|repeating-|radial-/.test(s.backgroundImage);
+    const ids: string[] = [];
     for (const option of document.querySelectorAll<HTMLButtonElement>('[data-act=setFin]')) {
       option.click();
       const id = option.dataset.v!;
+      ids.push(id);
       const front = style('.hand .t img');
-      const back = style('.opp-top .bk img');
-      const art = (side: string) => '/assets/stone-' + id + '-' + side + '.webp';
-      for (const side of ['face','back']) {
-        const img = new Image();
-        img.src = art(side);
-        await img.decode();
-      }
-      if (![front, style('.fin.on .sample:not(.bk) img')].every(s => s.backgroundImage.includes(art('face'))) ||
-          ![back, style('.fin.on .sample.bk img'), style('.opp-left .bk','::after'), style('.opp-right .bk','::after')]
-            .every(s => s.backgroundImage.includes(art('back')) && s.pointerEvents === 'none')) wrong.push(id);
+      const face = '/assets/stone-' + id + '-face.webp';
+      const img = new Image();
+      img.src = face;
+      await img.decode();
+      const reverse = [style('.opp-top .bk img'), style('.fin.on .sample.bk img')];
+      const sides = [style('.opp-left .bk','::after'), style('.opp-right .bk','::after')];
+      const base = style('.hand .t','::before');
+      if (![front, style('.fin.on .sample:not(.bk) img')].every(s => s.backgroundImage.includes(face)) ||
+          ![...reverse, ...sides].every(s => plain(s) && s.pointerEvents === 'none') ||
+          reverse[0].backgroundColor !== reverse[1].backgroundColor || !plain(base) ||
+          base.backgroundColor === 'rgba(0, 0, 0, 0)') wrong.push(id);
       shapes.add(front.borderRadius);
-      edges.add(style('.hand .t','::before').backgroundImage);
+      bases.add(base.backgroundColor);
+      backs.add(reverse[0].backgroundColor);
     }
-    return { shapes: shapes.size, edges: edges.size, wrong };
+    return { ids, shapes: shapes.size, bases: bases.size, backs: backs.size, wrong };
   });
-  expect(result).toEqual({ shapes: 8, edges: 8, wrong: [] });
+  expect(result).toEqual({ ids: ['ivory','pearl','porcelain','celadon','glacier','agate'], shapes: 6, bases: 6, backs: 6, wrong: [] });
+  // 下架的两款不再出现；牌背是随牌材 + 八种纯色
+  await expect(page.locator('[data-act=setFin][data-v=amber], [data-act=setFin][data-v=bamboo]')).toHaveCount(0);
+  await expect(page.locator('[data-act=setBack]')).toHaveCount(9);
+  await expect(page.locator('.back-row')).not.toContainText(/橘猫|紫贝|远山|盘龙|蓝星|竞速|月岭|绯樱/);
 });
 
 test('单选牌背不改正面，跨材质及刷新保留，切回随牌材后一起变', async ({page}) => {
@@ -112,21 +122,23 @@ test('单选牌背不改正面，跨材质及刷新保留，切回随牌材后�
   await page.click('[data-act=settings]');
   const root = page.locator('html');
   const choose = (v: string) => page.click('[data-act=setBack][data-v=' + v + ']');
-  await choose('glacier');
+  await choose('azure');
   await expect(root).toHaveAttribute('data-tiles', 'ivory');
-  await page.click('[data-act=setFin][data-v=bamboo]');
-  await expect(root).toHaveAttribute('data-back', 'glacier');
+  await page.click('[data-act=setFin][data-v=pearl]');
+  await expect(root).toHaveAttribute('data-back', 'azure');
   await expect(page.locator('[data-act=setBack][aria-pressed=true]')).toHaveCount(1);
   await page.reload();
-  await expect(root).toHaveAttribute('data-back', 'glacier');
-  await expect(root).toHaveAttribute('data-tiles', 'bamboo');
+  await expect(root).toHaveAttribute('data-back', 'azure');
+  await expect(root).toHaveAttribute('data-tiles', 'pearl');
   const { width, height } = page.viewportSize()!;
   if (height > width && width < 600) await page.click('[data-act=keepPortrait]');
   await page.click('[data-act=settings]');
   await choose('match');
-  await expect(root).toHaveAttribute('data-back', 'bamboo');
-  await page.click('[data-act=setFin][data-v=amber]');
-  await expect(root).toHaveAttribute('data-back', 'amber');
+  await expect(root).toHaveAttribute('data-back', 'violet');
+  await page.click('[data-act=setFin][data-v=agate]');
+  await expect(root).toHaveAttribute('data-back', 'wine');
+  // 「随牌材」的色块跟着牌材变
+  await expect(page.locator('[data-act=setBack][data-v=match] i')).toHaveAttribute('data-back', 'wine');
 });
 
 test('键盘打开设置后直接选牌，关闭回到原按钮', async ({page}) => {
@@ -137,7 +149,7 @@ test('键盘打开设置后直接选牌，关闭回到原按钮', async ({page})
   await expect(page.locator('.set-panel [data-act=closeOverlay]')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('[data-act=setSkin]').first()).toBeFocused();
-  await page.locator('[data-act=setBack][data-v=pearl]').press('Enter');
+  await page.locator('[data-act=setBack][data-v=bone]').press('Enter');
   await page.keyboard.press('Escape');
   await expect(gear).toBeFocused();
 });

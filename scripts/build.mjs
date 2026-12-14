@@ -1,6 +1,6 @@
 // 构建：打包客户端、拷贝素材，最后生成 Worker 的提示词
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build, transform } from 'esbuild';
 import { buildTileInk } from './tile-ink.mjs';
@@ -23,6 +23,10 @@ writeFileSync(out + 'app.css', (await transform(styles, { loader: 'css', minify:
 if (existsSync(p('design/tiles'))) cpSync(p('design/tiles'), out + 'tiles', { recursive: true, filter: (f) => !f.endsWith('.html') });
 buildTileInk(p('design/tiles/'), out + 'tiles/ink/');
 if (existsSync(p('design/assets'))) cpSync(p('design/assets'), out + 'assets', { recursive: true, filter: (f) => !f.endsWith('.md') });
+// 下架的牌材和图案牌背（12-14）留在 design/retired-finishes/ 备回滚，不发布；旧构建留在 public/ 的也清掉
+if (existsSync(p('design/retired-finishes'))) {
+  for (const f of readdirSync(p('design/retired-finishes')).filter((f) => f.endsWith('.webp'))) rmSync(out + 'assets/' + f, { force: true });
+}
 if (existsSync(p('static'))) cpSync(p('static'), out, { recursive: true });
 // 有配音包（主仓库）时：代码里会放的每句配音都要有文件，缺一个就构建失败（开源仓库没有配音包，跳过）
 if (existsSync(p('static/voice'))) {

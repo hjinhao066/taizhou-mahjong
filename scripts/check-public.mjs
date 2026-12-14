@@ -13,7 +13,7 @@ const glyphs = [...'mps'].flatMap(suit => [...'123456789'].map(n => suit + n)).c
 for (const f of ['assets/estuary-felt.webp', 'assets/zimo.webp', 'tiles/ink/back.svg',
   ...glyphs.flatMap(code => ['','en/'].map(lang => `tiles/ink/${lang}${code}.svg`)),
   'assets/estuary-felt-thumb.webp', 'assets/enamel-dials.webp',
-  ...['ivory','pearl','porcelain','celadon','glacier','amber','bamboo','agate'].flatMap(f => ['face','back'].map(side => `assets/stone-${f}-${side}.webp`)),
+  ...['ivory','pearl','porcelain','celadon','glacier','agate'].map(f => `assets/stone-${f}-face.webp`),
   ...['dragon', 'koi', 'moon', 'crane', 'rail', 'whale', 'court', 'firebird', 'cat'].flatMap(s => ['', '-tall', '-thumb'].map(size => `assets/table-${s}${size}.webp`)),
   ...['day', 'night'].flatMap(s => ['', '-small'].map(size => `assets/estuary-${s}${size}.webp`))]) {
   if (!existsSync(p(f)) || !statSync(p(f)).size) bad.push('public/' + f + ' 缺失或为空');
