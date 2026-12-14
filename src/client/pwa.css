@@ -1,4 +1,8 @@
 /* 主屏幕应用和扫码进房（包 B）。build.mjs 接在 app.css 后面 */
+/* iPhone 主屏幕应用（status-bar-style 是 black-translucent）：根元素至少一屏高（100vh 是整屏高），iOS 才把网页铺满整屏。
+   不加的话横着打开顶上空 62pt、竖屏底下短 62pt、竖屏安全区读成 0（iOS 27.2 模拟器实测，WebKit 301994 / 254868 同类）。
+   只在主屏幕应用里生效，浏览器里 100vh 比可见区高会多出一截可滚 */
+@media (display-mode: standalone) { html, body { min-height: 100vh; } }
 /* 有新版本的提示：顶部居中，让开刘海、状态栏和左右圆角 */
 .upd { position: fixed; z-index: 95; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translateX(-50%); max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
   min-height: 44px; padding: 10px 18px; border: 0; border-radius: 22px; background: #1E5E44; color: #F7F3E8; font: 600 15px/1.3 var(--font, system-ui); box-shadow: 0 0 0 1px rgba(242, 199, 107, .6), 0 8px 22px rgba(0, 0, 0, .35); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

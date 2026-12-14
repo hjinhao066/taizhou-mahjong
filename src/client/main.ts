@@ -2671,11 +2671,69 @@ function settleLater() {
   clearTimeout(settle);
   settle = window.setTimeout(() => {
     // 转完以后可视区偏了（offsetTop -62）就拉回来：页面不滚动，回到 0 没有副作用
-    if (visualViewport && Math.abs(visualViewport.offsetTop) > 1) scrollTo(0, 0);
+    if ((visualViewport && Math.abs(visualViewport.offsetTop) > 1) || strayScroll()) scrollTo(0, 0);
     cancelAnimationFrame(raf); raf = requestAnimationFrame(render);
   }, 600);
 }
 addEventListener('orientationchange', settleLater);
+// 主屏幕应用刚打开那一下安全区读成 0，几百毫秒后才变成 62/34，中间没有 resize 事件（iOS 27.2 模拟器实测）：
+// 牌桌尺寸按安全区算（layout()），安全区一变就重排
+if (typeof ResizeObserver !== 'undefined') {
+  const sp = document.createElement('div');
+  sp.setAttribute('aria-hidden', 'true');
+  sp.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+  document.body.appendChild(sp);
+  let seen = '';
+  new ResizeObserver(() => {
+    const b = sp.getBoundingClientRect(), k = `${b.width}x${b.height}`;
+    if (seen && k !== seen) { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); }
+    seen = k;
+  }).observe(sp, { box: 'border-box' });
+}
+// 主屏幕应用里根元素至少一屏高（pwa.css）。旧图标是不透明状态栏，竖屏可视区比一屏矮 62，网页就能被滚下去 62（转屏后 iOS 自己会滚，模拟器实测）。
+// 整页只有这一屏高（多出来的只是那条规则撑的）时滚了就拉回顶上；内容真比一屏高的不管
+let vhProbe: HTMLElement | null = null;
+function strayScroll(): boolean {
+  if (scrollY === 0 || (navigator as any).standalone !== true) return false;
+  // 正在打字：iOS 为了让输入框露在键盘上面会滚整页，别拉回去
+  if ((document.activeElement as HTMLElement | null)?.matches('input, textarea, [contenteditable="true"]')) return false;
+  if (!vhProbe || !vhProbe.isConnected) {
+    vhProbe = document.createElement('div');
+    vhProbe.setAttribute('aria-hidden', 'true');
+    vhProbe.style.cssText = 'position:absolute;left:0;top:0;width:0;height:100vh;visibility:hidden;pointer-events:none';
+    document.body.appendChild(vhProbe);
+  }
+  return document.documentElement.scrollHeight <= vhProbe.offsetHeight + 1;
+}
+addEventListener('scroll', () => { if (strayScroll()) scrollTo(0, 0); }, { passive: true });
+// 主屏幕应用改成 black-translucent 状态栏后，iOS 弹键盘时不再缩短可视区、也不滚动（模拟器实测：横屏首页房间号输入框整个被键盘盖住；
+// 旧的不透明状态栏会缩到 173 再滚上去）。自己把输入框所在的那层（最近的 fixed 祖先，没有就是 #app 下那一层）往上挪到键盘上面，键盘收起就复原
+let lifted: HTMLElement | null = null;
+function keyboardLift() {
+  const vv = visualViewport, el = document.activeElement as HTMLElement | null;
+  const typing = !!el && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]), textarea, [contenteditable="true"]');
+  let layer: HTMLElement | null = null;
+  if (vv && typing && (navigator as any).standalone === true && innerHeight - (vv.offsetTop + vv.height) > 60) {
+    for (let p = el!.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (getComputedStyle(p).position === 'fixed') { layer = p; break; }
+    }
+    layer ??= el!.closest<HTMLElement>('#app > *');
+  }
+  if (lifted && lifted !== layer) { lifted.style.translate = ''; lifted = null; }
+  if (!layer || !vv) return;
+  const cur = lifted === layer ? parseFloat(layer.style.translate.split(' ')[1] || '0') || 0 : 0;
+  const r = el!.getBoundingClientRect(), top = r.top - cur, bottom = r.bottom - cur;
+  const need = bottom + 12 - (vv.offsetTop + vv.height);
+  const lift = need > 0 ? Math.min(need, Math.max(0, top - vv.offsetTop - 8)) : 0;
+  layer.style.translate = lift > 0 ? `0 ${-Math.round(lift)}px` : '';
+  lifted = lift > 0 ? layer : null;
+}
+if (visualViewport) {
+  visualViewport.addEventListener('resize', keyboardLift);
+  visualViewport.addEventListener('scroll', keyboardLift);
+}
+document.addEventListener('focusin', () => setTimeout(keyboardLift, 50));
+document.addEventListener('focusout', () => setTimeout(keyboardLift, 50));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) S.conn?.kick(); });
 addEventListener('online', () => S.conn?.kick());
 

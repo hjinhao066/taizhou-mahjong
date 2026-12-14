@@ -68,8 +68,10 @@ describe('主屏幕全屏：manifest 和 meta', () => {
     const html = readFileSync(root + 'public/index.html', 'utf8');
     expect(html).toMatch(/<link rel="manifest" href="manifest\.webmanifest">/);
     expect(html).toMatch(/<meta name="apple-mobile-web-app-capable" content="yes">/);
-    // iOS 26：black-translucent + viewport-fit=cover 会让主屏幕应用短一截（经验库 bugfix G10），用不透明的 black
-    expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="black">/);
+    // black-translucent：网页画到状态栏底下，横着打开也铺满整屏（老大 12-13 顶上空一条）。
+    // 它单用会让视图短一截（经验库 bugfix G10），要配 pwa.css 里主屏幕应用的根元素至少 100vh，两样缺一不可
+    expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">/);
+    expect(readFileSync(root + 'public/app.css', 'utf8')).toMatch(/@media ?\(display-mode: ?standalone\) ?\{ ?html, ?body ?\{ ?min-height: ?100vh/);
     expect(html).toMatch(/<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/);
     expect(html).toMatch(/viewport-fit=cover/);
     const build = html.match(/window\.BUILD="(\d{14})"/)?.[1];

@@ -168,7 +168,7 @@ test.describe('加到主屏幕、二维码、自动更新', () => {
     await page.goto('/?lang=zh');
     expect(await page.locator('link[rel="manifest"]').getAttribute('href')).toBe('manifest.webmanifest');
     expect(await page.locator('meta[name="apple-mobile-web-app-capable"]').getAttribute('content')).toBe('yes');
-    expect(await page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute('content')).toBe('black');
+    expect(await page.locator('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute('content')).toBe('black-translucent');
     const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
     expect((await request.get('/' + touch)).status()).toBe(200);
     const man = await (await request.get('/manifest.webmanifest')).json();

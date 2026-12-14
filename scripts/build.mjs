@@ -90,7 +90,7 @@ writeFileSync(out + 'index.html', `<!doctype html>
 <meta name="theme-color" content="#1E5E44">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="椒江麻将">
 <title>台州椒江麻将</title>
 <link rel="icon" href="tiles/dr.svg">

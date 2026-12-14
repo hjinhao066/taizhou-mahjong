@@ -36,6 +36,8 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
+/* 主屏幕应用里根元素要整屏高，iOS 才铺满整屏（横着打开顶上不空 62pt，竖屏底下不短一截；见 pwa.css） */
+@media (display-mode: standalone) { html, body { height: 100vh; } }
 body {
   font: 15px/1.35 var(--font); color: var(--ink); background: var(--room) url(assets/bg-jade.webp) center / cover no-repeat;
   -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; overscroll-behavior: none;
@@ -100,7 +102,7 @@ html[lang="en"] .title { font-size: min(clamp(40px, 11vh, 76px), 12vw); }
 
 /* ---------- 弹出层 ---------- */
 .veil { position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 40; }
-.sheet { position: fixed; z-index: 41; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); display: flex; flex-direction: column;
+.sheet { position: fixed; z-index: 41; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); display: flex; flex-direction: column;
   background: var(--panel); color: var(--panel-ink); border-radius: 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, .45); padding: 6px 14px 14px; }
 .sheet.sm { width: min(420px, calc(100vw - 24px)); }
 .sheet .muted { color: var(--panel-ink-2); }
@@ -127,7 +129,7 @@ html[lang="en"] .title { font-size: min(clamp(40px, 11vh, 76px), 12vw); }
 .result .res.neg { color: var(--neg); }
 .sh-acts { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding-top: 12px; }
 .toast { position: fixed; z-index: 60; left: 50%; top: calc(54px + env(safe-area-inset-top)); transform: translateX(-50%); background: rgba(0, 0, 0, .78); color: #fff; padding: 10px 16px; border-radius: 12px; max-width: calc(100vw - 32px); text-align: center; }
-.netbar { position: fixed; z-index: 55; left: 0; right: 0; top: 0; height: 28px; display: grid; place-items: center; background: #8A2A12; color: #fff; font-size: 14px; }
+.netbar { position: fixed; z-index: 55; left: 0; right: 0; top: 0; box-sizing: border-box; height: calc(28px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); display: grid; place-items: center; background: #8A2A12; color: #fff; font-size: 14px; }
 .loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; color: var(--ink-2); }
 .callout { position: fixed; z-index: 50; left: 50%; top: 42%; transform: translate(-50%, -50%); font: 400 clamp(48px, 14vh, 96px)/1 var(--brush); color: var(--gold); text-shadow: 0 6px 18px rgba(0, 0, 0, .6); pointer-events: none; animation: pop .9s cubic-bezier(.2, .9, .3, 1.2); }
 html[lang="en"] .callout { font: 800 clamp(36px, 10vh, 72px)/1 Georgia, serif; }

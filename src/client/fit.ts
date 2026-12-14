@@ -1,9 +1,10 @@
 // iPhone 主屏幕应用的两件事（老大 12-12「横屏顶部空出一条绿色」）：
 // 1. 安全区：横屏左右各有刘海和圆角（iPhone 18 Pro 各 62pt），底部横条 20pt。牌桌尺寸要按扣掉安全区后的宽高算，
 //    不然手牌最右一张、名牌最左边被切掉（模拟器实测，之前只按 innerWidth 算）。
-// 2. 横着拿手机打开主屏幕图标时，iOS 按竖屏状态栏给网页让出顶部 62pt，网页画不到（iOS 27.2 模拟器复现：
-//    inner 874×340，screen 短边 402）；竖过来再横回去就好。状态栏样式（default / black / black-translucent）、
-//    manifest fullscreen、改 theme-color、全屏 API 都试过，网页这边去不掉，只能提示用户转一下。
+// 2. 横着拿手机打开主屏幕图标时，iOS 按竖屏状态栏给网页让出顶部 62pt（iOS 27.2 模拟器复现：inner 874×340，screen 短边 402）。
+//    12-13 起状态栏改成 black-translucent，再加 pwa.css 里「主屏幕应用的 html、body 至少 100vh」，新加的图标横竖都铺满整屏，
+//    不再让出这一条（模拟器实测，见 /Users/jinhao/reports/mahjong-pwa-landscape-20261213/README.md）。
+//    状态栏样式是添加图标那一刻存下的：没删掉重加的旧图标（black）仍会让出这一条，lostTop() 照旧检测、提示用户转一下。
 let probe: HTMLElement | null = null;
 
 /** 当前安全区（px）。用一个隐藏的 div 读 env(safe-area-inset-*)，每次布局都读，转屏后跟着变 */

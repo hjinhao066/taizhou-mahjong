@@ -721,6 +721,12 @@ document.addEventListener('pointercancel', (e) => { if (drag && e.pointerId === 
 setInterval(() => { if (S.screen === 'room' && S.turnLeft > 0) render(); }, 1000);
 let raf = 0;
 addEventListener('resize', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); });
+// 主屏幕应用里 html、body 是一屏高（ddz.css）。旧图标是不透明状态栏，竖屏可视区比一屏矮 62，转屏后 iOS 会把整页滚下去 62：这页本来不滚，滚了就拉回（打字时不管）
+addEventListener('scroll', () => {
+  if (scrollY === 0 || (navigator as any).standalone !== true) return;
+  if ((document.activeElement as HTMLElement | null)?.matches('input, textarea, [contenteditable="true"]')) return;
+  scrollTo(0, 0);
+}, { passive: true });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) S.conn?.kick(); });
 addEventListener('online', () => S.conn?.kick());
 
