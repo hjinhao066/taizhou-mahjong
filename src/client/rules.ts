@@ -136,7 +136,7 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_1
     <li>${L('未胡家：牌点 = 胡数 × 2^番数，只算刻、杠、将和花；番只算花、门风刻杠、中发刻杠。', 'Other players: points = Hu points × 2^Fan, counting only pungs, kongs, pairs and flowers; Fan only from flowers, seat-wind sets and dragon sets.')}</li>
     ${nw ? '' : `<li id="rule-loser-wild3">${L(`未胡家手里有 3 张及以上得（赖子）：另加 ${R.loserWild3.hu} 胡、${R.loserWild3.fan} 番。例：手里只有 3 张得（赖子），${R.loserWild3.hu} × 2<sup>${R.loserWild3.fan}</sup> = ${R.loserWild3.hu * 2 ** R.loserWild3.fan}，进位记 ${Math.ceil(R.loserWild3.hu * 2 ** R.loserWild3.fan / R.roundTo) * R.roundTo}。`, `A non-winner holding 3 or more Wilds adds ${R.loserWild3.hu} Hu and ${R.loserWild3.fan} Fan. E.g. only 3 Wilds: ${R.loserWild3.hu} × 2<sup>${R.loserWild3.fan}</sup> = ${R.loserWild3.hu * 2 ** R.loserWild3.fan}, rounded up to ${Math.ceil(R.loserWild3.hu * 2 ** R.loserWild3.fan / R.roundTo) * R.roundTo}.`)}</li>`}
     <li>${L(`不是整 ${R.roundTo} 就往上进位：132 记 140。`, `Round up to the next ${R.roundTo}: 132 becomes 140.`)}</li>
-    <li>${L(`封顶（劣子）：${cap} 及以上按 ${cap} 算。`, `Cap (Liezi): ${cap} or more counts as ${cap}.`)}</li></ul>
+    <li>${L(`封顶（劣子）：进位后到 ${cap} 及以上按 ${cap} 算，所以原始 ${cap - R.roundTo + 1}～${cap - 1} 进位成 ${cap}，也算劣子。`, `Cap (Liezi): if the rounded points reach ${cap} or more, they count as ${cap}, so ${cap - R.roundTo + 1}–${cap - 1} rounds up to ${cap} and is capped too.`)}</li></ul>
     <h3>${L('5.4 结算', '5.4 Payment')}</h3>
     <ul><li>${d === 1
       ? L('牌点直接当分：钱 = 牌点 × w。两家里有庄家 w = 1，付全额；两家都是闲家 w = ½，付一半。', 'Points are paid as they are: money = points × w. w = 1 (full) if either player is the Dealer, ½ (half) between two Non-dealers.')
