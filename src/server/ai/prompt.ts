@@ -1,6 +1,8 @@
 // 把局面写成给大模型看的文字，加一份带编号的合法动作清单
 import { kindAs, legal, type Action, type Game, type Meld } from '../../engine/game';
-import { PHRASES } from '../../engine/chat';
+import { PHRASES, WILD_IDS } from '../../engine/chat';
+/** 大模型能选的快捷语：赖子梗说的是真手牌，不给模型选（老大 12-14） */
+const AI_SAY = PHRASES.map((p, i) => [i, p] as const).filter(([i]) => !(WILD_IDS as readonly number[]).includes(i));
 import { kindName, kindOf, seatWind } from '../../engine/tiles';
 import { PERSONA_PROMPTS, SYSTEM_PROMPT } from './prompts.gen';
 
@@ -89,7 +91,7 @@ export function describe(g: Game, seat: number, choices: Choice[]): string {
   lines.push('可选动作（只能选一个编号）：');
   choices.forEach((c, i) => lines.push(`${i}. ${c.label}`));
   lines.push('');
-  lines.push('快捷语（say 字段可选，大多数时候填 -1）：' + PHRASES.map((p, i) => `${i}=${p}`).join('；'));
+  lines.push('快捷语（say 字段可选，大多数时候填 -1）：' + AI_SAY.map(([i, p]) => `${i}=${p}`).join('；'));
   return lines.join('\n');
 }
 
@@ -101,7 +103,7 @@ export function parseReply(text: string, n: number): { a: number; why: string; w
     const o = JSON.parse(m[0]);
     const a = Number(o.a);
     if (!Number.isInteger(a) || a < 0 || a >= n) return null;
-    const say = Number.isInteger(Number(o.say)) && Number(o.say) >= 0 && Number(o.say) < PHRASES.length ? Number(o.say) : -1;
+    const say = Number.isInteger(Number(o.say)) && Number(o.say) >= 0 && AI_SAY.some(([i]) => i === Number(o.say)) ? Number(o.say) : -1;
     return { a, why: typeof o.why === 'string' ? o.why.slice(0, 40) : '', whyEn: typeof o.why_en === 'string' ? o.why_en.replace(/[^\x20-\x7e]/g, '').slice(0, 80) : '', say };
   } catch { return null; }
 }

@@ -2,7 +2,7 @@
 // 牌桌的 DOM 结构和 class 照设计会话的 design/mockup/table.js，样式直接用它的 table.css。
 import { homeSide } from './homeside';
 import { morphHTML } from './morph';
-import { EMOTES, MEMORY_FIRST, PHRASES, QUICK_COUNT, VOICED_COUNT } from '../engine/chat';
+import { EMOTES, MEMORY_FIRST, QUICK_IDS, VOICED_COUNT } from '../engine/chat';
 import { PERSONAS } from '../server/ai/catalog';
 import {
   code, detectLang, emoteLabel, errText, itemText, lang, modelLabel, personaLabel, phrase, seatName, setLang, t,
@@ -1158,7 +1158,7 @@ document.addEventListener('change', (e) => {
 function chatPanel(): string {
   return `<section class="pop chat-panel" aria-label="${esc(t('chat'))}"><div class="pop-head"><b>${esc(t('chat'))}</b>
     <span>${ib('close', t('close'), 'closeOverlay')}</span></div>
-    <div class="pop-list">${PHRASES.slice(0, QUICK_COUNT).map((_, i) => `<button type="button" data-act="say" data-i="${i}">${esc(phrase(i))}</button>`).join('')}</div></section>`;
+    <div class="pop-list">${QUICK_IDS.map((i) => `<button type="button" data-act="say" data-i="${i}">${esc(phrase(i))}</button>`).join('')}</div></section>`;
 }
 function emoteImg(i: number, cls = ''): string {
   const e = EMOTES[i];

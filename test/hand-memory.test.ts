@@ -207,8 +207,8 @@ describe('Room：同桌同人接着打', () => {
 
 // ---------- 句表、配音、隔离 ----------
 describe('记忆句表：独立于原快捷语，一处定义', () => {
-  it('原 PHRASES/PHRASES_EN 仍是 25 句、配音数不变；记忆句从 25 起，编号 = 表里的位置', () => {
-    expect([PHRASES.length, PHRASES_EN.length, VOICED_COUNT, MEMORY_FIRST, QUICK_COUNT]).toEqual([25, 25, 25, 25, 22]);
+  it('PHRASES/PHRASES_EN 28 句（12-14 加赖子梗 p25–p27）都有配音；记忆句从 28 起，编号 = 表里的位置', () => {
+    expect([PHRASES.length, PHRASES_EN.length, VOICED_COUNT, MEMORY_FIRST, QUICK_COUNT]).toEqual([28, 28, 28, 28, 22]);
     expect(PHRASES[24]).toBe('先说好，今天谁赢谁请夜宵。');
     expect(MEMORY_LINES).toHaveLength(17);
     MEMORY_LINES.forEach((l, i) => {
@@ -216,8 +216,8 @@ describe('记忆句表：独立于原快捷语，一处定义', () => {
       expect(memoryPhrase(MEMORY_FIRST + i, false)).toBe(l.zh);
       expect(memoryPhrase(MEMORY_FIRST + i, true)).toBe(l.en);
     });
-    expect(memoryNo('bWinOnH')).toBe(29); // 固定桌 66620 第二局看到的 p29
-    for (const i of [-1, 0, 24, 1.5, MEMORY_FIRST + 17, NaN]) expect(memoryPhrase(i, false)).toBe('');
+    expect(memoryNo('bWinOnH')).toBe(32); // 固定桌 66620 第二局看到的那句（12-14 赖子梗占了 25–27，记忆句整体后移 3）
+    for (const i of [-1, 0, 24, 27, 1.5, MEMORY_FIRST + 17, NaN]) expect(memoryPhrase(i, false)).toBe('');
     expect(memoryNo('draw', '没这个性格')).toBe(-1);
   });
 
@@ -259,7 +259,7 @@ describe('记忆句表：独立于原快捷语，一处定义', () => {
     r.connect('p1', '甲');
     expect(r.handle('p1', { t: 'say', p: 0 })).toBeNull();
     f.run(4000);
-    for (const p of [QUICK_COUNT, 24, MEMORY_FIRST, 29, 41, 42, -1, 1.5]) expect(r.handle('p1', { t: 'say', p }), String(p)).toBe('noPhrase');
+    for (const p of [QUICK_COUNT, 24, MEMORY_FIRST, 32, 41, 44, -1, 1.5]) expect(r.handle('p1', { t: 'say', p }), String(p)).toBe('noPhrase');
   });
 
   it('Banter 队列：记忆编号只给记忆句、记忆句只能用记忆编号；hold 住的不排闹钟（等牌局事件放开）；dropMem 只清记忆句', () => {

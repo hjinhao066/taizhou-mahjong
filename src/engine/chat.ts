@@ -2,8 +2,13 @@
 // 快捷语以 design/mockup/data.js 的 14 句为准（英文 phrasesEn，顺序一一对应）。配音是付费 TTS 预录的 mp3（static/voice/，见 README）。
 // 其余三句只用于电脑应景接话，不在快捷语菜单里；12-13 也补录了配音。
 export const QUICK_COUNT = 22;
-/** 有预录配音的句数：p0 到 p24（快捷语 22 句 + 电脑接话 3 句）。check-voice 按这个数查文件 */
-export const VOICED_COUNT = 25;
+/** 有预录配音的句数：p0 到 p27（快捷语 22 句 + 电脑接话 3 句 + 赖子梗 3 句）。check-voice 按这个数查文件 */
+export const VOICED_COUNT = 28;
+/** 赖子梗（老大 12-14）：真人能从菜单选，电脑开局按手里的赖子说（server/banter.ts wildOpening）。大模型不许用：说的是真手牌 */
+export const WILD_IDS = [25, 26, 27] as const;
+/** 快捷语菜单里的句子编号（真人能发的）：0–21 和赖子梗；22–24 只给电脑接话用 */
+export const QUICK_IDS: readonly number[] = [...Array.from({ length: QUICK_COUNT }, (_, i) => i), ...WILD_IDS];
+export const isQuick = (p: unknown): boolean => typeof p === 'number' && QUICK_IDS.includes(p);
 export const PHRASES = [
   '快点吧，我等到花儿都谢了',
   '不好意思，又要胡了',
@@ -31,6 +36,10 @@ export const PHRASES = [
   '茶还没凉呢，你又杠上了！',
   '哎哟，这张你都摸得到！',
   '先说好，今天谁赢谁请夜宵。',
+  // p25–p27：赖子梗（老大 12-14，只要这 3 句）：起手 0 个赖子 / 3 个及以上 / 起手就听
+  '我靠，怎么一个赖子都没有！',
+  '不好意思，赖子全跑我这儿来了～',
+  '起手就听牌，不好意思啦！',
 ] as const;
 export const PHRASES_EN = [
   'Hurry up, my flowers have wilted waiting!',
@@ -58,6 +67,9 @@ export const PHRASES_EN = [
   "Another kong? My tea’s still hot!",
   "How did you pull that one?",
   "Winner buys us all a midnight snack!",
+  'Seriously? Not a single wild!',
+  'Sorry, all the wilds came running to me~',
+  'Ready to win off the deal. Sorry, not sorry!',
 ] as const;
 
 /** 牌友记忆句（src/server/hand-memory.ts）：同桌接着打的下一局，电脑偶尔接一句「上把」。

@@ -20,15 +20,15 @@ test('整局托管打完：快捷语、吃碰杠胡、报牌名、连庄都放�
   test.setTimeout(240_000);
   await countSpeech(page);
   await roomWithBots(page, 'zh');
-  // 22 句快捷语，四个座位各放一遍（头像不同声音不同），再喊一次碰、胡
+  // 有配音的 28 句（快捷语 22 + 电脑接话 3 + 赖子梗 3），四个座位各放一遍（头像不同声音不同），再喊一次碰、胡
   const n = await page.evaluate(() => {
     const w = window as any;
     let k = 0;
-    for (let i = 0; i < 22; i++) for (let s = 0; s < 4; s++) { w.__mjSay(i, s); k++; }
+    for (let i = 0; i < 28; i++) for (let s = 0; s < 4; s++) { w.__mjSay(i, s); k++; }
     w.__mjCallout('peng', 1); w.__mjCallout('hu', 2);
     return k;
   });
-  expect(n).toBe(88);
+  expect(n).toBe(112);
   // 吃碰杠胡只喊一个词，不连着念被拿走的那张（12-13）
   const calls = (await audio(page)).asked.filter((k) => /^(chi|peng|gang|hu|zimo)/.test(k));
   expect(calls).toEqual(['peng', 'hu']);

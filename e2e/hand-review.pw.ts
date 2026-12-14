@@ -132,11 +132,11 @@ test('键盘：Enter 展开、换选和返回，焦点留在原处；下一局�
   await expect(page.locator('.hand')).toBeVisible();
   await expect(page.locator('.hr')).toHaveCount(0);
   s.tick(11500);
-  // p29：东风放给南家的上把记忆，只出气泡、不请求任何录音
+  // p32（12-14 前是 p29，记忆句整体后移 3）：东风放给南家的上把记忆，只出气泡、不请求任何录音
   await expect.poll(() => s.cries.map((x) => x.seat)).toEqual([1]);
-  expect(s.chats.every((x) => x.p < 25)).toBe(true); // 普通 chat 不带记忆录音编号
+  expect(s.chats.every((x) => x.p < 28)).toBe(true); // 普通 chat 不带记忆句编号（12-14 起记忆句从 28 开始，25–27 是有配音的赖子梗）
   await expect(page.locator('.bubble')).toContainText(/你.*张|你打/);
   const asked: string[] = await page.evaluate(() => (window as any).__mjAudio().asked);
-  expect(asked.filter((id) => /^p(2[5-9]|[3-9]\d)/.test(id))).toHaveLength(0);
+  expect(asked.filter((id) => /^p(2[89]|[3-9]\d)/.test(id))).toHaveLength(0); // 记忆句（28 起）没有录音
   expect(s.errors).toEqual([]);
 });

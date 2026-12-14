@@ -2,8 +2,8 @@
 // 和运行环境无关，DO 和测试都用它。
 import { DEFAULT_RULES, DEFAULT_TIMING, capOf, divOf, PACES, VARIANTS, rulesFor, type Pace, type RuleConfig, type TimingConfig, type Variant } from '../engine/config';
 import { decide } from '../engine/ai';
-import { CHAT_COOLDOWN_MS, EMOTES, MEMORY_FIRST, PHRASES, QUICK_COUNT } from '../engine/chat';
-import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat, type Utter } from './banter';
+import { CHAT_COOLDOWN_MS, EMOTES, MEMORY_FIRST, PHRASES, WILD_IDS, isQuick } from '../engine/chat';
+import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat, type Utter, wildOpening } from './banter';
 import { MEM_DELAY_MS, MEM_HOLD_MS, memorySeed, plan as planMemory, sameTable, snapshot, type Prev } from './hand-memory';
 import { GREEN, RED, mulberry32 } from '../engine/tiles';
 import { act, canHuWith, isTenpai, legal, newGame, waitingOn, type Action, type Game } from '../engine/game';
@@ -524,7 +524,7 @@ export class Room {
         return null;
       }
       case 'say': {
-        if (!Number.isInteger(m.p) || m.p < 0 || m.p >= QUICK_COUNT) return 'noPhrase';
+        if (!isQuick(m.p)) return 'noPhrase'; // 菜单里的句子（0–21 和赖子梗 25–27）
         const e1 = this.chat(s, { t: 'chat', seat: s, p: m.p });
         if (!e1) this.banter.spoke(this.io.now());
         return e1;
@@ -738,6 +738,19 @@ export class Room {
     this.banter.enqueue({ seat: m.seat, kind: 'say', p: m.p, mem: true }, now + MEM_DELAY_MS, now + MEM_HOLD_MS);
   }
 
+  /** 赖子梗（老大 12-14）：开局 2～6 秒后电脑按手里的赖子说一句；每个电脑最多一句、整桌最多两句，无赖子版不说。
+   *  已经排了上局记忆句的电脑不再排（enqueue 一人一句） */
+  private queueWildOpening() {
+    const g = this.d.game!;
+    const bots = this.d.seats.map((x) => !!x?.bot);
+    const now = this.io.now();
+    // 单独的随机数：不吃房间的 io.rnd，别的随机（电脑出牌、闲聊、洗牌）照旧不变
+    const rnd = mulberry32((memorySeed(this.d.code ?? '', this.d.handNo) ^ 0x5bd1e995) >>> 0);
+    wildOpening(g, bots, rnd).forEach((x, i) => {
+      this.banter.enqueue({ seat: x.seat, kind: 'say', p: x.p }, now + 2000 + i * 4000 + Math.floor(rnd() * 1500), now + 20000);
+    });
+  }
+
   private startHand(aborted: boolean) {
     // 取出上局快照并立刻清掉：只用这一次（重连、重建、作废重发都不会再用）
     const prev = aborted ? null : this.prevHand;
@@ -762,6 +775,7 @@ export class Room {
     this.banter.newHand(this.d.seats.map((x) => (x?.bot ? x.ai?.persona ?? '' : null)));
     this.banterN = -1; this.nagKey = ''; this.nagAt = Infinity;
     this.queueMemory(prev);
+    this.queueWildOpening();
     // 起手满贯也走统一的结算和广播路径。finishHand 已存档，避免重复写入。
     if (this.d.game.phase !== 'over') this.persist();
     this.afterAction();
@@ -1003,7 +1017,7 @@ export class Room {
         } else {
           this.log(s, shown ?? null, res.reply!.why, res.reply!.whyEn, false);
           const say = res.reply!.say;
-          if (say >= 0 && say < PHRASES.length) { const now = this.io.now(); this.banter.enqueue({ seat: s, kind: 'say', p: say }, now, now + 15000); }
+          if (say >= 0 && say < PHRASES.length && !(WILD_IDS as readonly number[]).includes(say)) { const now = this.io.now(); this.banter.enqueue({ seat: s, kind: 'say', p: say }, now, now + 15000); }
         }
         this.afterAction();
       });

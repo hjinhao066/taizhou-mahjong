@@ -269,20 +269,49 @@ test('两个真人 + 两个电脑：邀请链接加入，各看各的手牌，�
   await ctx.close();
 });
 
-test('快捷语：22 句、气泡、付费 TTS 预录的真人配音按语言放', async ({ page }, info) => {
+test('快捷语：25 句（22 句 + 赖子梗 3 句）、气泡、付费 TTS 预录的真人配音按语言放', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', '只在桌面跑');
   const got: string[] = [];
   page.on('response', (r) => { const m = /\/voice\/(zh|en)\/(m1|m2|f1|f2)\/(p\d+)\.mp3$/.exec(r.url()); if (m && r.status() === 200) got.push(m[1] + ':' + m[3]); });
   for (const lang of ['zh', 'en'] as const) {
     await roomWithBots(page, lang);
     await page.click('[data-act="chat"]');
-    await expect(page.locator('.chat-panel [data-act="say"]')).toHaveCount(22);
+    await expect(page.locator('.chat-panel [data-act="say"]')).toHaveCount(25);
     const want = lang === 'zh' ? '再来一局' : 'One more round!';
     await page.locator('.chat-panel [data-act="say"]').nth(13).click();
     await expect(page.locator('.bubble').filter({ hasText: want })).toBeVisible();
     await expect.poll(() => got.includes(lang + ':p13')).toBe(true);
     await page.evaluate(() => localStorage.removeItem('mj-lang'));
   }
+});
+
+test('赖子梗快捷语 p25–p27（老大 12-14）：菜单里排在最后，选了出气泡、按语言放配音，没有一个 404', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', '只在桌面跑');
+  const got: string[] = [], bad: string[] = [];
+  page.on('response', (r) => {
+    if (!r.url().includes('/voice/')) return;
+    if (r.status() !== 200) bad.push(r.status() + ' ' + r.url());
+    const m = /\/voice\/(zh|en)\/(m1|m2|f1|f2)\/(p\d+)\.mp3$/.exec(r.url()); if (m) got.push(m[1] + ':' + m[3]);
+  });
+  page.on('requestfailed', (r) => { if (r.url().includes('/voice/')) bad.push('failed ' + r.url()); });
+  const TEXT = {
+    zh: ['我靠，怎么一个赖子都没有！', '不好意思，赖子全跑我这儿来了～', '起手就听牌，不好意思啦！'],
+    en: ['Seriously? Not a single wild!', 'Sorry, all the wilds came running to me~', 'Ready to win off the deal. Sorry, not sorry!'],
+  };
+  for (const lang of ['zh', 'en'] as const) {
+    await roomWithBots(page, lang);
+    await page.click('[data-act="chat"]');
+    const items = page.locator('.chat-panel [data-act="say"]');
+    await expect(items).toHaveCount(25);
+    expect(await items.evaluateAll((els) => els.slice(-3).map((e) => (e as HTMLElement).dataset.i))).toEqual(['25', '26', '27']);
+    expect(await items.evaluateAll((els) => els.slice(-3).map((e) => e.textContent))).toEqual(TEXT[lang]);
+    const pick = lang === 'zh' ? 26 : 27;
+    await page.locator(`.chat-panel [data-act="say"][data-i="${pick}"]`).click();
+    await expect(page.locator('.bubble').filter({ hasText: TEXT[lang][pick - 25] })).toBeVisible();
+    await expect.poll(() => got.includes(`${lang}:p${pick}`)).toBe(true);
+    await page.evaluate(() => localStorage.removeItem('mj-lang'));
+  }
+  expect(bad).toEqual([]);
 });
 
 test('布局：顶栏房间信息不被对家盖住，名牌不出屏；电脑性格不重复、头像按性格', async ({ page }, info) => {

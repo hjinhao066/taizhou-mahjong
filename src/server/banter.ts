@@ -4,6 +4,38 @@
 // 不泄露牌情：「手气太差」这类是开局随机虚张声势，不看真实手牌；只对亮出来的东西（碰、杠、白板）起哄。
 
 import { MEMORY_FIRST } from '../engine/chat';
+import { isTenpai, type Game } from '../engine/game';
+import { kindOf } from '../engine/tiles';
+import { discardWaits } from '../engine/waits';
+
+/** 赖子梗（老大 12-14）：开局按电脑手里的赖子说一句。这几句故意说真手牌（老大要的热闹），所以只在这里用，大模型不许选 */
+export const WILD_NONE = 25, WILD_MANY = 26, WILD_TING = 27;
+/** 0 个赖子很常见（约七成），只按这个概率开口，不然每局都刷 */
+export const WILD_NONE_P = 0.12;
+/** 整桌开局最多几句（每个电脑最多一句） */
+export const WILD_OPEN_MAX = 2;
+
+/** 起手听没听：庄家多一张，打掉某张能听就算；闲家直接看听不听 */
+function dealtTenpai(g: Game, s: number): boolean {
+  const h = g.p[s].hand;
+  if (s !== g.dealer) return isTenpai(g, s);
+  return discardWaits(h, h, g.deKind, g.flowerKind, g.whiteAs ?? -1).size > 0;
+}
+
+/** 开局赖子梗：没有得（无赖子版）不说；听牌说 p27，3 个及以上赖子说 p26，0 个赖子按概率说 p25。
+ *  每个电脑最多一句，整桌最多两句，按听牌 > 多赖子 > 没赖子排 */
+export function wildOpening(g: Game, bots: boolean[], rnd: () => number): { seat: number; p: number }[] {
+  if (g.deKind < 0 || g.rules.wilds === false || g.phase === 'over') return [];
+  const out: { seat: number; p: number; rank: number }[] = [];
+  for (let s = 0; s < 4; s++) {
+    if (!bots[s]) continue;
+    const w = g.p[s].hand.filter((t) => kindOf(t) === g.deKind).length;
+    if (dealtTenpai(g, s)) out.push({ seat: s, p: WILD_TING, rank: 0 });
+    else if (w >= 3) out.push({ seat: s, p: WILD_MANY, rank: 1 });
+    else if (w === 0 && rnd() < WILD_NONE_P) out.push({ seat: s, p: WILD_NONE, rank: 2 });
+  }
+  return out.sort((a, b) => a.rank - b.rank || a.seat - b.seat).slice(0, WILD_OPEN_MAX).map(({ seat, p }) => ({ seat, p }));
+}
 
 /** 句子分类 → PHRASES 下标（见 src/engine/chat.ts） */
 export const LINES = {
