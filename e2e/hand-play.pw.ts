@@ -200,7 +200,6 @@ test.describe('预打', () => {
   });
 
   test('能自摸：不自动打，胡的按钮出来，标记保留；能杠也一样', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('mj-auto-hu', '0')); // 手动胡模式
     await start(page);
     await othersTurn(page);
     await longPress(page, id(NAN));
@@ -301,7 +300,6 @@ test.describe('找虫第二轮', () => {
   });
 
   test('能胡又能吃：点手里的牌不直接吃（免得误触丢胡），胡按钮还在', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('mj-auto-hu', '0')); // 手动胡模式
     await start(page);
     await push(page, { phase: 'claim', turn: 'left', hand: HAND, discard: id(T(7), 3), legal: { discard: [], hu: false, gangs: [], claim: { hu: true, peng: false, gang: false, chi: CHI }, responded: false } });
     await tapTile(page, id(T(9)));

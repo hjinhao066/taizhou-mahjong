@@ -29,7 +29,7 @@ export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, 
   const score = `<div class="tut-hand">${row([M(2), M(2), M(2)])}${row([M(9), M(9), M(9)])}</div>`;
   if (lang === 'en') return [
     { title: 'How to win', body: `<p>Make <b>${sets} sets + 1 pair</b>. A set is a <b>run</b> (three in a row, same suit, like 1-2-3) or <b>three of a kind</b>.</p>
-      <p>${tiles === 13 ? 'This table plays the 13-tile version. ' : ''}You start with ${tiles} tiles. If a draw or discard completes your hand, the game claims the win for you by default. Turn this off in Settings to choose <b>Win</b> or <b>Pass</b>.</p>${win}
+      <p>${tiles === 13 ? 'This table plays the 13-tile version. ' : ''}You start with ${tiles} tiles. If a draw or discard completes your hand, a <b>Win</b> button appears: tap it to win. Nothing happens until you do.</p>${win}
       <p class="tut-note">The last two Green Dragons form the pair.</p>` },
     nw ? { title: 'No Wilds at this table', body: `<p>The host turned Wilds off: no tile is flipped, and <b>every tile stands only for itself</b>.</p>${row([M(3), M(4), M(5)])}
       <p class="tut-note">The scoring items tied to Wilds don't count here either.</p>` }
@@ -51,7 +51,7 @@ export function tutorialPages(lang: 'zh' | 'en', row: Row, tiles: 13 | 16 = 16, 
   ];
   return [
     { title: '怎么赢', body: `<p>凑齐 <b>${sets} 组 + 1 对</b> 就胡。一组是<b>顺子</b>（同一花色连着三张，比如一二三万）或者<b>刻子</b>（三张一样）。</p>
-      <p>${tiles === 13 ? '这桌是 13 张版：' : ''}起手 ${tiles} 张，自己摸到或别人打出的第 ${total} 张正好凑齐时，默认自动胡。想自己选「胡」或「过」，可以在设置里关闭自动胡。</p>${win}
+      <p>${tiles === 13 ? '这桌是 13 张版：' : ''}起手 ${tiles} 张，自己摸到或别人打出的第 ${total} 张正好凑齐时，会弹出「胡」按钮，自己点了才算胡。</p>${win}
       <p class="tut-note">最后两张发财是一对，叫「将」。</p>` },
     nw ? { title: '这桌没有得（无赖子）', body: `<p>房主选了无赖子：不翻得（赖子），<b>每张牌只当它自己用</b>。</p>${row([M(3), M(4), M(5)])}
       <p class="tut-note">跟得（赖子）有关的番和胡这桌也都不算。</p>` }

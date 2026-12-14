@@ -100,7 +100,6 @@ const S = {
   view: null as View,
   conn: null as Conn | null,
   status: 'closed' as Status,
-  autoHu: false, // 老大 12-14：关掉自动胡牌（本地存的 mj-auto-hu 一律不再生效；设置里也不再显示）
   watch: false,
   /** 局中进来坐不下：先观战，这局打完自动入座（老大 12-12） */
   queued: false,
@@ -638,7 +637,7 @@ const EN_HINT: Partial<Record<Key, [string, string]>> = {
 };
 function actions(): string {
   const g = S.view.game;
-  if (S.watch || !g || pendingWin || g.phase === 'over' || S.overlay === 'dice') return '';
+  if (S.watch || !g || g.phase === 'over' || S.overlay === 'dice') return '';
   // 超时进了托管：电脑替你打，一个大按钮收回来
   if (S.view.seats[S.view.me]?.auto) return `<div class="actions autobar" role="group"><span class="auto-note">${esc(t('autoNote'))}</span><div class="abw"><button type="button" class="ab primary unauto" data-act="unauto">${esc(t('unauto'))}</button></div></div>`;
   const L = g.legal;
@@ -1748,8 +1747,6 @@ function connect(room: string, watch: boolean) {
   S.conn = new Conn(room, (): Record<string, string> => (watch ? { watch: '1' } : { pid, name: store('mj-name') || name }), onMsg, (st) => {
     S.status = st;
     if (st !== 'open') reviewFail(); // 断线：发出去了没有不确定的那一手不记
-    liveView = null;
-    pendingWin = attemptedWin = '';
     if (st === 'open' && !S.watch) {
       // 重连以后把名字带上（服务器按 pid 认人）
     }
@@ -1772,29 +1769,6 @@ function patchWatchers(prev: number, n: number): boolean {
   }
   return true;
 }
-// 只按当前连接收到的本人合法操作自动胡。一次决策可能收到多份相同的广播。
-let liveView: any = null;
-let pendingWin = '', attemptedWin = '';
-function checkWin(v: any) {
-  const g = v.game, legal = g?.legal;
-  const canWin = v.stage === 'playing' && !S.watch && !S.queued && v.me >= 0 &&
-    v.seats[v.me] && !v.seats[v.me].auto && legal && !legal.responded &&
-    (g.phase === 'play' ? g.turn === v.me && legal.hu :
-      (g.phase === 'claim' || g.phase === 'robkong') && legal.claim?.hu);
-  if (!canWin) { pendingWin = ''; return; }
-  const key = [handKey(v), v.me, g.phase, g.seq].join('/');
-  if (key !== pendingWin) pendingWin = '';
-  if (!S.autoHu || attemptedWin === key || S.status !== 'open') return;
-  // 邀请链接预连可能一次补发多帧，只处理最新一帧，拒绝后仍可手动操作。
-  queueMicrotask(() => {
-    if (liveView !== v || S.view !== v || !S.autoHu || attemptedWin === key || S.watch || S.queued) return;
-    if (S.conn?.send({ t: 'act', a: { type: 'hu' } })) {
-      pendingWin = attemptedWin = key;
-      $('.actions')?.remove();
-    }
-  });
-}
-
 function onMsg(m: any) {
   // 房间号是斗地主的房间：去斗地主页面（DDZ.md 4.1）
   if (m.t === 'state' && m.game === 'ddz') { location.replace('/ddz?room=' + encodeURIComponent(m.code) + (S.watch && !S.queued ? '&watch=1' : '')); return; } // 排队的人过去接着排，不变纯观战（复审 25-1）
@@ -1816,10 +1790,8 @@ function onMsg(m: any) {
     S.view = m;
     reviewState(m, S.watch); // 关键一手复盘：服务器确认的出牌才记（hand-review-core.ts）
     if (prev?.stage === 'lobby' && m.stage !== 'lobby' && S.overlay === 'settings') S.overlay = '';
-    // 局中开着设置或快捷语时也能自动胡，转入结算就让出比分与下一局按钮。
+    // 局中开着设置或快捷语时转入结算：让出比分与下一局按钮。
     if (prev?.stage === 'playing' && m.stage === 'result' && (S.overlay === 'settings' || S.overlay === 'chat')) S.overlay = '';
-    liveView = m;
-    checkWin(m);
     // 入座后把我选的头像报给房间（每条连接报一次；服务器拒了也不反复发）
     syncAv();
     if (Array.isArray(m.models)) S.models = m.models;
@@ -1921,7 +1893,6 @@ function onMsg(m: any) {
     render();
   } else if (m.t === 'err') {
     reviewFail(); // 这一手被服务器拒了：不记
-    if (pendingWin) { pendingWin = ''; render(); }
     // 打牌被拒（比如刚好超时）：手里先藏起来的那张放回来
     document.querySelectorAll('.hand .t.going').forEach((x) => x.classList.remove('going'));
     if (m.code === 'noroom' || m.code === 'full' || m.msg === 'left') {
@@ -1937,11 +1908,12 @@ function onMsg(m: any) {
     toast(m.msg === 'wildBan' ? wildBanText() : errText(m.msg));
   }
 }
+// 自动胡 12-14 取消（老大）：能胡必须自己点「胡」；老玩家本地存的开关清掉，不再起作用
+try { localStorage.removeItem('mj-auto-hu'); } catch { /* 隐私模式读写会抛 */ }
 let diceTimer: number | undefined;
 let lastNextAt = -Infinity;
 
 function send(m: object): boolean {
-  if (pendingWin && 't' in m && m.t === 'act') return false;
   if (S.conn?.send(m)) return true;
   toast(t('reconnecting'));
   return false;
@@ -2190,11 +2162,6 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   hideHint() { store('mj-hint-off', '1'); $('.scene > .hint')?.remove(); },
   hideFit() { dismissFit(); $('.fit-hint')?.remove(); },
   unauto() { send({ t: 'unauto' }); },
-  autoHu(el) {
-    S.autoHu = (el as HTMLInputElement).checked;
-    store('mj-auto-hu', S.autoHu ? '1' : '0');
-    if (S.autoHu && liveView) checkWin(liveView);
-  },
   autoOn() { send({ t: 'auto' }); },
   sit(el) { send({ t: 'sit', seat: Number(el.dataset.seat), version: Number(el.dataset.version) }); },
   swapYes(el) { answerSwap(el, true); },

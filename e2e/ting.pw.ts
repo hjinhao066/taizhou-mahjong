@@ -111,7 +111,6 @@ async function wideHand(page: Page, claim: boolean) {
 }
 
 test('别家打出牌、我有碰/胡按钮时不显示听牌条（第一版压住「上家打出东风」和碰胡按钮）', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('mj-auto-hu', '0')); // 手动胡模式
   await roomWithBots(page, 'zh');
   expect(await waitMyTurn(page)).toBe(true);
   await wideHand(page, true);

@@ -124,7 +124,6 @@ test('结算互换后，实际打牌的人保留本局输赢和累计，等待�
 });
 
 test('新一局同样的动作序号不会继承上局的过', async ({ page }, info) => {
-  await page.addInitScript(() => localStorage.setItem('mj-auto-hu', '0')); // 手动胡模式
   test.skip(info.project.name !== 'desktop');
   await installFreeze(page);
   await roomWithBots(page);

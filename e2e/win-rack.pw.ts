@@ -42,25 +42,56 @@ async function win(page: Page, phase: string, seq: number, mode = '') {
 }
 const actions = (page: Page) => page.evaluate(() => (window as any).__actions);
 
-test('自动胡牌已关（老大 12-14）：自摸、接炮、抢杠都只出胡按钮，不点不胡；点了只发一次', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('mj-auto-hu', '1')); // 以前开过自动胡的人也不再自动胡
+// 老大 12-13：取消自动胡。能胡时弹出醒目的「胡」，不点就不胡；老玩家本地存的 mj-auto-hu=1 也不生效。自己开了托管才由托管（服务器）替他胡。
+async function huBox(page: Page) {
+  const hu = page.locator('.actions [data-act=hu]');
+  await expect(hu).toBeVisible();
+  return hu.evaluate((e) => {
+    const r = e.getBoundingClientRect(), top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { h: r.height, w: r.width, inView: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth,
+      onTop: !!top && (top === e || e.contains(top)), primary: e.classList.contains('primary') };
+  });
+}
+
+test('能胡时弹出胡按钮，不点就不胡：自摸、接炮、抢杠都一样；点了才发；老玩家存的自动胡开关不生效', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('mj-auto-hu', '1'));
   await start(page);
+  expect(await page.evaluate(() => localStorage.getItem('mj-auto-hu'))).toBeNull();
+  await win(page, 'play', 1, 'auto');
+  await expect(page.locator('.actions [data-act=hu]')).toHaveCount(0); // 托管中：按钮不出，由服务器的托管替他胡
   for (const [i, phase] of ['play', 'claim', 'robkong'].entries()) {
     await win(page, phase, i + 6);
-    await expect(page.locator('.actions [data-act=hu]')).toBeVisible();
-    await page.waitForTimeout(400);
-    expect(await actions(page)).toEqual(Array(i).fill('hu'));
+    await win(page, phase, i + 6); // 同一份广播收两次
+    const b = await huBox(page);
+    expect(b, phase).toMatchObject({ inView: true, onTop: true, primary: true });
+    expect(b.h, phase).toBeGreaterThanOrEqual(44);
+    await page.waitForTimeout(1500);
+    expect(await actions(page), `${phase} 不点不胡`).toEqual(Array(i).fill('hu'));
     await page.click('.actions [data-act=hu]');
-    expect(await actions(page)).toEqual(Array(i + 1).fill('hu'));
+    expect(await actions(page), `${phase} 点了才胡`).toEqual(Array(i + 1).fill('hu'));
   }
-});
-
-test('设置里没有自动胡牌的开关', async ({ page }) => {
-  await start(page);
+  // 设置里没有自动胡这一项了
   await page.click('.top [data-act=settings]');
   await expect(page.locator('.set-panel')).toBeVisible();
-  await expect(page.locator('.set-panel [data-act=autoOn], .set-panel [data-act=setLang], .set-panel input').first()).toBeVisible();
   await expect(page.locator('[data-act=autoHu]')).toHaveCount(0);
+});
+
+test('胡按钮在 320、390 竖屏、横屏、桌面都醒目、在屏幕里、不被挡', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', '视口在测试里自己设');
+  await start(page);
+  let seq = 40;
+  for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(150);
+    for (const phase of ['play', 'claim', 'robkong']) {
+      await win(page, phase, ++seq);
+      const b = await huBox(page);
+      expect(b, `${width}×${height} ${phase}`).toMatchObject({ inView: true, onTop: true, primary: true });
+      expect(b.h, `${width}×${height} ${phase}`).toBeGreaterThanOrEqual(44);
+      expect(b.w, `${width}×${height} ${phase}`).toBeGreaterThanOrEqual(44);
+    }
+  }
+  expect(await actions(page)).toEqual([]);
 });
 
 test('对家三至五组副露，连续缩放时明牌、牌背与音量栏互不遮挡', async ({ page }, info) => {
@@ -102,7 +133,7 @@ test('对家三至五组副露，连续缩放时明牌、牌背与音量栏互�
   }
 });
 
-test('真实牌型能自摸：出胡按钮、不点不胡，点了服务器按这条指令结算并显示题字', async ({page}, info) => {
+test('真实牌型能自摸：不点不胡，点了胡服务器按这条指令结算并显示题字', async ({page}, info) => {
   const missingStreak: string[] = [];
   page.on('response', r => {
     if (/\/streak-[^/]+\.mp3$/.test(r.url()) && r.status() === 404) missingStreak.push(r.url());
@@ -124,9 +155,8 @@ test('真实牌型能自摸：出胡按钮、不点不胡，点了服务器按�
   ]});
   const push = (v: unknown) => page.evaluate(v => (window as any).__push(v),v);
   await push(room.view(0));
-  await expect(page.locator('.actions [data-act=hu]')).toBeVisible();
-  await page.waitForTimeout(400);
-  expect(await actions(page)).toEqual([]); // 自动胡已关（老大 12-14）：不点不胡
+  await page.waitForTimeout(1000);
+  expect(await actions(page)).toEqual([]); // 不自动胡
   await page.click('.actions [data-act=hu]');
   expect(await actions(page)).toEqual(['hu']);
   expect(room.handle('p0', {t:'act',a:{type:'hu'}})).toBeNull();

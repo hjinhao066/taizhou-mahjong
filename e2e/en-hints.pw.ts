@@ -164,8 +164,6 @@ test('触屏长按牌河里的牌：冒出全名小气泡；拖动、点一下�
 test('英文吃碰胡按钮下面有一句小解释，悬停整句；中文没有', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as any;
-    // 手动操作时才会展示胡牌按钮，默认自动胡另有回归覆盖。
-    localStorage.setItem('mj-auto-hu', '0');
     w.__hold = false; w.__fake = false;
     const send0 = WebSocket.prototype.send;
     WebSocket.prototype.send = function (this: WebSocket, d: any) { if (w.__hold && typeof d === 'string' && d.includes('"act"')) return; return send0.call(this, d); };
