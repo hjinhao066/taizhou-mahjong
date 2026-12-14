@@ -22,7 +22,7 @@ import { rulesLink } from './deeplink';
 import { labelHtml, labelsOn, legendDue, legendOff, legendShown, setLabels, setLegendOff, tileFull } from './tilelabel';
 import { clearStreakFx, headerRengDan, histStreak, initStreakFx, plateStreak, settleStreakHead, statBestStreak, streakFx } from './streak';
 import { editWish, sendWish, syncWish, wishForm } from './wish';
-import { clearRuleLight, initSettle, keepScroll, settleSheet, toggleSeat, wantRule } from './settle';
+import { clearRuleLight, fiveBusy, initSettle, keepScroll, settleSheet, toggleFive, toggleSeat, wantRule } from './settle';
 import { AV_N, avPreset, avUpload, avUploadSrc, shrinkPhoto } from './avatars';
 import { SCENES, CLOTHS, SKINS, FINS, BACKS, MATCH, DEFAULT_FIN, toFinish, toBack, backOf, nextLook, lookId, readFavorites, mergeFavorites, type Look, type Favorites } from './looks';
 import { handKey } from './hand-key';
@@ -35,6 +35,8 @@ import { ring, type Side } from './river-core';
 let boardTr = { w: 15, h: 15 };
 import { claimTap, dropTile, initHand, longPressTile, noteDiscard, syncHand } from './handplay';
 import { reviewBack, reviewFail, reviewPick, reviewReset, reviewSend, reviewState, reviewToggle } from './hand-review';
+import { fiveFoot, fiveHandLabel, fiveOn, fiveReportShown, fiveSeg, fiveSkipArmed } from './five-ui';
+import { copyFive, shareFive } from './five-share';
 
 declare const ASSETS: string[]; // 构建时写进页面：assets/ 里实际有的可选图片
 
@@ -88,6 +90,8 @@ const ICON: Record<string, string> = {
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   musicOff: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="M3 3l18 18"/>',
   seats: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5"/>',
+  share: '<path d="M12 15V3"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
 };
 const svg = (k: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 const ib = (icon: string, label: string, act: string, extra = '') =>
@@ -718,7 +722,7 @@ function header(turn: number[]): string {
   const wall = g ? `<span class="wallc" title="${esc(t('wallTitle'))}" aria-label="${esc(t('wallAria', { n: g.wallLeft }))}">${svg('wall')}<b class="num">${g.wallLeft}</b></span>` : '';
   const deLbl = g ? t('wildIs', { tile: tileName(g.deKind) }) : '';
   const de = g && g.deKind >= 0 ? `<span class="dehd" title="${esc(deLbl)}" aria-label="${esc(deLbl)}">${T(g.deTile, 'nod')}<b>${lang === 'zh' ? '得<i>·</i>赖' : 'Wild'}</b></span>` : '';
-  const room = `<div class="room"><b>${esc(t('hand', { n: Math.max(1, v.handNo) }))}</b><span class="vtag" title="${esc(t(v.tiles === 13 ? 'tiles_13' : 'tiles_16'))}">${esc(t('tilesTag', { n: v.tiles === 13 ? 13 : 16 }))}</span>${noWilds() ? `<span class="vtag nw">${esc(t('noWildsTag'))}</span>` : ''}${headerRengDan(v)}${de}<span class="code">${esc(t('room', { code: v.code }))}</span>${wall}${watchBadge}</div>`;
+  const room = `<div class="room"><b>${esc(fiveOn(v) ? fiveHandLabel(v) : t('hand', { n: Math.max(1, v.handNo) }))}</b><span class="vtag" title="${esc(t(v.tiles === 13 ? 'tiles_13' : 'tiles_16'))}">${esc(t('tilesTag', { n: v.tiles === 13 ? 13 : 16 }))}</span>${noWilds() ? `<span class="vtag nw">${esc(t('noWildsTag'))}</span>` : ''}${headerRengDan(v)}${de}<span class="code">${esc(t('room', { code: v.code }))}</span>${wall}${watchBadge}</div>`;
   if (root.dataset.orient === 'portrait' || root.dataset.split === '1') return `<header class="top">${room}${icons}</header>${v.game ? oppTop(turn) : ''}`;
   return `<header class="top">${room}${v.game ? oppTop(turn) : '<div class="spacer"></div>'}${icons}</header>`;
 }
@@ -809,7 +813,7 @@ function seatsPanel(): string {
       ${qrPanel(link(false), v.code)}
       <div class="seat-list">${rows}</div>
       <div class="lobby-options">
-        ${inLobby ? `<button type="button" class="theme-entry" data-act="themeSettings">${svg('gear')}<span>${esc(t('themeEntry'))}</span></button>` : ''}${tilesRow}${wildsRow}${paceRow}${unlock}</div>
+        ${inLobby ? `<button type="button" class="theme-entry" data-act="themeSettings">${svg('gear')}<span>${esc(t('themeEntry'))}</span></button>` : ''}${tilesRow}${wildsRow}${paceRow}${fiveSeg(v, host && inLobby)}${unlock}</div>
     </div>
     <div class="sh-foot" data-key="lobby-foot">${links}${inLobby && host && v.seats.includes(null) ? `<span class="muted fill-note">${esc(t('emptyAuto'))}</span>` : ''}${foot}</div></section></div>`;
 }
@@ -1263,14 +1267,22 @@ function bubble(s: number, text: string) {
 }
 
 // 结算时桌上的头像已被遮住，接话移到底栏的空位，避开题字、胡牌和下一局。
+// 五局赛结算（成绩单、分享、排名都在内容里）：只留最新一条，且只放底栏空隙；放不下就藏起来，声音早已放过，不受影响。
 function placeResultChat() {
-  const b = document.querySelector<HTMLElement>('.bubble:not(.out)');
+  const all = [...document.querySelectorAll<HTMLElement>('.bubble:not(.out)')];
   const foot = $('.settle .sh-foot');
+  const series = fiveOn(S.view);
+  const b = series ? all[all.length - 1] : all[0];
   if (!b || !foot) return;
+  if (series) for (const o of all) if (o !== b) o.remove();
+  b.style.display = '';
+  if (series) b.style.left = '0px'; // 先放到最左再量：贴着右边时 fixed 的可用宽度变窄，会误判成文字溢出
   const left = foot.firstElementChild!.getBoundingClientRect().right;
   const right = foot.children[1]?.getBoundingClientRect().left ?? foot.getBoundingClientRect().right;
   const box = foot.getBoundingClientRect();
   const fits = right - left >= b.offsetWidth + 12;
+  // 长英文会溢出气泡、底栏因提示换行（children[1] 已不是按钮）、底栏高度不够：藏起来，不压按钮
+  if (series && (!fits || b.scrollWidth > b.clientWidth || b.offsetHeight > box.height || foot.querySelector('.five-skip-hint'))) { b.style.display = 'none'; return; }
   b.className = 'bubble result-chat';
   b.style.left = Math.round((fits ? left + right : innerWidth) / 2 - b.offsetWidth / 2) + 'px';
   b.style.top = Math.round(fits ? box.bottom - b.offsetHeight : box.top - b.offsetHeight - 5) + 'px';
@@ -1652,7 +1664,8 @@ function render() {
     // 这个标签页只弹一次；勾了「Don't show again」就不再弹，设置里和规则页还能打开
     if (!S.overlay && !S.watch && v.stage === 'lobby' && legendDue()) { S.overlay = 'legend'; S.legendAuto = true; legendShown(); }
     html = tableView() + fitHint();
-    if (v.stage !== 'lobby' && phonePortrait() && !S.keepPortrait) html += rotateSheet();
+    // 五局赛的成绩单竖着也能看、能分享，不要求转横；回去打牌照旧提醒
+    if (v.stage !== 'lobby' && phonePortrait() && !S.keepPortrait && !fiveReportShown(v)) html += rotateSheet();
     else if (S.overlay === 'rename') html += renameSheet();
     else if (S.overlay === 'avatar' && !S.watch) html += avatarSheet();
     else if (S.overlay === 'me' && S.user) html += meSheet();
@@ -2084,6 +2097,7 @@ function onMsg(m: any) {
 try { localStorage.removeItem('mj-auto-hu'); } catch { /* 隐私模式读写会抛 */ }
 let diceTimer: number | undefined;
 let lastNextAt = -Infinity;
+let fiveIsBusy = false;
 
 function send(m: object): boolean {
   if (S.conn?.send(m)) return true;
@@ -2380,12 +2394,48 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   qrToggle() { toggleQr(); render(); },
   refresh() { void refreshNow(); },
   start() { send({ t: 'start' }); },
-  next() {
+  next(el) {
     const v = S.view;
     // 连点第二下时，另一局起手满贯的结算页可能已显示在同一位置。
     const now = performance.now();
-    if (v?.stage !== 'result' || v.ready[v.me] || now - lastNextAt < 400) return;
-    if (send({ t: 'next', gid: v.gid })) lastNextAt = now;
+    if (v?.stage !== 'result' || now - lastNextAt < 400) return;
+    // 「不等离线」：点的那个按钮必须是显示着 skip、此刻状态也还是 skip，且已出现够久；否则只当没点（重画），不发 skipOffline
+    const foot = fiveFoot(v);
+    const skip = el?.dataset?.skip === '1';
+    if (skip !== (foot.kind === 'skip')) { render(); return; }
+    if (skip ? !fiveSkipArmed() : v.ready[v.me]) return;
+    if (send(skip ? { t: 'next', gid: v.gid, skipOffline: true } : { t: 'next', gid: v.gid })) lastNextAt = now;
+  },
+  // 五局赛：只有房主在开局前能选（服务器也会拦）；没有 five 字段的旧服务器发了也无妨
+  five(el) { if (S.view?.host && S.view.stage === 'lobby') send({ t: 'five', v: el.dataset.v === '1' }); },
+  fiveBoard() { toggleFive('board'); render(); },
+  fiveRaw() {
+    toggleFive('raw'); render();
+    const btn = $<HTMLElement>('.settle [data-act="fiveRaw"]');
+    btn?.focus({ preventScroll: true });
+    // 展开：原结算第一行滚到可见；收起：回到战报最上面
+    const body = $<HTMLElement>('.settle .st-body');
+    const first = btn?.getAttribute('aria-expanded') === 'true' ? $<HTMLElement>('.settle .five-report + *') : null;
+    if (body) body.scrollTop = first ? first.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop : 0;
+  },
+  // 分享、复制必须由这一下点击直接触发（浏览器要求用户手势），不自动分享；取消不提示
+  shareFive() {
+    const f = S.view?.five;
+    if (!fiveOn(S.view) || !f?.rows?.some((r: any) => r.mine) || S.watch || fiveIsBusy) return; // 观战、没有本人：不能分享
+    fiveIsBusy = true; fiveBusy(true);
+    const p = shareFive(f, lang);
+    render();
+    void p.then((r) => { if (r !== 'cancelled') toast(t(r === 'shared' ? 'fiveShared' : r === 'downloaded' ? 'fiveSaved' : r === 'copied' ? 'fiveCopied' : 'fiveShareFail')); }, () => toast(t('fiveShareFail')))
+      .finally(() => { fiveIsBusy = false; fiveBusy(false); render(); });
+  },
+  copyFive() {
+    const f = S.view?.five;
+    if (!fiveOn(S.view) || !f?.rows?.some((r: any) => r.mine) || S.watch || fiveIsBusy) return;
+    fiveIsBusy = true; fiveBusy(true);
+    const p = copyFive(f, lang);
+    render();
+    void p.then((ok) => toast(t(ok ? 'fiveCopied' : 'fiveCopyFail')), () => toast(t('fiveCopyFail')))
+      .finally(() => { fiveIsBusy = false; fiveBusy(false); render(); });
   },
   skipDice() { S.overlay = ''; clearTimeout(diceTimer); render(); },
   hu() { send({ t: 'act', a: { type: 'hu' } }); },

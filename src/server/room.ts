@@ -10,6 +10,7 @@ import { act, canHuWith, isTenpai, legal, newGame, waitingOn, type Action, type 
 import { beginStreak, settleStreak, streakOfSeat, streakRecord, streakView } from '../engine/streak';
 import { kindOf, seatWind } from '../engine/tiles';
 import { scoreLoser } from '../engine/score';
+import { fiveBegin, fiveDone, fiveId, fiveRecord, fiveView, type FiveSeries } from '../engine/five';
 import { PERSONAS } from './ai/catalog';
 import { choicesFor, describe } from './ai/prompt';
 import { AV_RE, BOT_NAMES, INVISIBLE, mixedScripts, reservedName, type PlayRecord } from './accounts';
@@ -78,6 +79,8 @@ export interface RoomData {
   played?: ({ pid: string; name: string; bot: boolean } | null)[];
   /** 连庄（RULES.md 5.6）：现任庄家连庄数、它属于谁、房间最高连庄；旧存档没有按 0（src/engine/streak.ts） */
   streak?: number; streakPid?: string; bestStreak?: number;
+  /** 好友五局小赛（src/engine/five.ts）：five = 本桌开着；fs = 本赛赛分（内部身份，不进 view）。没开的桌两个都没有 */
+  five?: boolean; fs?: FiveSeries;
 }
 export interface QueueEntry { pid: string; name: string; uid?: number; akey?: string }
 
@@ -148,9 +151,10 @@ export type ClientMsg =
   | { t: 'pace'; v: Pace }
   | { t: 'tiles'; v: Variant }
   | { t: 'wilds'; v: boolean }
+  | { t: 'five'; v: boolean }
   | { t: 'unauto' }
   | { t: 'auto' }
-  | { t: 'next'; gid?: string }
+  | { t: 'next'; gid?: string; skipOffline?: true }
   | { t: 'leave' }
   | { t: 'rename'; name: string }
   | { t: 'say'; p: number }
@@ -215,7 +219,10 @@ export class Room {
       this.thaw();
       if (this.d.stage === 'result' && this.d.offReady?.includes(s)) { this.d.ready[s] = false; this.d.offReady = this.d.offReady.filter((x) => x !== s); }
       if (acct !== undefined) {
-        if (seat.uid !== acct?.uid) this.forgetHand(); // 同一个 pid 换了账号（或登录、退出）：不是原来那个人了
+        if (seat.uid !== acct?.uid) {
+          this.forgetHand(); // 同一个 pid 换了账号（或登录、退出）：不是原来那个人了
+          if (this.d.stage === 'result' && this.fiveHold()) this.d.ready[s] = false; // 五局终局：前任点过的准备不能让新人继承，得自己点
+        }
         seat.uid = acct?.uid; seat.akey = acct?.key;
       }
       // 托管不因为重连就取消（开个新标签页不该偷偷收回托管）；要自己打点「我自己打」
@@ -275,7 +282,10 @@ export class Room {
       if (this.seatOf(e.pid) >= 0) continue;
       this.setSeat(s, { pid: e.pid, name: e.name || '玩家' + (s + 1), bot: false, online: false, score: 0, auto: false, timeouts: 0, ...(e.uid ? { uid: e.uid, akey: e.akey } : {}) });
       this.lastChat[s] = -1e15;
-      if (this.d.stage === 'result') { this.d.ready[s] = true; (this.d.offReady ??= []).push(s); }
+      if (this.d.stage === 'result') {
+        if (this.fiveHold()) this.d.ready[s] = false; // 五局终局：排进来的人也得自己点（不算准备好，顶掉的电脑留下的 ready 也要清）
+        else { this.d.ready[s] = true; (this.d.offReady ??= []).push(s); }
+      }
       if (!this.d.host) this.setHost(e.pid);
       this.io.sendWatcher?.(e.pid, JSON.stringify({ t: 'seated', seat: s }));
       this.announceJoin(s);
@@ -463,6 +473,17 @@ export class Room {
         this.touch(true);
         return null;
       }
+      case 'five': {
+        // 五局小赛开关：只有房主、只在大厅、一赛打到一半（含作废回大厅）不能切
+        if (!this.isHost(pid)) return 'hostOnly';
+        if (typeof m.v !== 'boolean') return 'unknown';
+        if (this.d.stage !== 'lobby') return 'notDuringHand';
+        if (!!this.d.five === m.v) return null;
+        if (this.d.fs?.n) return 'inSeries';
+        if (m.v) this.d.five = true; else { delete this.d.five; delete this.d.fs; }
+        this.touch(true);
+        return null;
+      }
       case 'pace': {
         if (!this.isHost(pid)) return 'hostOnly';
         if (!PACES.includes(m.v)) return 'unknown';
@@ -496,13 +517,19 @@ export class Room {
         return null;
       }
       case 'next': {
-        if (this.d.stage !== 'result' || this.d.ready[s]) return null;
+        if (this.d.stage !== 'result') return null;
+        // 「不等离线，重赛」：只有五局终局、有真人没点准备就离线时，这一条 next 才能越过他们；在线真人仍要全部点准备。
+        // 自己已经点过准备的也能点（别人断线后他的按钮要回来，不然房间死锁）
+        const skip = m.skipOffline === true && this.offlinePending();
+        if (this.d.ready[s] && !skip) return null;
         // 只确认本人看到的结算，晚到的消息不能替下一局点准备。
         if (m.gid !== undefined && m.gid !== this.d.gid) return null;
         if (m.gid === undefined && this.io.now() < this.legacyNextAfter) return null;
+        // 五局打满的「再赛」只认带本局 gid 的明确点击：不带 gid 的旧消息不能开新赛
+        if (m.gid === undefined && this.d.five && fiveDone(this.d.fs)) return null;
         this.d.ready[s] = true;
         this.manual(seat); // 点了下一局说明人回来了
-        this.touch(true);
+        this.touch(true, skip);
         return null;
       }
       case 'leave': {
@@ -775,6 +802,7 @@ export class Room {
     this.tenpaiKey = '';
     this.tenpaiSeat = ['', '', '', ''];
     beginStreak(this.d);
+    if (this.d.five) this.d.fs = fiveBegin(this.d.fs, this.d.seats); // 打满五局的在这里清零开新赛；作废重发不清
     this.d.game = newGame(this.d.dealer, this.io.rnd, rulesFor(this.d.tiles, this.rules, this.d.wilds !== false));
     this.d.gid = `${this.d.code}-${this.io.now()}-${this.d.handNo}`;
     this.d.stage = 'playing';
@@ -805,12 +833,15 @@ export class Room {
     const cost = (this.d.usage ?? []).reduce((a, u) => a + (u?.cost ?? 0), 0);
     this.d.history.push({ no: this.d.handNo, winner: r.winner, how: r.how, money: [...r.money], dealer: this.d.dealer, cost, ...streakRecord(r) });
     if (this.d.history.length > 100) this.d.history.shift();
+    if (this.d.five && this.d.fs) fiveRecord(this.d.fs, this.d.gid ?? '', { winner: r.winner, dealer: g.dealer, money: r.money }, this.d.seats);
     this.recordAccounts(g);
     this.d.dealer = r.nextDealer;
     this.d.stage = 'result';
-    this.d.ready = this.d.seats.map((x) => !x || x.bot || !x.online);
-    // 离线的人先算准备好（不挡别人），但他在下一局开始前回来了，就得自己点（dir2 S05）
-    this.d.offReady = this.d.seats.flatMap((x, i) => (x && !x.bot && !x.online ? [i] : []));
+    // 五局终局：离线的真人不算准备好，等他回来或在线的人点「不等离线，重赛」；其他局离线的人先算准备好（不挡别人），
+    // 但他在下一局开始前回来了，就得自己点（dir2 S05）
+    const hold = this.fiveHold();
+    this.d.ready = this.d.seats.map((x) => !x || x.bot || (!x.online && !hold));
+    this.d.offReady = hold ? [] : this.d.seats.flatMap((x, i) => (x && !x.bot && !x.online ? [i] : []));
     this.d.played = this.d.seats.map((x) => x && { pid: x.pid, name: x.name, bot: x.bot });
     // 局中进来排队观战的人：这局记完战绩再入座，顶掉电脑（战绩只记入座以后的局）
     this.seatQueue();
@@ -841,9 +872,17 @@ export class Room {
     if (recs.length) this.io.record?.(recs);
   }
 
-  private maybeNextHand(): boolean {
+  /** 五局打满、停在终局结算：离线的真人不自动算准备好 */
+  private fiveHold(): boolean { return !!this.d.five && fiveDone(this.d.fs); }
+  /** 终局结算页上有真人没点准备就离线了：在线的人可以点「不等离线，重赛」（next 带 skipOffline） */
+  private offlinePending(): boolean {
+    return this.d.stage === 'result' && this.fiveHold() && this.d.seats.some((x, i) => !!x && !x.bot && !x.online && !this.d.ready[i]);
+  }
+
+  private maybeNextHand(skipOffline = false): boolean {
     if (this.d.stage !== 'result') return false;
-    const allReady = this.d.seats.every((x, i) => !x || this.d.ready[i] || x.bot || !x.online);
+    const hold = this.fiveHold() && !skipOffline;
+    const allReady = this.d.seats.every((x, i) => !x || this.d.ready[i] || x.bot || (!x.online && !hold));
     if (!(allReady && this.humansOnline() > 0)) return false;
     // 结算页请走的电脑没人补上：开局时补回电脑
     for (let i = 0; i < 4; i++) if (!this.d.seats[i]) { this.setSeat(i, this.makeBot(i, 0)); this.d.ready[i] = true; }
@@ -1168,11 +1207,11 @@ export class Room {
     if (this.timer !== null) { this.io.clearTimer(this.timer); this.timer = null; }
   }
 
-  private touch(persist: boolean) {
+  private touch(persist: boolean, skipOffline = false) {
     this.d.lastActive = this.io.now();
     if (this.d.stage !== 'playing') this.seatQueue(); // 局外有人走了、电脑被请走：排队的人入座
     // 这一下凑齐了开新局：开局已经存档、排定时、广播过了，不再多存一遍、多广播一遍（dir4 P1-03）
-    if (this.maybeNextHand()) return;
+    if (this.maybeNextHand(skipOffline)) return;
     if (persist) this.persist();
     this.schedule();
     this.broadcast();
@@ -1250,6 +1289,7 @@ export class Room {
       // 房间历史前端不用，不发；模型目录只在准备、结算时发（打牌中不能换电脑，前端记着上一次的）（dir4 P2-05）
       watchers: ctx?.watchers ?? this.io.watchers(),
       aiUnlocked: !watcher && !!d.aiUnlocked, models: watcher || d.stage === 'playing' ? undefined : models, pace: d.pace ?? 'slow', tiles: d.tiles ?? 16, wilds: d.wilds !== false, ...streakView(d, this.rules),
+      ...(d.five ? { five: fiveView(d.fs, d.stage === 'result', watcher || !d.seats[me] ? null : fiveId(d.seats[me]!)) } : {}),
       // 结算页显示上一局实际坐着的人（顶替进来的新人不算这局的付款人）
       // 单人局干等：离作废还剩多少（前端剩 1 分钟时提醒一次）
       // 换座请求：发起方、被问的人、还剩多少秒

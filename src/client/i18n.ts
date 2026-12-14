@@ -229,6 +229,16 @@ const zh = {
   avatarPick: '换头像', avatarAuto: '自动', avatarMine: '我上传的', avatarN: '头像 {n}', avatarUpload: '上传自己的照片', avatarUploading: '上传中…', avatarLoginToUpload: '登录后可以上传自己的照片', avatarSaved: '头像换好了', err_badAvatar: '这张图用不了，换一张照片试试', err_badPhoto: '读不了这个文件，请选一张照片', err_avatarLimit: '今天换照片次数用完了，明天再换',
   renamePrompt: '新名字（最多 16 个字）', renameSave: '保存', renameDone: '名字改好了', err_guestLen: '名字要 1–16 个字', err_renameLimit: '今天改名次数用完了，明天再改', renameAcctNote: '账号名 3–16 个字，一天最多改 3 次；登录也用新名字',
   bn_chi: '吃', bn_peng: '碰', bn_gang: '杠', bn_agang: '暗杠', bn_bgang: '补杠', bn_hu: '胡', bn_zimo: '自摸', bn_liuju: '流局',
+  // 好友五局小赛
+  fiveOpt: '赛制', five_0: '散局', five_1: '五局赛', fiveDoneN: '已打 {n}/5 局', fiveHand: '第 {n}/5 局', fiveAgain: '再赛五局',
+  fiveReport: '五局成绩', fiveScore: '五局分', fiveRank: '第 {n} 名', fiveTied: '并列第 {n} 名', fiveChamp: '冠军', fiveChampTied: '并列冠军', fiveStandings: '全桌排名', fiveSpectate: '本场未参赛，只有参赛者可以分享个人战报。', fiveSpectateTie: '本场未参赛，只有参赛者可以分享个人战报。冠军并列。',
+  fiveWins: '胜 {n} 局', fiveBestOne: '单局最佳 {v}', fiveBot: '电脑', fiveNoScore: '第 {n} 局没参赛', fiveNoRows: '这场还没有成绩',
+  fiveYouRank: '你第 {n} 名', fiveLead: '领先：{name}', fiveBoardTip: '看五局榜',
+  fiveHl_best: '最大单局', fiveHl_streak: '最长连庄', fiveHl_comeback: '逆转', fiveStreakN: '{n} 连庄', fiveMore: ' 等 {n} 人',
+  fiveNote: '五局分只算这五局，不含房间累计分。', fiveRaw: '看本局结算和复盘',
+  fiveSkip: '不等离线，重赛', fiveSkipShort: '不等了', fiveSkipHint: '牌友掉线了。可以等他回来，或让电脑代打。',
+  fiveShare: '匿名分享', fiveShareTip: '匿名分享，不含名字和房号', fiveCopy: '复制战报文字', fiveShared: '战报已分享', fiveSaved: '战报图已保存', fiveCopied: '战报文字已复制', fiveShareFail: '分享没成功，可以改点复制',
+  fiveCopyFail: '复制没成功，请再试一次', err_inSeries: '这场五局赛还没打完，不能改赛制',
 };
 export type Key = keyof typeof zh;
 
@@ -451,6 +461,15 @@ const en: Record<Key, string> = {
   avatarPick: 'Change avatar', avatarAuto: 'Auto', avatarMine: 'My photo', avatarN: 'Avatar {n}', avatarUpload: 'Upload a photo', avatarUploading: 'Uploading…', avatarLoginToUpload: 'Log in to upload your own photo', avatarSaved: 'Avatar updated', err_badAvatar: "That image can't be used. Try another photo.", err_badPhoto: "Can't read that file. Please pick a photo.", err_avatarLimit: 'No more photo changes today. Try tomorrow.',
   renamePrompt: 'New name (up to 16 characters)', renameSave: 'Save', renameDone: 'Name changed', err_guestLen: 'Names are 1–16 characters', err_renameLimit: 'No more name changes today. Try tomorrow.', renameAcctNote: 'Usernames are 3–16 characters, up to 3 changes a day; you log in with the new name',
   bn_chi: 'Chow', bn_peng: 'Pung', bn_gang: 'Kong', bn_agang: 'Kong', bn_bgang: 'Kong', bn_hu: 'Win', bn_zimo: 'Self-draw', bn_liuju: 'Draw',
+  fiveOpt: 'Format', five_0: 'Casual', five_1: '5 hands', fiveDoneN: 'Played {n}/5', fiveHand: 'Hand {n}/5', fiveAgain: 'Play 5 more',
+  fiveReport: 'Five-hand report', fiveScore: '5-hand score', fiveRank: 'No. {n}', fiveTied: 'Tied No. {n}', fiveChamp: 'Champion', fiveChampTied: 'Joint champions', fiveStandings: 'Standings', fiveSpectate: 'You were not in this match. Only players can share a personal report.', fiveSpectateTie: 'You were not in this match. Only players can share a personal report. The top spot is tied.',
+  fiveWins: 'Won {n}', fiveBestOne: 'Best hand {v}', fiveBot: 'AI', fiveNoScore: 'Did not play hand {n}', fiveNoRows: 'No results yet',
+  fiveYouRank: 'You: No. {n}', fiveLead: 'Leading: {name}', fiveBoardTip: 'Show the standings',
+  fiveHl_best: 'Best hand', fiveHl_streak: 'Longest streak', fiveHl_comeback: 'Comeback', fiveStreakN: '{n} in a row', fiveMore: ' +{n}',
+  fiveNote: 'Scores here count only this five-hand match.', fiveRaw: 'Hand result & review',
+  fiveSkip: 'Play without them', fiveSkipShort: 'Go on', fiveSkipHint: 'A player dropped. Wait for them, or let the AI take over.',
+  fiveShare: 'Share', fiveShareTip: 'Share anonymously, no names or room code', fiveCopy: 'Copy report text', fiveShared: 'Report shared', fiveSaved: 'Report image saved', fiveCopied: 'Report text copied', fiveShareFail: 'Could not share; try Copy instead',
+  fiveCopyFail: 'Copy failed; try again', err_inSeries: 'The five-hand match is not finished; the format cannot change',
 };
 
 export const DICT: Record<Lang, Record<Key, string>> = { zh, en };

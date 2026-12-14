@@ -480,6 +480,14 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .sheet.settle .sh-foot .foot-l { display: flex; gap: 2px; margin-right: auto; }
 .sheet.settle .sh-foot .foot-l .ib svg { color: var(--panel-ink); }
 .sheet.settle .sh-foot .wait { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* 五局终局有人掉线：提示单独排在底栏上方（第一行），退出/语言、座位、主按钮仍是同一行；窄屏主按钮换短句，完整句在 aria-label */
+.sheet.settle .sh-foot:has(.five-skip-hint) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; row-gap: 4px; }
+.sheet.settle .sh-foot:has(.five-skip-hint) .foot-l { margin-right: 0; }
+.sheet.settle .sh-foot:has(.five-skip-hint) > .btn.ghost { justify-self: end; }
+.sheet.settle .sh-foot:has(.five-skip-hint) .wait { max-width: 9em; }
+.sheet.settle .five-skip-hint { grid-column: 1 / -1; order: -1; margin: 0; color: var(--panel-ink-2); font-size: 13px; line-height: 1.4; }
+.sheet.settle .skip-off .sm { display: none; }
+@media (max-width: 420px) { .sheet.settle .skip-off .lg { display: none; } .sheet.settle .skip-off .sm { display: inline; } }
 /* 窄的横屏（手机横着）：左栏放不下一行式子，付款明细占整行 */
 /* 窄屏（手机横竖、iPad 竖着）：一栏从上往下：牌 → 胡家算分 → 每家 → 每笔钱，表格和式子都占整行 */
 @media (max-width: 999px) { .st-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "hand" "calc" "pay" "xfer" "ai"; } }
@@ -1063,6 +1071,93 @@ body:has(#app .veil) .predis { display: none; }
 .gfx-p { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; line-height: 0; }
 .gfx-p svg { display: block; overflow: visible; }
 .gfx-p.gfx-top { transform-origin: 50% 0; }
+
+/* ---------- 好友五局小赛（five-ui.ts）：第 1–4 局紧凑赛况、第 5 局一页成绩单。米白纸 + 金线 + 朱印；全部限定在 .sheet.settle 里 ---------- */
+.sheet.settle { --seal: #B5311C; }
+[data-theme="dark"] .sheet.settle { --seal: #FF7A63; }
+.sheet.settle .fr-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sheet.settle .fr-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "rk nm tot" ". sc sc"; align-items: baseline; column-gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; }
+.sheet.settle .fr-rows.compact .fr-row { padding: 6px 10px; }
+.sheet.settle .fr-row.mine { background: rgba(217, 174, 82, .18); border-color: rgba(201, 162, 83, .7); }
+.sheet.settle .fr-row + .fr-row:not(.mine) { border-top-color: var(--panel-line); }
+.sheet.settle .fr-rk { grid-area: rk; font: 800 22px/1.1 var(--num, var(--font)); font-variant-numeric: tabular-nums; color: var(--gold-deep); }
+.sheet.settle .fr-rk sup { font-size: 12px; margin-left: 1px; }
+.sheet.settle .fr-nm { grid-area: nm; min-width: 0; overflow-wrap: anywhere; font-weight: 700; font-size: 16px; line-height: 1.3; }
+.sheet.settle .fr-nm .youtag { margin-left: 6px; }
+.sheet.settle .fr-nm .tag { margin-left: 6px; font-style: normal; }
+.sheet.settle .fr-tot { grid-area: tot; font: 800 22px/1.1 var(--num, var(--font)); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sheet.settle .fr-sc { grid-area: sc; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; margin-top: 4px; }
+.sheet.settle .fr-sc .sc { font: 600 14px/1.5 var(--num, var(--font)); font-style: normal; font-variant-numeric: tabular-nums; min-width: 38px; padding: 0 4px; text-align: center; border-radius: 6px; background: rgba(43, 32, 20, .06); }
+[data-theme="dark"] .sheet.settle .fr-sc .sc { background: rgba(255, 255, 255, .08); }
+.sheet.settle .fr-sc .sc.nil { color: var(--panel-ink-2); }
+.sheet.settle .fr-w { margin-left: auto; color: var(--panel-ink-2); font-size: 13px; }
+
+/* 第 1–4 局：一行赛况，点开看榜 */
+.sheet.settle .five-strip { border-bottom: 1px solid var(--panel-line); padding-bottom: 6px; margin-bottom: 8px; }
+.sheet.settle .fs-tog { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--panel-ink); font: 600 15px/1.3 var(--font); text-align: left; cursor: pointer; }
+.sheet.settle .fs-tog.static { cursor: default; }
+.sheet.settle .fs-n { flex: none; padding: 2px 8px; border: 1.5px solid var(--seal); border-radius: 6px; color: var(--seal); font: 800 14px/1.3 var(--num, var(--font)); font-variant-numeric: tabular-nums; }
+.sheet.settle .fs-me { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.sheet.settle .fs-net { flex: none; font: 800 20px/1 var(--num, var(--font)); font-variant-numeric: tabular-nums; }
+.sheet.settle .fs-tog .chev { display: inline-grid; place-items: center; width: 18px; height: 18px; color: var(--panel-ink-2); transition: transform .15s; }
+.sheet.settle .fs-tog .chev svg { width: 14px; height: 14px; }
+.sheet.settle .fs-tog[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.sheet.settle .five-strip .fr-rows { margin-top: 4px; }
+
+/* 第 5 局：成绩单 */
+.sheet.settle .five-report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 2px 0 6px; }
+.sheet.settle .fr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.sheet.settle .fr-top h3 { margin: 0; font-size: 20px; line-height: 1.2; min-width: 0; }
+.sheet.settle .fr-acts { display: flex; align-items: center; gap: 4px; flex: none; }
+.sheet.settle .fr-acts .ib { min-width: 44px; min-height: 44px; }
+.sheet.settle .fr-share { min-height: 44px; white-space: nowrap; }
+.sheet.settle .fr-share svg { width: 18px; height: 18px; margin-right: 6px; }
+.sheet.settle .fr-me { display: flex; align-items: center; gap: 16px; padding: 10px 2px 12px; border-bottom: 1px solid var(--panel-line); min-width: 0; }
+/* 朱印自带米白纸底 + 深朱字（对比 ≈ 6:1），深色牌桌上也一样 */
+.sheet.settle .fr-seal { flex: none; display: inline-block; padding: 8px 14px; border: 2.5px solid #A82D19; border-radius: 8px; background: #FBF5E6; box-shadow: 0 0 0 1px #FBF5E6, 0 0 0 2.5px rgba(168, 45, 25, .45); color: #A82D19; font: 800 24px/1.1 var(--font); letter-spacing: .06em; white-space: nowrap; transform: rotate(-4deg); }
+.sheet.settle .fr-big { display: grid; gap: 2px; min-width: 0; }
+.sheet.settle .fr-net { font: 800 44px/1 var(--num, var(--font)); font-variant-numeric: tabular-nums; }
+.sheet.settle .fr-nl { color: var(--panel-ink-2); font-size: 13px; }
+.sheet.settle .fr-sub { color: var(--panel-ink); font-size: 14px; overflow-wrap: anywhere; }
+.sheet.settle .five-report .fr-rows { gap: 2px; }
+.sheet.settle .fr-hl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--panel-line); }
+.sheet.settle .fr-hl li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 4px 10px; min-height: 44px; padding: 8px 2px; border-bottom: 1px dashed var(--panel-line); }
+.sheet.settle .fr-hl span { color: var(--panel-ink-2); font-size: 14px; }
+.sheet.settle .fr-hl b { font: 800 20px/1.1 var(--num, var(--font)); font-variant-numeric: tabular-nums; color: var(--gold-deep); }
+.sheet.settle .fr-hl em { font-style: normal; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.sheet.settle .fr-note, .sheet.settle .fr-empty { margin: 0; color: var(--panel-ink-2); font-size: 13px; line-height: 1.5; }
+.sheet.settle .fr-raw { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; border-top: 1px solid var(--panel-line); background: transparent; color: var(--panel-ink); font: 600 15px/1.3 var(--font); text-align: left; cursor: pointer; }
+.sheet.settle .fr-raw .chev { display: inline-grid; place-items: center; width: 18px; height: 18px; color: var(--panel-ink-2); transition: transform .15s; }
+.sheet.settle .fr-raw .chev svg { width: 14px; height: 14px; }
+.sheet.settle .fr-raw[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.sheet.settle .fs-tog:focus-visible, .sheet.settle .fr-raw:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; border-radius: 8px; }
+@media (max-width: 380px) {
+  .sheet.settle .fr-me { gap: 10px; }
+  .sheet.settle .fr-seal { padding: 6px 10px; font-size: 20px; }
+  .sheet.settle .fr-net { font-size: 36px; }
+  .sheet.settle .fr-share { padding: 0 10px; }
+  .sheet.settle .fr-share svg { margin-right: 4px; }
+  .sheet.settle .fr-top h3 { font-size: 18px; text-wrap: balance; }
+  /* 逐局分五格 + 胜局同一行，名次那一列也让给它（320 宽原来第五格掉到下一行） */
+  .sheet.settle .fr-row { grid-template-areas: "rk nm tot" "sc sc sc"; column-gap: 6px; padding-inline: 8px; }
+  .sheet.settle .fr-sc { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; gap: 3px; align-items: baseline; }
+  .sheet.settle .fr-sc .sc { min-width: 0; padding: 0 1px; font-size: 13px; }
+  .sheet.settle .fr-w { margin-left: 3px; font-size: 12px; white-space: nowrap; }
+}
+/* 矮横屏：成绩和榜并排，别让第一屏只剩一个大数字 */
+@media (max-height: 520px) and (orientation: landscape) {
+  .sheet.settle .five-report { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr); grid-template-areas: "top top" "me rows" "hl rows" "note note" "raw raw"; column-gap: 18px; row-gap: 6px; }
+  .sheet.settle .fr-top { grid-area: top; } .sheet.settle .fr-me { grid-area: me; border-bottom: 0; padding: 0; }
+  .sheet.settle .five-report .fr-rows { grid-area: rows; align-self: start; } .sheet.settle .fr-hl { grid-area: hl; } .sheet.settle .fr-note { grid-area: note; } .sheet.settle .fr-raw { grid-area: raw; }
+  .sheet.settle .fr-net { font-size: 32px; } .sheet.settle .fr-seal { font-size: 18px; padding: 4px 10px; }
+}
+/* 平板、桌面：左边个人成绩和亮点，右边全员榜 */
+@media (min-width: 900px) and (min-height: 521px) {
+  .sheet.settle .five-report { grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.4fr); grid-template-areas: "top top" "me rows" "hl rows" "note note" "raw raw"; column-gap: 28px; row-gap: 8px; }
+  .sheet.settle .fr-top { grid-area: top; } .sheet.settle .fr-me { grid-area: me; border-bottom: 0; }
+  .sheet.settle .five-report .fr-rows { grid-area: rows; align-self: start; } .sheet.settle .fr-hl { grid-area: hl; align-self: start; } .sheet.settle .fr-note { grid-area: note; } .sheet.settle .fr-raw { grid-area: raw; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet.settle .fs-tog .chev, .sheet.settle .fr-raw .chev { transition: none; } }
 .fly { object-fit: contain; }
 /* ---------- 首页「第一次玩？」卡片（老大 12-13）：宽屏在右边场景图上，竖屏收到开始游戏下面 ---------- */
 /* 实底 + 模糊：亮背景上也清楚（字 #F7F1E1 对底 ≥ 12:1，金色序号 ≥ 7:1） */

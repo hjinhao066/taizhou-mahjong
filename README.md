@@ -4,6 +4,7 @@
 浏览器里就能打的台州椒江麻将，四人实时对战，跑在一个 Cloudflare Durable Object 上。</p>
 
 <p align="center"><a href="https://mahjong.jinhaohu.com"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20online%20%E5%9C%A8%E7%BA%BF%E8%AF%95%E7%8E%A9-mahjong.jinhaohu.com-C9A227?style=for-the-badge" alt="Play online / 在线试玩" height="44"></a></p>
+<p align="center">🎬 <a href="https://github.com/hjinhao066/taizhou-mahjong/releases/download/v1.1.0/promo-en-16x9.mp4">Game trailer · English (1:30)</a> &nbsp;|&nbsp; <a href="https://github.com/hjinhao066/taizhou-mahjong/releases/download/v1.1.0/promo-zh-16x9.mp4">中文宣传片（1:21）</a></p>
 
 <p align="center">
 <img src="https://img.shields.io/badge/license-MIT-1E5E44" alt="MIT">
@@ -28,6 +29,7 @@
 | Chinese and English; local Jiaojiang rules: wild tile (得), White Dragon as flower, 16- or 13-tile hands, no-wild variant; spectating, reconnect, accounts and stats | 中英双语；台州椒江地方规则：得（赖子）、白板当花、16 张 / 13 张、无赖子版；观战、断线重连、账号战绩 |
 | Fair shuffle: `crypto.getRandomValues` + Fisher–Yates. 300,000 shuffles pass a chi-square uniformity test (z = −1.33) | 洗牌用 `crypto.getRandomValues`，30 万次洗牌卡方检验均匀（z = −1.33） |
 | Visits and play time are counted anonymously; raw IP addresses are never stored | 匿名统计访问和游玩时长，不记录原始 IP |
+| The host can pick "5 hands" before the game starts, and players are ranked by their total over the five hands. Each player's report can be shared anonymously as an image or copied as text | 房主可在开局前选择「五局赛」，按五局总分排名。个人战报可匿名分享成图片，也可以复制文字 |
 
 Numbers come from [LOADTEST.md](LOADTEST.md) (run against the live site). 数据见 [LOADTEST.md](LOADTEST.md)（对线上实测）。
 

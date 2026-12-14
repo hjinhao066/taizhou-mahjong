@@ -4,6 +4,7 @@ import { DEFAULT_RULES, capOf } from '../engine/config';
 import { num, xferMath } from '../engine/explain';
 import { itemText, lang, seatName, t, tileName, windShort, windWord, type Item, type Key } from './i18n';
 import { reviewSection } from './hand-review';
+import { fiveFoot, fiveFootTrack, fiveNextBtn, fiveOn, fiveReport, fiveSkipHint, fiveStrip } from './five-ui';
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const kindOf = (id: number) => id >> 2;
@@ -38,6 +39,11 @@ let openedKey = '';
 let jumpTo = '';
 let litRule = '';
 const wide = () => innerWidth >= 1024 && innerHeight >= 700;
+
+/** 五局赛：赛况榜展开（第 1–4 局）、第 5 局里看原结算展开、分享/复制进行中；换一局清空（busy 除外） */
+const five = { board: false, raw: false, busy: false };
+export function toggleFive(k: 'board' | 'raw') { five[k] = !five[k]; }
+export function fiveBusy(b: boolean) { five.busy = b; }
 
 export function toggleSeat(s: number) { if (opened.has(s)) opened.delete(s); else opened.add(s); }
 export function wantRule(id: string) { jumpTo = id; litRule = id; }
@@ -190,7 +196,8 @@ export function settleSheet(): string {
   if (!r) return '';
   // 换一局：展开状态清空
   const key = `${v.code}:${v.handNo}`;
-  if (key !== openedKey) { opened.clear(); openedKey = key; }
+  if (key !== openedKey) { opened.clear(); five.board = five.raw = false; openedKey = key; }
+  const fv = fiveOn(v) ? v.five : null;
   const W = wide();
   // 这局实际打的人（结算时有人顶替电脑进来，名字、「你」、输赢仍按打这局的人算；dir3 C02）
   const myRow = S.watch ? -1 : v.playedMe ?? v.me;
@@ -267,10 +274,17 @@ export function settleSheet(): string {
   const ready = v.ready?.[v.me];
   const waiting = [0, 1, 2, 3].filter((s) => v.seats[s] && !isReady(s));
   // 「座位」人人都能开：换座、选座在这里（老大 12-12）；房主另外能请电脑离座
-  const foot = S.watch ? '' : `<button type="button" class="btn ghost sm" data-act="seats">${C.svg('seats')}${esc(t('seats'))}</button>
-    ${ready ? `<span class="muted wait">${esc(waiting.length ? t('waitFor', { names: waiting.map(nameOfSeat).join(lang === 'zh' ? '、' : ', ') }) : t('ready'))}</span>` : `<button type="button" class="btn primary" data-act="next">${esc(t('next'))}</button>`}`;
+  // 五局终局有真人没准备就断线：fiveFoot 一个结果同时决定这格的文字和点击（skip 才会发 skipOffline）
+  const ff = S.watch ? null : fiveFoot(v);
+  if (ff) fiveFootTrack(ff.kind);
+  const foot = !ff ? '' : `${ff.kind === 'normal' ? '' : fiveSkipHint()}<button type="button" class="btn ghost sm" data-act="seats">${C.svg('seats')}${esc(t('seats'))}</button>
+    ${ff.kind === 'wait' ? `<span class="muted wait">${esc(t('waitFor', { names: ff.names.map(nameOfSeat).join(lang === 'zh' ? '、' : ', ') }))}</span>`
+      : ff.kind === 'normal' && ready ? `<span class="muted wait">${esc(waiting.length ? t('waitFor', { names: waiting.map(nameOfSeat).join(lang === 'zh' ? '、' : ', ') }) : t('ready'))}</span>` : fiveNextBtn(v, ff.kind)}`;
+  // 五局赛：第 5 局成绩单盖在最上面（战报做主视觉，这局的胡牌和单局分跟原结算一起收在「看本局结算」里）；第 1–4 局只加一条紧凑赛况
+  const fiveTop = !fv ? '' : fv.done ? fiveReport(fv, { svg: C.svg, rawOpen: five.raw, busy: five.busy }) : fiveStrip(fv, five.board, C.svg);
+  const detail = fv?.done && !five.raw ? '' : `${reviewSection(v, !!S.watch, C)}<div class="st-grid${top ? '' : ' draw'}">${top}<div class="sh-pay">${table}</div>${xfer}${C.aiPanel()}</div>`;
   return `<div class="veil"><section class="sheet settle" role="dialog" aria-label="${esc(t('settleTitle'))}">
-    <div class="sh-head">${head}${big}</div>
-    <div class="st-body" data-keep-scroll="settle:${esc(key)}">${reviewSection(v, !!S.watch, C)}<div class="st-grid${top ? '' : ' draw'}">${top}<div class="sh-pay">${table}</div>${xfer}${C.aiPanel()}</div></div>
+    ${fv?.done && !five.raw ? '' : `<div class="sh-head">${head}${big}</div>`}
+    <div class="st-body" data-keep-scroll="settle:${esc(key)}">${fiveTop}${detail}</div>
     <div class="sh-foot"><span class="foot-l">${S.watch ? C.ib('exit', t('leaveWatch'), 'leave') : C.ib('exit', t('leave'), 'leave')}${C.langBtn()}${C.footExtra ? C.footExtra() : ''}</span>${foot}</div></section></div>`;
 }
