@@ -322,6 +322,8 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 /* 出牌提示：在手牌上方（位置由 placeHint 算），右边一个叉，点了以后不再显示 */
 .scene > .hint { display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 14px; pointer-events: auto; }
 .scene > .hint span { overflow: hidden; text-overflow: ellipsis; }
+.scene > .hint.wrap { width: min(300px, 52vw); white-space: normal; line-height: 1.25; } /* 放不下时折两行（placeHint） */
+.scene > .hint[hidden] { display: none; }
 .hint-x { flex: none; width: 32px; height: 32px; margin: -4px 0; display: grid; place-items: center; border-radius: 50%; color: #F7F3E8; }
 .hint-x::before { content: ""; position: absolute; width: 44px; height: 44px; }
 .hint-x svg { width: 14px; height: 14px; }
@@ -628,9 +630,17 @@ span.hr-t.off { min-height: 0; }
 
 /* 横着打开主屏幕图标、iOS 在顶上让出一条时的提示（src/client/fit.ts）：贴网页顶部居中，点叉关 */
 .fit-hint { position: fixed; z-index: 96; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding: 4px 4px 4px 14px; border-radius: 20px; background: rgba(6, 30, 18, .9); box-shadow: 0 0 0 1px var(--gold-line, rgba(244,214,136,.6)), 0 6px 18px rgba(0,0,0,.35); color: #F7F3E8; font: 600 15px/1.3 var(--font); white-space: nowrap; }
-.fit-hint > svg { flex: none; width: 20px; height: 20px; color: var(--gold, #F7D57A); }
 .fit-hint span { overflow: hidden; text-overflow: ellipsis; }
 .fit-hint .hint-x { margin: 0; width: 36px; height: 36px; }
+/* 牌桌上：placeFit() 把它放进顶栏左边房间信息和右边按钮之间的空当（不盖按钮、名牌），高度跟顶栏的房间信息一样；放不下就两行小字，再不行收成小图标，6 秒后也收成小图标（老大 12-14） */
+.fit-hint .fit-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0 -6px 0 -8px; padding: 0; border: 0; background: none; color: inherit; }
+.fit-hint .fit-ic svg { width: 20px; height: 20px; color: var(--gold, #F7D57A); }
+.fit-hint[style] { padding: 0 2px 0 10px; gap: 6px; font-size: 13px; }
+.fit-hint.two span { white-space: normal; font-size: 12px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fit-hint.mini { padding: 0 2px; gap: 2px; width: auto; }
+.fit-hint.mini span { display: none; }
+.fit-hint.mini .fit-ic { margin: 0; width: 36px; }
+.fit-hint[style] .hint-x { width: 32px; height: 100%; min-height: 28px; }
 /* 出牌提示、听牌条放在 .scene 里面、按 .scene 绝对定位：和手牌同一个容器，iOS 转屏后可视区偏移时也不会错位压到手牌上 */
 .scene > .hint, .scene > .ting { position: absolute; }
 
@@ -1114,3 +1124,21 @@ body:has(#app .veil) .predis { display: none; }
 .opp-side .nm > span:first-child, .opp-side .nm > .nmbtn { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opp-side .nm .en { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 [data-orient="portrait"] .opp-right .nm > span:first-child { text-align: right; }
+
+/* 矮横屏（clearMyPlate 判定左手那家暗牌没地方了）：我的名牌横排，头像在左、名字和分在右，整个名牌落在底下一行里，不往上伸（老大 12-14） */
+[data-orient="landscape"][data-meflat="1"] .me > .plate { flex-direction: row; align-items: center; gap: 6px; }
+
+/* 横屏左右两家（老大 12-14 第三张截图）：副露、暗牌不放名牌下面，放到名牌内侧（左家在名牌右边、右家在名牌左边），竖排，顶跟名牌对齐；
+   名牌下面空出来，不再压到我的头像。高度、和牌河/方位盘/我这一行的避让由 fitSides() 实测（--cb 底边、--cs 缩放）。竖屏不变。 */
+[data-orient="landscape"] .opp-side { position: relative; }
+[data-orient="landscape"] .opp-side .cols { position: absolute; z-index: 1; top: 4px; bottom: var(--cb, 6px); max-width: none; padding: 0; flex-direction: row; align-items: stretch; gap: 4px; transform: scale(var(--cs, 1)); }
+[data-orient="landscape"] .opp-left .cols { left: calc(100% + 2px); transform-origin: top left; }
+[data-orient="landscape"] .opp-right .cols { right: calc(100% + 2px); flex-direction: row-reverse; transform-origin: top right; }
+[data-orient="landscape"] .opp-side .backs { height: 100%; min-height: 0; }
+[data-orient="landscape"] .opp-side .melds { flex-direction: column; flex-wrap: wrap; align-content: flex-start; max-height: 100%; gap: 4px; }
+[data-orient="landscape"] .opp-right .melds { flex-wrap: wrap; align-content: flex-end; }
+[data-orient="landscape"] .mid { padding-bottom: var(--meup, 0px); }
+[data-orient="landscape"][data-chatl="1"] .me > .plate > .chatb { left: auto; right: calc(100% + 4px); top: auto; bottom: 2px; }
+.fit-hint.drop { height: auto; padding: 6px 2px 6px 10px; font-size: 13px; line-height: 1.3; }
+.fit-hint.drop span { white-space: normal; overflow: visible; }
+.fit-hint.drop .hint-x { height: 32px; }

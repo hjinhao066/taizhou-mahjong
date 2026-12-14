@@ -373,6 +373,17 @@ function avatar(s: number): string {
 }
 
 // ---------- 布局尺寸（照设计稿 layout()） ----------
+let meFixedUsed = 0;
+/** 横屏底下一行除手牌以外占的宽：名牌 + 白板张数 + 间距 + 左右内边距（量现有的，没有就 0） */
+function meFixed(): number {
+  const me = document.querySelector<HTMLElement>('.me');
+  if (!me || root.dataset.orient !== 'landscape') return 0;
+  const cs = getComputedStyle(me), gap = parseFloat(cs.columnGap) || 0;
+  let w = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 4;
+  // 副露也量实宽：units 里的 meldN×0.72 只是估的，实宽（含间隔）比它宽，不量进来名牌会被挤进安全区（实测 874 英文 59<62）；只会往大调、不会来回跳
+  for (const c of me.children) if (!c.classList.contains('hand') && getComputedStyle(c).position !== 'absolute') w += (c as HTMLElement).offsetWidth + gap;
+  return w;
+}
 function layout() {
   // 尺寸按扣掉安全区后的宽高算（.scene 有 env(safe-area-*) 的 padding）；iPhone 横屏左右各 62pt，不扣手牌会被切掉（老大 12-12）
   const sa = safeInsets();
@@ -399,7 +410,9 @@ function layout() {
     // 按「手里多摸一张」的最大宽度算，摸牌/打牌时牌不变大变小（之前每打一张整页跟着缩放，看着像在抖）
     const base = handN % 3 === 2 ? handN - 1 : handN;
     const units = base + 1.45 + meldN * 0.72 + 0.4;
-    const fixed = 24 + 46 * ui + 52 * ui + 24;
+    // 名牌、白板张数按上一帧实宽算（英文名牌比估的宽，整行放不下会两头出屏、名牌钻进刘海，老大 12-14）
+    const fixed = Math.max(24 + 46 * ui + 52 * ui + 24, meFixed());
+    meFixedUsed = fixed;
     v.th = Math.min((W - fixed) / units, H * 0.125, 72);
     v.bottom = v.th * (4 / 3 + 0.13) + 16;
     v.side = clamp(96, W * 0.12, 210);
@@ -407,10 +420,16 @@ function layout() {
     const midH = H - v.top - v.toprow - v.bottom;
     const frame = root.dataset.dir === 'b' ? 2.6 : 0;
     // 横屏上下牌河一行 12 张、两行；左右牌河一列 6 张（app.css 的 --rn / --cn），高度只要 12.2 张牌宽
-    v.tr = Math.min((midH - 14) / ((H < 520 ? 12.1 : 12.6) + frame), (W - 2 * v.side - 20) / (16.6 + frame), 56);
+    const trOf = (h: number) => Math.min((h - 14) / ((H < 520 ? 12.1 : 12.6) + frame), (W - 2 * v.side - 20) / (16.6 + frame), 56);
+    // 我的名牌（和挨着它的聊天按钮、花）比底下一行高、往上伸：伸到牌桌底下那段让出来（meUp 由 render 后实测，见 meUpNow）
+    const tr0 = trOf(midH);
+    bwFull = tr0 * 6 + 2 * (tr0 * (H < 520 ? 0.2 : 0.45) + 3 * tr0 * 4 / 3 + 6);
+    v.tr = Math.max(tr0 * 0.55, trOf(midH - meUp)); // 最多让到原来的 55%，矮屏不会算出负的牌河
+    v.meup = meUp;
     v.tm = Math.min(clamp(16, v.tr * 1.05, 40), (v.top - 10) * 0.75);
     v.actrow = 0;
   } else {
+    v.meup = 0;
     v.top = 44;
     v.th = Math.min((W - 32) / 9.3, 60);
     v.side = clamp(40, W * 0.1, 96);
@@ -1396,22 +1415,34 @@ function placeHint() {
     tb.style.left = left + 'px'; tb.style.maxWidth = Math.max(160, sc.width - left - 8) + 'px';
     fitTing(tb);
   }
-  if (h) { h.style.bottom = bottom; avoidControls(h, sc); }
+  if (h) {
+    // 放不下就先折成两行窄条再试；还是只能压到按钮、名牌或顶栏，就不显示（老大 12-14：568×320 英文整条顶到顶栏、盖住音乐音效）
+    h.classList.remove('wrap'); h.hidden = false;
+    h.style.bottom = bottom;
+    if (!avoidControls(h, sc) && root.dataset.orient === 'landscape') { h.classList.add('wrap'); h.style.bottom = bottom; if (!avoidControls(h, sc)) h.hidden = true; } // 竖屏照旧
+  }
 }
 /** 提示条自动避让（12-13：390 竖屏英文提示条压住聊天按钮和自己的名牌，点不到）：压到名牌、按钮、可点的东西或听牌条，
  *  就挪到它们上面；最多挪 4 次（挪上去又碰到别的再挪） */
-function avoidControls(h: HTMLElement, sc: DOMRect) {
+/** 往上让开按钮、名牌；让开了返回 true，最后还压着什么（或被顶进顶栏）返回 false */
+function avoidControls(h: HTMLElement, sc: DOMRect): boolean {
   const big = sc.width * sc.height * 0.25;
   const els = [...document.querySelectorAll<HTMLElement>('.scene .plate, .scene button, .scene [data-act], .scene > .ting')]
     .filter((e) => !h.contains(e) && !e.closest('.hand') && e.offsetParent !== null)
     .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.width * r.height < big);
-  for (let k = 0; k < 4; k++) {
+  const topBar = document.querySelector('.scene > .top')?.getBoundingClientRect().bottom ?? sc.top;
+  const clear = () => {
     const hr = h.getBoundingClientRect();
-    const hit = els.filter((r) => r.left < hr.right - 1 && hr.left < r.right - 1 && r.top < hr.bottom - 1 && hr.top < r.bottom - 1);
-    if (!hit.length) return;
+    return { hr, hit: els.filter((r) => r.left < hr.right - 1 && hr.left < r.right - 1 && r.top < hr.bottom - 1 && hr.top < r.bottom - 1) };
+  };
+  for (let k = 0; k < 4; k++) {
+    const { hr, hit } = clear();
+    if (!hit.length) return hr.top >= topBar - 1;
     // 往上让，但不超过牌桌顶（找虫 12-13：最多挪 4 次，没有上限会被顶出屏）
     h.style.bottom = Math.min(Math.max(8, sc.bottom - Math.min(...hit.map((r) => r.top)) + 6), Math.max(8, sc.height - hr.height - 8)) + 'px';
   }
+  const { hr, hit } = clear();
+  return !hit.length && hr.top >= topBar - 1;
 }
 /** 宽条压到自己牌河就从后往前收，收掉的算进「+N」，最少留一种（找虫 12-13：等 9 种的条盖住 12 张牌河里的 9 张） */
 function fitTing(tb: HTMLElement) {
@@ -1570,7 +1601,7 @@ function keepInputs(): () => void {
 /** 横着打开主屏幕图标时 iOS 在顶上让出一条（网页画不到）：提示竖过来再横回去。转好了自己消失（src/client/fit.ts） */
 function fitHint(): string {
   if (!lostTopNow() || fitDismissed()) return '';
-  return `<div class="fit-hint" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="14" rx="1.6"/><path d="M19 13a7 7 0 0 1-5 6.6"/><path d="M15.5 21.5L14 19.6l2.2-1.2"/></svg><span>${esc(t('fitHint'))}</span><button type="button" class="hint-x" data-act="hideFit" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${svg('close')}</button></div>`;
+  return `<div class="fit-hint" role="status"><button type="button" class="fit-ic" data-act="fitOpen" aria-label="${esc(t('fitHint'))}" title="${esc(t('fitHint'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="14" rx="1.6"/><path d="M19 13a7 7 0 0 1-5 6.6"/><path d="M15.5 21.5L14 19.6l2.2-1.2"/></svg></button><span>${esc(t('fitHint'))}</span><button type="button" class="hint-x" data-act="hideFit" aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${svg('close')}</button></div>`;
 }
 /** 手机竖着拿：这游戏横屏玩，提示转过来（平板竖着也能玩，不拦） */
 function phonePortrait() { return innerHeight > innerWidth && Math.min(innerWidth, innerHeight) < 600 && matchMedia('(pointer: coarse)').matches; }
@@ -1637,7 +1668,12 @@ function render() {
   restoreScroll();
   if (beforeSwap || S.view?.swapReq) syncSwapFocus(app);
   placeEmotePick();
+  if (meFixed() > meFixedUsed + 1) layout(); // 名牌第一次画出来比估的宽：同一帧重算手牌大小
   fitTopRow();
+  fitSides();
+  const up = meUpNow();
+  if (Math.abs(up - meUp) > 1) { meUp = up; layout(); fitSides(); }
+  placeFit();
   playPending();
   placeHint();
   tick();
@@ -1646,6 +1682,123 @@ function render() {
   syncCue(tv, S.watch, autoPlay); // 轮到你提示（turncue.ts）
   placeChat();
 }
+
+/** 横屏左右两家（老大 12-14 第二、三张截图）：副露和暗牌放在名牌内侧（CSS 绝对定位，左家在名牌右边、右家在名牌左边）。
+ * 这里实测：往下碰到我这一行（名牌、聊天、花、副露、手牌）就在它上面收住（--cb），往里碰到牌桌（牌河、方位盘）就整体缩小（--cs）。
+ * 我的名牌比底下一行高、往上伸：矮屏让完以后左家那一列只剩不到 120px，就把我的名牌改成头像在左的横排，不再往上伸（meflat）。 */
+function fitSides() {
+  const land = root.dataset.orient === 'landscape';
+  const fitOne = (side: HTMLElement) => {
+    const cols = side.querySelector<HTMLElement>('.cols');
+    if (!cols) return Infinity;
+    cols.style.removeProperty('--cb'); cols.style.removeProperty('--cs');
+    if (!land) return Infinity;
+    const s = side.getBoundingClientRect(), left = side.classList.contains('opp-left');
+    let floor = innerHeight - 4;
+    for (let k = 0; k < 2; k++) { // 收矮以后副露会多分一列、变宽，再量一遍
+      const c = cols.getBoundingClientRect();
+      for (const el of document.querySelectorAll('.me > .plate, .me > .plate > *, .me > .fl, .me .t')) {
+        const r = el.getBoundingClientRect();
+        if (r.width && r.right > c.left - 2 && r.left < c.right + 2) floor = Math.min(floor, r.top - 4);
+      }
+      cols.style.setProperty('--cb', Math.max(6, Math.ceil(s.bottom - floor)) + 'px');
+    }
+    const board = $('.board')?.getBoundingClientRect(), c = cols.getBoundingClientRect();
+    if (board && c.width) {
+      const room = left ? board.left - 4 - c.left : c.right - (board.right + 4);
+      if (room < c.width) cols.style.setProperty('--cs', String(Math.max(.4, room / c.width).toFixed(3)));
+    }
+    return floor - c.top;
+  };
+  const sides = [...document.querySelectorAll<HTMLElement>('.opp-side')];
+  const size = innerWidth + 'x' + innerHeight + '|' + (S.view?.code ?? '') + ':' + (S.view?.handNo ?? '') + ':' + S.screen; // 换尺寸、换局、换页面都重新量
+  // 聊天按钮：名牌左边有空就挂在名牌左下角（原来挂右上角，往上伸进牌桌底边，874×402 牌河得为它让 60px）
+  const me = $('.me'), mp = $('.me > .plate'), chat = $('.me > .plate > .chatb');
+  delete root.dataset.chatl;
+  me?.style.removeProperty('padding-left');
+  if (land && me && mp && chat) {
+    const room = mp.getBoundingClientRect().left - me.getBoundingClientRect().left - safeInsets().l;
+    if (room >= chat.getBoundingClientRect().width + 8) root.dataset.chatl = '1';
+    const lp = $('.opp-left .plate')?.getBoundingClientRect(), c = chat.getBoundingClientRect(); // 挂过去压到左家名牌（Safari 带地址栏那么矮）就还挂右上角
+    if (lp && lp.right > c.left && lp.left < c.right && lp.bottom > c.top - 2) delete root.dataset.chatl;
+  }
+  if (root.dataset.meflat === '1' && meFlatAt !== size) { delete root.dataset.meflat; layout(); } // 换了尺寸（转回全屏）先按竖排重新量
+  const room = Math.min(...sides.map(fitOne));
+  if (land && root.dataset.meflat !== '1' && room < 120) { root.dataset.meflat = '1'; meFlatAt = size; layout(); sides.forEach(fitOne); }
+  // 左家名牌比中间一行高、往下伸（568×320 名牌底 255、我名牌顶 247）：我这一行整体往右让开
+  const lp = $('.opp-left .plate');
+  if (land && me && mp && lp) {
+    const a = lp.getBoundingClientRect(), b = mp.getBoundingClientRect();
+    const d = a.right + 4 - b.left;
+    if (d > 0 && a.bottom > b.top - 2) me.style.paddingLeft = (parseFloat(getComputedStyle(me).paddingLeft) + 2 * d).toFixed(0) + 'px';
+  }
+}
+let meFlatAt = '';
+let meUp = 0, bwFull = 0;
+/** 横屏我这一行往上伸进中间一行多少（只算跟牌桌左右重叠的名牌、聊天、花）；牌桌按没让之前的宽算，不会让完变窄又量成不重叠来回跳 */
+function meUpNow() {
+  const mid = $('.mid');
+  if (root.dataset.orient !== 'landscape' || !mid || !S.view?.game) return 0;
+  const m = mid.getBoundingClientRect(), cx = (m.left + m.right) / 2, l = cx - bwFull / 2 - 4, r = cx + bwFull / 2 + 4;
+  let up = 0;
+  for (const el of document.querySelectorAll('.me > .plate, .me > .plate > .chatb, .me > .fl')) {
+    const b = el.getBoundingClientRect();
+    if (b.width && b.right > l && b.left < r) up = Math.max(up, m.bottom - b.top + 4);
+  }
+  return Math.ceil(up);
+}
+
+/** 「竖过来再横回去」提示：放进顶栏左边房间信息和右边按钮之间的空当，不盖按钮、名牌；放不下整句就收成一个小图标（点开看整句）；6 秒后自己收起 */
+let fitOpenAt = 0, fitScreen = '', fitUser = false;
+function placeFit() {
+  const h = $('.fit-hint') as HTMLElement | null;
+  if (!h) return;
+  if (!fitOpenAt || fitScreen !== S.screen) { fitOpenAt = Date.now(); fitScreen = S.screen; } // 进牌桌重新给 6 秒
+  const room = $('.top .room'), icons = [...document.querySelectorAll<HTMLElement>('.top .icons > *')].filter((e) => e.offsetParent !== null);
+  if (!room || !icons.length) { h.removeAttribute('style'); h.classList.remove('mini', 'two'); return; } // 首页：顶上本来就空，照旧居中、不收
+  const mini = Date.now() - fitOpenAt > 6000;
+  if (mini) fitUser = false;
+  h.classList.remove('drop');
+  h.classList.toggle('mini', mini);
+  if (mini) h.classList.remove('two');
+  const rr = room.getBoundingClientRect();
+  const lo = rr.right + 8, hi = Math.min(...icons.map((e) => e.getBoundingClientRect().left)) - 8;
+  // 顶栏这一条里别的东西（对家名牌、头像、庄标）也让开：取不碰它们的最宽一段
+  const top = rr.top, bot = rr.bottom;
+  const blocks = [...document.querySelectorAll<HTMLElement>('.top .opp-top .plate, .top .opp-top .avb, .top .opp-top .seal, .top .opp-top .dlr, .top .opp-top .backs, .top .opp-top .melds')]
+    .map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.bottom > top && b.top < bot && b.right > lo && b.left < hi)
+    .sort((a, b) => a.left - b.left);
+  let best: [number, number] = [lo, lo], x = lo;
+  for (const b of blocks) { if (b.left - 6 - x > best[1] - best[0]) best = [x, b.left - 6]; x = Math.max(x, b.right + 6); }
+  if (hi - x > best[1] - best[0]) best = [x, hi];
+  const w = best[1] - best[0];
+  h.style.cssText = `top:${top.toFixed(1)}px;height:${(bot - top).toFixed(1)}px;left:${best[0].toFixed(1)}px;transform:none;max-width:${Math.max(0, w).toFixed(1)}px`;
+  if (mini) return;
+  // 一行放不下（字被截）就两行小字；还截就收成小图标（叉的 44px 点按区是透明伪元素，不算）
+  const span = h.querySelector('span')!;
+  h.classList.remove('two');
+  if (span.scrollWidth > span.clientWidth + 1) h.classList.add('two');
+  if (span.scrollWidth > span.clientWidth + 1 || span.scrollHeight > span.clientHeight + 1 || span.clientWidth < 60) {
+    h.classList.remove('two');
+    if (fitUser) dropFit(h); else h.classList.add('mini');
+  }
+}
+/** 空当太窄（568×320）又是本人点了图标：在顶栏下面弹一条完整的提示，往下让开名牌、按钮；6 秒后照旧收回顶栏空当成小图标（规则会话 12-14） */
+function dropFit(h: HTMLElement) {
+  const sa = safeInsets(), bar = $('.scene > .top')?.getBoundingClientRect();
+  h.classList.add('drop');
+  h.style.cssText = `top:${((bar?.bottom ?? 44) + 6).toFixed(1)}px;left:50%;transform:translateX(-50%);max-width:${Math.min(440, innerWidth - sa.l - sa.r - 24)}px`;
+  const big = innerWidth * innerHeight * 0.25;
+  for (let i = 0; i < 5; i++) {
+    const r = h.getBoundingClientRect();
+    const hit = [...document.querySelectorAll<HTMLElement>('.scene .plate, .scene button, .scene [data-act]')]
+      .filter((e) => !h.contains(e) && !e.closest('.hand') && e.offsetParent !== null).map((e) => e.getBoundingClientRect())
+      .filter((b) => b.width > 0 && b.width * b.height < big && b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom);
+    if (!hit.length) break;
+    h.style.top = (Math.max(...hit.map((b) => b.bottom)) + 6).toFixed(1) + 'px';
+  }
+}
+setInterval(() => { const h = $('.fit-hint'); if (h && !h.classList.contains('mini') && fitOpenAt && Date.now() - fitOpenAt > 6000) placeFit(); }, 1000);
 
 /** 先叠暗牌，再按整排实际宽度等比缩小牌。横放的吃牌、四张杠和只剩一张手牌都要算。 */
 function fitTopRow() {
@@ -2161,6 +2314,7 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   hrBack() { reviewBack(); render(); (document.querySelector('.hr-t.played') as HTMLElement | null)?.focus({ preventScroll: true }); },
   hideHint() { store('mj-hint-off', '1'); $('.scene > .hint')?.remove(); },
   hideFit() { dismissFit(); $('.fit-hint')?.remove(); },
+  fitOpen() { fitOpenAt = Date.now(); fitUser = true; placeFit(); },
   unauto() { send({ t: 'unauto' }); },
   autoOn() { send({ t: 'auto' }); },
   sit(el) { send({ t: 'sit', seat: Number(el.dataset.seat), version: Number(el.dataset.version) }); },
