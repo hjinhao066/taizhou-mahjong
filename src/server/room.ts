@@ -64,7 +64,7 @@ export interface RoomData {
   aiLog?: AILog[];
   /** 电脑出牌速度，默认慢（每家约 5 秒） */
   pace?: Pace;
-  /** 自己点「坐这里」选过座位的真人（pid）：单人房开局不再随机他的座位（老大 12-13） */
+  /** 座位已定的真人（pid）：自己选成过座（含点自己的座位留下）、或单人房随机过一次；单人房开局不再随机他的座位（老大 12-13，规则会话 12-14） */
   picked?: string[];
   /** 牌数版本：16 张（椒江，默认）/ 13 张（快速）；一局中间不能换 */
   tiles?: Variant;
@@ -367,10 +367,11 @@ export class Room {
         if (m.version !== undefined && m.version !== (this.d.seatVersion ?? 0)) return 'swapChanged';
         if (this.swapReq && this.io.now() >= this.swapReq.at + SWAP_MS) this.endSwap('swapTimeout');
         const to = m.seat;
-        if (!Number.isInteger(to) || to < 0 || to > 3 || to === s) return null;
+        if (!Number.isInteger(to) || to < 0 || to > 3) return null;
+        // 点自己的座位：想留在这儿（单人房就不随机了）。选座只在真选成以后才记（规则会话 12-14）
+        if (to === s) { this.markPicked(pid); this.persist(); return null; }
         const t = this.d.seats[to];
-        this.markPicked(pid);
-        if (!t || t.bot) { this.swapSeats(s, to); this.touch(true); return null; }
+        if (!t || t.bot) { this.swapSeats(s, to); this.markPicked(pid); this.touch(true); return null; }
         if (!seat.online || !t.online) return 'swapOffline';
         if (this.swapReq) return 'swapBusy';
         for (const [key, until] of this.swapCool) if (until <= this.io.now()) this.swapCool.delete(key);
@@ -391,7 +392,7 @@ export class Room {
         if (this.io.now() >= q.at + SWAP_MS) { this.endSwap('swapTimeout'); return null; }
         const a = this.d.seats[q.from], b = this.d.seats[q.to];
         const ok = m.ok && this.d.stage !== 'playing' && a?.pid === q.fp && b?.pid === q.tp; // 两边还是原来那两个人
-        if (ok) { this.swapSeats(q.from, q.to); this.markPicked(q.tp); }
+        if (ok) { this.swapSeats(q.from, q.to); this.markPicked(q.fp); this.markPicked(q.tp); }
         this.endSwap(ok ? '' : 'swapDeclined');
         if (ok) this.touch(true);
         return null;
@@ -1133,6 +1134,8 @@ export class Room {
     if (d.picked?.includes(d.seats[s]!.pid)) return;
     const to = Math.min(3, Math.floor(this.io.rnd() * 4));
     if (to !== s) this.swapSeats(s, to);
+    // 随机过一次就定下来：第一局作废重开（handNo 退回 0）时不再重新随机（规则会话 12-14）
+    this.markPicked(d.seats[to]!.pid);
   }
   private swapSeats(a: number, b: number) {
     const d = this.d;

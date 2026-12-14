@@ -77,6 +77,68 @@ describe('单人房随机座位', () => {
   });
 });
 
+// 规则会话 12-14：选座只在真的选成以后才算「选过座」；第一局作废重开不重新随机
+describe('选过座的标记（picked）和作废重开', () => {
+  const picked = (r: Room) => (r.d.picked ?? []).slice().sort();
+  it('单人房想留在东位：点自己的座位就算选过，开局不随机', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const r = solo(seed, (r) => expect(r.handle('A', { t: 'sit', seat: 0 })).toBeNull());
+      expect(seatOf(r, 'A')).toBe(0);
+    }
+  });
+  it('校验没过（座位号不对、对方掉线、冷却中）：picked 不变', () => {
+    const f = fakeIO(3);
+    const r = Room.create('61262', f.io);
+    r.connect('A', 'A'); r.connect('B', 'B');
+    expect(r.handle('A', { t: 'sit', seat: 7 })).toBeNull();
+    expect(picked(r)).toEqual([]);
+    r.disconnect('B');
+    expect(r.handle('A', { t: 'sit', seat: 1 })).toBe('swapOffline');
+    expect(picked(r)).toEqual([]);
+    r.connect('B', 'B');
+    // 发出换座请求：对方还没同意，不算选成
+    expect(r.handle('A', { t: 'sit', seat: 1 })).toBeNull();
+    expect(picked(r)).toEqual([]);
+    const id = (r as any).swapReq.id;
+    expect(r.handle('B', { t: 'swapAns', ok: false, id })).toBeNull();
+    expect(picked(r)).toEqual([]);
+    expect(r.handle('A', { t: 'sit', seat: 1 })).toBe('swapCool');
+    expect(picked(r)).toEqual([]);
+    expect(seatOf(r, 'A')).toBe(0);
+  });
+  it('对方同意换座：两个人都算选过；换到电脑或空位：自己算选过', () => {
+    const f = fakeIO(4);
+    const r = Room.create('61263', f.io);
+    r.connect('A', 'A'); r.connect('B', 'B');
+    expect(r.handle('A', { t: 'sit', seat: 1 })).toBeNull();
+    expect(r.handle('B', { t: 'swapAns', ok: true, id: (r as any).swapReq.id })).toBeNull();
+    expect(seatOf(r, 'A')).toBe(1);
+    expect(picked(r)).toEqual(['A', 'B']);
+    const r2 = Room.create('61264', fakeIO(5).io);
+    r2.connect('C', 'C');
+    expect(r2.handle('C', { t: 'sit', seat: 3 })).toBeNull();
+    expect(picked(r2)).toEqual(['C']);
+  });
+  it('第一局作废重开：保留原座位，不重新随机', () => {
+    let moved = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const f = fakeIO(seed);
+      const r = Room.create('61265', f.io);
+      r.connect('A', 'A');
+      expect(r.handle('A', { t: 'start' })).toBeNull();
+      const s = seatOf(r, 'A');
+      if (s !== 0) moved++;
+      f.run(r.timing.voidMs * 2); // 电脑先打几手，轮到真人后干等满时限，这局作废回大厅
+      expect(r.d.stage).toBe('lobby');
+      expect(r.d.handNo).toBe(0);
+      r.connect('A', 'A');
+      expect(r.handle('A', { t: 'start' })).toBeNull();
+      expect(seatOf(r, 'A')).toBe(s);
+    }
+    expect(moved).toBeGreaterThan(10); // 第一次确实随机过
+  });
+});
+
 import { DdzRoom } from '../src/server/ddzRoom';
 describe('斗地主单人房随机座位', () => {
   const seatOfD = (r: DdzRoom, pid: string) => r.d.seats.findIndex((x) => x?.pid === pid);
