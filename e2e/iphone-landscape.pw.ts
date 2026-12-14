@@ -125,3 +125,42 @@ test('窄屏（568 宽，顶上被让掉）顶栏空当放不下：点小图标�
     await ctx.close();
   }
 });
+
+test('首页（旧图标横着打开，顶上被让掉）：转屏提示放进顶栏按钮之间的空当，不压登录、语言等按钮；窄屏点开在顶栏下面弹完整一条', async ({ browser }, info) => {
+  test.skip(info.project.name !== 'desktop', '自己设视口和安全区');
+  test.setTimeout(90_000);
+  const homeHits = () => {
+    const h = document.querySelector<HTMLElement>('.fit-hint');
+    if (!h) return null;
+    const hr = h.getBoundingClientRect();
+    const bad = [...document.querySelectorAll('button, a, input, [data-act], .plate')].filter((e) => !h.contains(e) && (e as HTMLElement).offsetParent !== null)
+      .filter((e) => { const b = e.getBoundingClientRect(); return b.width && b.left < hr.right - 1 && hr.left < b.right - 1 && b.top < hr.bottom - 1 && hr.top < b.bottom - 1; })
+      .map((e) => e.className);
+    return { bad, inView: hr.left >= 0 && hr.right <= innerWidth && hr.top >= 0 && hr.bottom <= innerHeight };
+  };
+  for (const [w, hgt, sw, sh, safe] of [[874, 340, 874, 402, 62], [844, 343, 844, 390, 47], [568, 276, 568, 320, 0]]) for (const lang of ['zh', 'en']) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: hgt }, hasTouch: true, isMobile: true });
+    const page = await ctx.newPage();
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride' as any, { insets: { left: safe, right: safe, top: 0, bottom: safe ? 20 : 0 } });
+    await page.addInitScript(([sw, sh, lang]) => {
+      Object.defineProperty(navigator, 'standalone', { get: () => true });
+      Object.defineProperty(screen, 'width', { get: () => sw }); Object.defineProperty(screen, 'height', { get: () => sh });
+      localStorage.setItem('mj-tut-off', '1'); localStorage.setItem('mj-lang', lang as string);
+    }, [sw, sh, lang] as const);
+    await page.goto('/');
+    const h = page.locator('.fit-hint');
+    await expect(h).toHaveCount(1);
+    await page.waitForTimeout(300);
+    const tag = `${w}×${hgt} ${lang}`;
+    expect(await page.evaluate(homeHits), tag).toEqual({ bad: [], inView: true });
+    if (w === 568) {
+      await page.locator('.fit-hint [data-act="fitOpen"]').click();
+      await expect(h, tag).toHaveClass(/drop/);
+      expect(await page.evaluate(homeHits), tag + ' 点开').toEqual({ bad: [], inView: true });
+      await expect(h, tag).toHaveClass(/mini/, { timeout: 9000 });
+      expect(await page.evaluate(homeHits), tag + ' 收回').toEqual({ bad: [], inView: true });
+    }
+    await ctx.close();
+  }
+});

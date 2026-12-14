@@ -1758,16 +1758,26 @@ function placeFit() {
   if (!h) return;
   if (!fitOpenAt || fitScreen !== S.screen) { fitOpenAt = Date.now(); fitScreen = S.screen; } // 进牌桌重新给 6 秒
   const room = $('.top .room'), icons = [...document.querySelectorAll<HTMLElement>('.top .icons > *')].filter((e) => e.offsetParent !== null);
-  if (!room || !icons.length) { h.removeAttribute('style'); h.classList.remove('mini', 'two'); return; } // 首页：顶上本来就空，照旧居中、不收
+  // 首页（顶栏左边头像名牌、右边登录和图标按钮）：放进按钮之间最宽的空当（12-14 主屏幕会话实测 874×340 居中那条压住「登录 / 注册」）
+  const homeBtns = room ? [] : [...document.querySelectorAll<HTMLElement>('.home > .bar button, .home > .bar a, .home > .bar [data-act]')]
+    .filter((e) => e.offsetParent !== null && !h.contains(e)).map((e) => e.getBoundingClientRect()).filter((b) => b.width).sort((a, b) => a.left - b.left);
+  if (!(room && icons.length) && homeBtns.length < 2) { h.removeAttribute('style'); h.classList.remove('mini', 'two', 'drop'); return; }
   const mini = Date.now() - fitOpenAt > 6000;
   if (mini) fitUser = false;
   h.classList.remove('drop');
   h.classList.toggle('mini', mini);
   if (mini) h.classList.remove('two');
-  const rr = room.getBoundingClientRect();
-  const lo = rr.right + 8, hi = Math.min(...icons.map((e) => e.getBoundingClientRect().left)) - 8;
+  let lo: number, hi: number, top: number, bot: number;
+  if (room && icons.length) {
+    const rr = room.getBoundingClientRect();
+    lo = rr.right + 8; hi = Math.min(...icons.map((e) => e.getBoundingClientRect().left)) - 8; top = rr.top; bot = rr.bottom;
+  } else {
+    let x = homeBtns[0].right; lo = hi = x;
+    for (const b of homeBtns.slice(1)) { if (b.left - x > hi - lo) { lo = x; hi = b.left; } x = Math.max(x, b.right); }
+    lo += 8; hi -= 8;
+    top = Math.min(...homeBtns.map((b) => b.top)); bot = Math.max(...homeBtns.map((b) => b.bottom));
+  }
   // 顶栏这一条里别的东西（对家名牌、头像、庄标）也让开：取不碰它们的最宽一段
-  const top = rr.top, bot = rr.bottom;
   const blocks = [...document.querySelectorAll<HTMLElement>('.top .opp-top .plate, .top .opp-top .avb, .top .opp-top .seal, .top .opp-top .dlr, .top .opp-top .backs, .top .opp-top .melds')]
     .map((e) => e.getBoundingClientRect()).filter((b) => b.width && b.bottom > top && b.top < bot && b.right > lo && b.left < hi)
     .sort((a, b) => a.left - b.left);
@@ -1788,13 +1798,13 @@ function placeFit() {
 }
 /** 空当太窄（568×320）又是本人点了图标：在顶栏下面弹一条完整的提示，往下让开名牌、按钮；6 秒后照旧收回顶栏空当成小图标（规则会话 12-14） */
 function dropFit(h: HTMLElement) {
-  const sa = safeInsets(), bar = $('.scene > .top')?.getBoundingClientRect();
+  const sa = safeInsets(), bar = ($('.scene > .top') ?? $('.home > .bar'))?.getBoundingClientRect();
   h.classList.add('drop');
   h.style.cssText = `top:${((bar?.bottom ?? 44) + 6).toFixed(1)}px;left:50%;transform:translateX(-50%);max-width:${Math.min(440, innerWidth - sa.l - sa.r - 24)}px`;
   const big = innerWidth * innerHeight * 0.25;
   for (let i = 0; i < 5; i++) {
     const r = h.getBoundingClientRect();
-    const hit = [...document.querySelectorAll<HTMLElement>('.scene .plate, .scene button, .scene [data-act]')]
+    const hit = [...document.querySelectorAll<HTMLElement>('.scene .plate, button, a, input, [data-act]')]
       .filter((e) => !h.contains(e) && !e.closest('.hand') && e.offsetParent !== null).map((e) => e.getBoundingClientRect())
       .filter((b) => b.width > 0 && b.width * b.height < big && b.left < r.right && r.left < b.right && b.top < r.bottom && r.top < b.bottom);
     if (!hit.length) break;
