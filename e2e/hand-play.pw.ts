@@ -367,3 +367,85 @@ test.describe('牌组摆法和上一张标记', () => {
     if (process.env.TURN_CUE_SHOTS) await page.screenshot({ path: `${process.env.TURN_CUE_SHOTS}/last-mark-${info.project.name}.png` });
   });
 });
+
+test('手机手牌大小：横吃、摸牌和满手都留在安全区，调档即时生效', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone-landscape');
+  await page.setViewportSize({ width: 956, height: 440 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 62, right: 62, top: 0, bottom: 20 } });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('mj-hand-size')) localStorage.setItem('mj-hand-size', 'invalid');
+    localStorage.setItem('mj-skin', 'whale');
+    localStorage.setItem('mj-rotate-themes', '0');
+    localStorage.setItem('mj-tiles', 'porcelain');
+    localStorage.setItem('mj-wildtip-off', '1');
+    localStorage.removeItem('mj-hint-off');
+  });
+  await roomWithBots(page, 'en', 'mike');
+  await waitMyTurn(page);
+  const hand = HAND.slice(0, 14);
+  const melds = [{ type: 'chi', tiles: [40, 44, 48], claimed: 40, from: 3 }];
+  const draw = () => push(page, { phase: 'play', turn: 'me', hand, drawn: hand[13], melds });
+  const measure = () => page.evaluate(() => {
+    const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    return { left: box('.me > .plate').left, right: box('.me .hand').right,
+      bottom: box('.me .hand').bottom, width: box('.me .hand .t').width };
+  });
+  await draw();
+  await expect(page.locator('.me .meld .sd')).toHaveCount(1);
+  await page.evaluate(async () => { await document.fonts.ready; });
+  await expect.poll(async () => (await measure()).bottom).toBeGreaterThanOrEqual(414);
+  const normal = await measure();
+  await page.locator('.callout').first().waitFor({ state: 'hidden' });
+  await page.screenshot({ path: info.outputPath('normal.png'), scale: 'css' });
+
+  expect(normal.width, JSON.stringify(normal)).toBeGreaterThanOrEqual(42);
+  expect(normal.left).toBeLessThan(60);
+  expect(normal.bottom).toBeGreaterThanOrEqual(414);
+  expect(normal.bottom).toBeLessThanOrEqual(420);
+  await page.locator('.top [data-act=settings]').tap();
+  const size = (v: string) => page.locator(`[data-act=setHandSize][data-v="${v}"]`);
+  await expect(size('normal')).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: info.outputPath('settings.png'), scale: 'css' });
+  await size('small').tap();
+  expect((await measure()).width).toBeLessThan(normal.width);
+  await size('large').tap();
+  await expect(size('large')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.set-panel [data-act=closeOverlay]').tap();
+  const large = await measure();
+  expect(large.width).toBeGreaterThan(normal.width);
+  expect(await page.evaluate(() => localStorage.getItem('mj-hand-size'))).toBe('large');
+  await push(page, { phase: 'play', turn: 'top', hand: hand.slice(0, -1), melds });
+  expect((await measure()).width).toBe(large.width);
+  await draw();
+  expect(await measure()).toEqual(large);
+  await myTurn(page, [...HAND, 120], 120);
+  const full = await measure();
+  // 底排远离居中的灵动岛，给下方圆角留边。大档自动两排。
+  for (const m of [normal, large, full]) {
+    expect(m.left).toBeGreaterThanOrEqual(24);
+    expect(m.right).toBeLessThanOrEqual(932);
+  }
+  const rows = () => page.locator('.hand .t').evaluateAll(els => new Set(els.map(e => (e as HTMLElement).offsetTop)).size);
+  expect(await rows()).toBe(2);
+  await page.screenshot({ path: info.outputPath('large.png'), scale: 'css' });
+  await page.locator('.top [data-act=settings]').tap();
+  const slider = page.getByRole('slider', {name:'Custom'});
+  await slider.fill('99');
+  expect(await rows()).toBe(1);
+  await slider.fill('135');
+  expect(await rows()).toBe(2);
+  await expect(slider).toHaveValue('135');
+  await page.locator('.set-panel [data-act=closeOverlay]').tap();
+
+  // 13 张版没有花牌计数给聊天按钮垫位置。
+  await page.evaluate(() => { (window as any).__last.game.flowerKind = -1; });
+  await myTurn(page, hand, hand[13]);
+  await expect(page.locator('.me > .fl')).toHaveCount(0);
+  const first = page.locator('.me .hand .t').first();
+  const chat = await page.locator('.me .chatb').boundingBox();
+  expect(chat!.x + chat!.width).toBeLessThanOrEqual((await first.boundingBox())!.x);
+  await page.reload();
+  await page.locator('.top [data-act=settings]').tap({ timeout: 5000 });
+  await expect(slider).toHaveValue('135');
+});

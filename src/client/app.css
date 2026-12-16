@@ -107,6 +107,16 @@ html, body, #app { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 #app input, #app textarea { -webkit-user-select: text; user-select: text; }
 
 /* 拖动出牌 */
+/* 横屏手机：安全区由 .scene 留出，手牌只留牌底和选中描边的位置。 */
+[data-orient="landscape"] .me { margin-left: calc(-1 * var(--extraL)); margin-right: calc(-1 * var(--extraR)); }
+[data-orient="landscape"] .me .meld .t { --w: var(--meldSize); }
+[data-orient="landscape"][data-compact="1"] .me { padding: 0 6px 4px; gap: 6px; }
+[data-orient="landscape"][data-compact="1"] .opp-left .plate { align-self: flex-start; margin-left: 3px; }
+[data-orient="landscape"][data-compact="1"] .opp-right .plate { align-self: flex-end; margin-right: 3px; }
+[data-hand-rows="2"] .me .hand { width: var(--rackWidth); margin-inline: auto; flex-wrap: wrap; justify-content: center; }
+[data-hand-rows="2"] .me .hand .t.sel { transform: translateY(-15%); }
+[data-orient="landscape"][data-compact="1"] .me .hand { gap: 1px; }
+[data-hand-rows="2"][data-orient="landscape"] .me .hand { row-gap: calc(var(--th) * .25); }
 .hand .t { touch-action: none; }
 .hand .t.dragging { opacity: .25; }
 .t.ghost { transition: none; filter: drop-shadow(0 10px 14px rgba(0,0,0,.5)); }
@@ -926,6 +936,8 @@ html[data-cue] .actions:not(.autobar) .ab:not(.pass) { animation: tc-glow 1.2s e
 /* ===== 快捷语按钮挪到自己名牌旁边（老大 12-12）=====
    横屏：头像右边、花牌上面、手牌左边那块空地，和头像中线对齐；竖屏：名牌那一行里跟在名字后面。触控区 44px。 */
 .me > .plate { position: relative; }
+/* 13 张没有花牌计数，单独给名牌旁的聊天按钮留宽。 */
+.me > .plate:has(> .chatb):not(:has(+ .fl)) { margin-right: 44px; }
 .me > .plate > .chatb { position: absolute; left: calc(100% + 3px); top: calc(19px * var(--ui, 1) - 22px); z-index: 3; }
 [data-orient="portrait"] .me .plate { position: relative; }
 [data-orient="portrait"] .me .plate > .chatb { position: relative; left: auto; top: auto; flex: none; margin-left: 2px; }
@@ -1209,8 +1221,14 @@ body:has(#app .veil) .predis { display: none; }
 [data-river="nat"] .river .t.recent { z-index: 5; }
 [data-river="nat"] .river .t.last { z-index: 6; translate: 0 calc(var(--w) * -.06); box-shadow: 0 2px 2px rgba(0,30,10,.4), 0 8px 14px rgba(0,20,8,.42); }
 /* 设置里的「牌河：整齐 / 写实」 */
-.set-river { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(0,0,0,.06); }
-.set-river .seg { min-height: 44px; }
+.hand-size { display: flex; align-items: center; justify-content: space-between; gap: 4px; flex-wrap: wrap; margin-block: 4px; }
+.hand-custom { display: flex; align-items: center; gap: 12px; font: 600 14px var(--font); color: var(--panel-ink); }
+.hand-custom label, .hand-custom input { cursor: pointer; }
+.hand-custom input { flex: 1; min-width: 0; height: 44px; margin: 0; accent-color: var(--gold-deep); touch-action: pan-y; }
+.hand-custom output { width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+.hand-size .seg { min-width: 48px; padding-inline: 10px; }
+.hand-size .segs, .set-river { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(0,0,0,.06); }
+.hand-size .seg, .set-river .seg { min-height: 44px; }
 /* 写实牌河里只有全桌最新那张醒目（橙红外圈 + 箭头）；别家各自刚打的那张只留一个小的米白点、深色细描边、不发光，不和真正的最后一张抢眼 */
 [data-river="nat"] .river .t.recent::after { left: -6%; top: -5%; width: max(7px, calc(var(--w) * .22)); background: #F3E7C9; box-shadow: 0 0 0 1.5px rgba(40,26,8,.6); opacity: .85; }
 /* 侧边两家名字（12-13：390 竖屏英文「Xiao Ling」只剩「Xiac」、「Ah Fu」只剩「h Fu」，没有省略号）：

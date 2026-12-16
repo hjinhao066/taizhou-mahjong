@@ -1,3 +1,4 @@
+import { confirmWin } from './helpers';
 // 电脑主动说话（src/server/banter.ts + room.ts）：每人每局 2–3 句、全桌限流、真人慢了被催、观战看得到
 import { describe, expect, it } from 'vitest';
 import { Room, type RoomIO } from '../src/server/room';
@@ -51,7 +52,7 @@ describe('电脑主动说话', () => {
       r.handle('p1', { t: 'auto' }); // 单人局不再自动托管，改成真的点「托管」（老大 12-12） // 真人托管，让牌局自己往下走
       for (let hand = 0; hand < 2; hand++) {
         const from = f.log.length;
-        for (let i = 0; i < 4000 && r.d.stage === 'playing'; i++) f.run(1000);
+        for (let i = 0; i < 4000 && r.d.stage === 'playing'; i++) { f.run(1000); confirmWin(r, 'p1'); }
         expect(r.d.stage).toBe('result');
         f.run(60_000); // 结算页把排队的话说完
         const said = [0, 0, 0, 0];

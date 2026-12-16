@@ -1,3 +1,4 @@
+import { confirmWin } from './helpers';
 // 服务器端 bug 猎杀：每个用例在当前代码上应当失败（证明 bug 存在）
 import { describe, expect, it, vi } from 'vitest';
 import { Room, type RoomData, type RoomIO } from '../src/server/room';
@@ -202,7 +203,7 @@ describe('room：结算页踢电脑', () => {
     r.connect('p1', 'x');
     r.handle('p1', { t: 'start' });
     r.handle('p1', { t: 'auto' }); // 单人局不再自动托管：挂着打要自己点托管（老大 12-12）
-    f.run(4 * 3600 * 1000);
+    for (let i = 0; i < 4 * 3600 && r.d.stage === 'playing'; i++) { f.run(1000); confirmWin(r, 'p1'); }
     expect(r.d.stage).toBe('result');
     r.handle('p1', { t: 'removeBot', seat: 1 });
     r.handle('p1', { t: 'next' });

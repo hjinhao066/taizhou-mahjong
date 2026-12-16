@@ -1,5 +1,5 @@
 // 被动托管（老大 12-14）：胡必须是本人点的。
-// 自己点「托管」= 主动托管，电脑照旧替你胡、吃碰杠；系统替你托管（出牌超时、掉线、离桌）= 被动托管，
+// 自己点「托管」= 主动托管，电脑可以吃碰杠，在线能胡时交还本人；系统替你托管（出牌超时、掉线、离桌）= 被动托管，
 // 电脑只出牌，自摸不胡、不吃不碰不杠（暗杠补杠也不杠），所有回应（吃碰杠胡、抢杠胡）一律过。
 // 人一回来（取消托管、出手、重连）就把座位还给他，能胡时等他自己点。
 import { describe, expect, it } from 'vitest';
@@ -192,15 +192,32 @@ describe('过胡不胡只罚本人选的「过」', () => {
   });
 });
 
-describe('主动托管（自己点「托管」）照旧', () => {
-  it('能自摸：电脑替他胡', () => {
+describe('主动托管遇到胡牌交给在线本人', () => {
+  it('能自摸：停止托管，点胡才结算', () => {
     const t = room();
     const A = t.r.d.game!.turn;
     rig(t.r, A, [0, 1, 2, 3].map((s) => DEALER_WINS[(s - A + 4) % 4]));
     expect(t.r.handle(P[A], { t: 'auto' })).toBeNull();
-    expect(t.r.d.seats[A]!.autoBy).toBe('self');
     t.f.run(T.offlineMs + 20);
+    expect(t.r.d.stage).toBe('playing');
+    expect(t.r.d.seats[A]!.auto).toBe(false);
+    expect((t.r.view(A) as any).game.legal.hu).toBe(true);
+    expect(t.r.handle(P[A], { t: 'act', a: { type: 'hu' } })).toBeNull();
     expect(t.r.d.stage).toBe('result');
+    expect(t.r.d.game!.result!.winner).toBe(A);
+  });
+  it('托管中等到别人打出可胡的牌，先归还操作，再等本人点胡', () => {
+    const t = room(), G = t.r.d.game!.turn, A = (G + 1) % 4;
+    rig(t.r, G, lay([[G, '9s 147m 258m 369p 1234z 147s'], [A, A_WAITS_9S]], [C1, D1]));
+    t.r.handle(P[A], { t: 'auto' });
+    expect(t.r.d.seats[A]!.autoBy).toBe('self');
+    const tile = t.r.d.game!.p[G].hand.find(x => kindOf(x) === K('9s'))!;
+    t.r.handle(P[G], { t: 'act', a: { type: 'discard', tile } });
+    t.f.run(T.offlineMs + 20);
+    expect(t.r.d.seats[A]!.auto).toBe(false);
+    expect((t.r.view(A) as any).game.legal.claim.hu).toBe(true);
+    expect(t.r.d.stage).toBe('playing');
+    expect(t.r.handle(P[A], { t: 'act', a: { type: 'hu' } })).toBeNull();
     expect(t.r.d.game!.result!.winner).toBe(A);
   });
   it('被动托管中再点「托管」：改成主动', () => {

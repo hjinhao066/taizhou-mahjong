@@ -4,10 +4,10 @@ import { buildGame, fakeIO } from '../test/helpers';
 import { installFreeze } from './freeze';
 import { roomWithBots } from './helpers';
 
-async function start(page: Page) {
+async function start(page: Page, lang: 'en' | 'zh' = 'zh') {
   await installFreeze(page);
   await page.addInitScript(() => localStorage.setItem('mj-wildtip-off', '1'));
-  await roomWithBots(page);
+  await roomWithBots(page, lang);
   await page.evaluate(() => {
     const w = window as any;
     w.__hold = true;
@@ -42,7 +42,7 @@ async function win(page: Page, phase: string, seq: number, mode = '') {
 }
 const actions = (page: Page) => page.evaluate(() => (window as any).__actions);
 
-// 老大 12-13：取消自动胡。能胡时弹出醒目的「胡」，不点就不胡；老玩家本地存的 mj-auto-hu=1 也不生效。自己开了托管才由托管（服务器）替他胡。
+// 老大 12-13：取消自动胡。能胡时弹出醒目的「胡」，不点就不胡；老玩家本地存的 mj-auto-hu=1 也不生效。主动托管遇到可胡的牌，服务器先交还操作。
 async function huBox(page: Page) {
   const hu = page.locator('.actions [data-act=hu]');
   await expect(hu).toBeVisible();
@@ -58,7 +58,7 @@ test('能胡时弹出胡按钮，不点就不胡：自摸、接炮、抢杠都�
   await start(page);
   expect(await page.evaluate(() => localStorage.getItem('mj-auto-hu'))).toBeNull();
   await win(page, 'play', 1, 'auto');
-  await expect(page.locator('.actions [data-act=hu]')).toHaveCount(0); // 托管中：按钮不出，由服务器的托管替他胡
+  await expect(page.locator('.actions [data-act=hu]')).toHaveCount(0); // 仍在托管中的旧状态不显示胡按钮
   for (const [i, phase] of ['play', 'claim', 'robkong'].entries()) {
     await win(page, phase, i + 6);
     await win(page, phase, i + 6); // 同一份广播收两次
@@ -74,6 +74,21 @@ test('能胡时弹出胡按钮，不点就不胡：自摸、接炮、抢杠都�
   await page.click('.top [data-act=settings]');
   await expect(page.locator('.set-panel')).toBeVisible();
   await expect(page.locator('[data-act=autoHu]')).toHaveCount(0);
+});
+
+test('英文版大牌两行时，Win 必须本人点，重复推送不代点', async ({page}, info) => {
+  test.skip(info.project.name !== 'phone-landscape');
+  await page.addInitScript(() => localStorage.setItem('mj-hand-size', 'large'));
+  await start(page, 'en');
+  for (const [i, phase] of ['play', 'claim', 'robkong'].entries()) {
+    await win(page, phase, 20 + i);
+    await win(page, phase, 20 + i);
+    expect(await huBox(page)).toMatchObject({inView: true, onTop: true});
+    await page.waitForTimeout(700);
+    expect(await actions(page)).toEqual(Array(i).fill('hu'));
+    await page.getByRole('button', { name: 'Win', exact: true }).tap();
+    expect(await actions(page)).toEqual(Array(i + 1).fill('hu'));
+  }
 });
 
 test('胡按钮在 320、390 竖屏、横屏、桌面都醒目、在屏幕里、不被挡', async ({ page }, info) => {

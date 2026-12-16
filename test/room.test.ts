@@ -1,3 +1,4 @@
+import { confirmWin } from './helpers';
 import { describe, expect, it } from 'vitest';
 import { Room, cleanName, type RoomData, type RoomIO } from '../src/server/room';
 import { mulberry32 } from '../src/engine/tiles';
@@ -189,7 +190,7 @@ describe('观战、快捷语、大模型 AI', () => {
       r.handle('p1', { t: 'start' });
       r.handle('p1', { t: 'auto' }); // 单人局不再自动托管：挂着打要自己点托管（老大 12-12）
       // 异步回答要让出事件循环
-      for (let i = 0; i < 20000 && r.d.stage === 'playing'; i++) { f.run(200); for (let k = 0; k < 4; k++) await Promise.resolve(); }
+      for (let i = 0; i < 20000 && r.d.stage === 'playing'; i++) { f.run(200); confirmWin(r, 'p1'); for (let k = 0; k < 4; k++) await Promise.resolve(); }
       expect(r.d.stage, mode).toBe('result');
       expect(calls).toBeGreaterThan(0);
       const u = r.d.usage!.filter(Boolean);

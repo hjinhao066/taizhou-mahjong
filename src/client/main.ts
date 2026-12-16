@@ -317,7 +317,17 @@ function lookControls() {
 
 // 八副牌共用矢量牌字。切换时只替换贴图，保留手牌节点与选中状态。
 const tileBase = 'tiles/ink/';
-// 牌河：整齐（默认）/ 写实（老大 12-13：像真人随手扔到桌子中间），存在本地
+// 100% 对应当前设备能容纳的最大单排手牌，用户还可以在三档之间微调。
+const handPresets = { small: 86, normal: 100, large: 130 } as const;
+const handSizes = Object.keys(handPresets) as (keyof typeof handPresets)[];
+function readHandSize(value = ''): number {
+  const preset = handSizes.find(k => k === value);
+  if (preset) return handPresets[preset];
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 80 && n <= 150 ? n : 100;
+}
+let handSize = readHandSize(store('mj-hand-size'));
+// 牌河：整齐（默认）/ 写实
 root.dataset.river = store('mj-river') === 'nat' ? 'nat' : 'tidy';
 
 // ---------- 牌 ----------
@@ -381,14 +391,19 @@ function avatar(s: number): string {
 
 // ---------- 布局尺寸（照设计稿 layout()） ----------
 let meFixedUsed = 0;
-/** 横屏底下一行除手牌以外占的宽：名牌 + 白板张数 + 间距 + 左右内边距（量现有的，没有就 0） */
+/** 只量不跟牌宽缩放的部分。手牌和副露都由 layout 一次算完，避免把副露扣两遍。 */
 function meFixed(): number {
   const me = document.querySelector<HTMLElement>('.me');
   if (!me || root.dataset.orient !== 'landscape') return 0;
   const cs = getComputedStyle(me), gap = parseFloat(cs.columnGap) || 0;
   let w = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 4;
-  // 副露也量实宽：units 里的 meldN×0.72 只是估的，实宽（含间隔）比它宽，不量进来名牌会被挤进安全区（实测 874 英文 59<62）；只会往大调、不会来回跳
-  for (const c of me.children) if (!c.classList.contains('hand') && getComputedStyle(c).position !== 'absolute') w += (c as HTMLElement).offsetWidth + gap;
+  for (const c of me.children) {
+    if (c.classList.contains('hand')) continue;
+    const style = getComputedStyle(c);
+    if (style.position === 'absolute') continue;
+    w += gap + parseFloat(style.marginRight);
+    if (!c.classList.contains('melds')) w += (c as HTMLElement).offsetWidth;
+  }
   return w;
 }
 function layout() {
@@ -410,18 +425,38 @@ function layout() {
   const g = S.view?.game;
   const P = g?.players?.[me()];
   const handN = P ? P.handCount : 16;
-  const meldN = P ? P.melds.reduce((a: number, m: any) => a + m.tiles.length, 0) : 0;
   if (!portrait) {
     v.top = clamp(44, H * 0.075, 64);
-    // 一行要放下：名牌 + 白板张数 + 亮牌（缩 0.72）+ 手牌 + 摸到的牌（隔 0.45 张）；handCount 已含摸到的那张
-    // 按「手里多摸一张」的最大宽度算，摸牌/打牌时牌不变大变小（之前每打一张整页跟着缩放，看着像在抖）
+    // 始终保留摸牌位和 .45 张的分隔。吃进来的横牌宽 4/3，副露牌间 1px、组间 4px。
     const base = handN % 3 === 2 ? handN - 1 : handN;
-    const units = base + 1.45 + meldN * 0.72 + 0.4;
-    // 名牌、白板张数按上一帧实宽算（英文名牌比估的宽，整行放不下会两头出屏、名牌钻进刘海，老大 12-14）
-    const fixed = Math.max(24 + 46 * ui + 52 * ui + 24, meFixed());
+    const phone = compact === '1';
+    // 高度充足的全面屏下角不在灵动岛所在的中段，底部留出圆角，顶栏、侧家仍避开整个安全区。
+    const corner = phone && H >= 390 && sa.b >= 16;
+    v.extraL = corner ? Math.max(0, sa.l - 24) : 0;
+    v.extraR = corner ? Math.max(0, sa.r - 24) : 0;
+    const gap = phone ? 1 : 2;
+    let meldUnits = 0, meldGaps = 0;
+    for (const [i, meld] of (P?.melds ?? []).entries()) {
+      meldUnits += (meld.tiles.length + (meld.type === 'chi' ? 1 / 3 : 0)) * 0.72;
+      meldGaps += meld.tiles.length - 1 + (i ? 4 : 0);
+    }
+    const fixed = meFixed() || 48 + 98 * ui;
     meFixedUsed = fixed;
-    v.th = Math.min((W - fixed) / units, H * 0.125, 72);
-    v.bottom = v.th * (4 / 3 + 0.13) + 16;
+    const space = W + v.extraL + v.extraR - fixed - meldGaps;
+    const available = space - (base + 1) * gap;
+    const one = Math.max(1, Math.min(available / (base + 1.45 + meldUnits), H * 0.125, 72));
+    // 分排时副露保持原宽。手牌按最大张数平分，摸牌和占位符都留在第二排。
+    const desired = one * handSize / 100;
+    const room = available - one * meldUnits;
+    const wrap = handSize > 100 && base > 1 && desired * (base + 1.45) > room + 1;
+    const rows = wrap ? '2' : '1';
+    if (root.dataset.handRows !== rows) root.dataset.handRows = rows;
+    const cols = Math.ceil((base + 1) / 2);
+    const twoRowCap = Math.max(one, (H - v.top - (separate ? 46 : 0) - 116) / 3.32);
+    v.th = wrap ? Math.min(desired, twoRowCap, room / (cols + 0.5)) : Math.min(desired, H * 0.18);
+    v.meldSize = Math.min(one, v.th) * 0.72;
+    v.rackWidth = (cols + 0.5) * v.th + cols * gap + 1;
+    v.bottom = v.th * (wrap ? 3.32 : 4 / 3 + 0.2) + (phone ? 10 : 16);
     v.side = clamp(96, W * 0.12, 210);
     v.toprow = separate ? Math.max(46, v.top) : 0;
     const midH = H - v.top - v.toprow - v.bottom;
@@ -436,9 +471,12 @@ function layout() {
     v.tm = Math.min(clamp(16, v.tr * 1.05, 40), (v.top - 10) * 0.75);
     v.actrow = 0;
   } else {
+    if (root.dataset.handRows !== '1') root.dataset.handRows = '1';
     v.meup = 0;
     v.top = 44;
-    v.th = Math.min((W - 32) / 9.3, 60);
+    // 竖屏保持每排九张，最大档也要给八个间隙和两侧留边。
+    const normal = Math.min((W - 32) / 9.3, 60);
+    v.th = Math.min(normal * handSize / 100, (W - 34) / 9, 66);
     v.side = clamp(40, W * 0.1, 96);
     const stacked = W <= 440;
     v.toprow = stacked ? 94 : 26 * 4 / 3 + 18;
@@ -1061,6 +1099,7 @@ const renErrText = (code: string) => t((code === 'nameLen' && !S.user ? 'err_gue
 /** 自己点「托管」：打牌中、没在托管、不是观战才有（单人局不再自动托管，老大 12-12） */
 function autoBtn(): string {
   const v = S.view;
+  if (v?.game?.legal?.hu || (v?.game?.legal?.claim?.hu && !v.game.legal.responded)) return '';
   return v?.stage === 'playing' && v.game && v.game.phase !== 'over' && !S.watch && v.me >= 0 && !v.seats[v.me]?.auto ? ib('bot', t('autoOn'), 'autoOn') : '';
 }
 /** 选座换座按钮（局与局之间，老大 12-12）：空位「坐这里」，电脑「换到这」直接换，真人「换座」要对方同意 */
@@ -1161,7 +1200,14 @@ function settingsPanel(): string {
   return `<section class="pop set-panel" data-keep-scroll="settings" role="dialog" aria-label="${esc(t('settings'))}"><div class="pop-head"><b>${esc(t('settings'))}</b>
     <label class="theme-switch"><span>${esc(t('themeRotate'))}</span><input type="checkbox" data-act="rotateThemes"${rotateThemes ? ' checked' : ''}></label>
     ${ib('close', t('close'), 'closeOverlay')}</div>
-    <div class="set-body"><div class="theme-row"><h3>${esc(t('setTable'))}</h3><span class="theme-next" role="status">${esc(themeNote())}</span></div><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
+    <div class="set-body">
+    <div class="hand-size"><h3 id="hand-size-label">${esc(t('setHandSize'))}</h3>
+      <div class="segs" role="group" aria-labelledby="hand-size-label">${handSizes.map(k => `<button type="button" class="seg${handSize === handPresets[k] ? ' on' : ''}" data-act="setHandSize" data-v="${k}" aria-pressed="${handSize === handPresets[k]}">${esc(t(`handSize_${k}`))}</button>`).join('')}</div>
+    </div>
+    <div class="hand-custom"><label for="hand-zoom">${esc(t('handCustom'))}</label>
+      <input type="range" id="hand-zoom" min="80" max="150" step="1" value="${handSize}">
+      <output for="hand-zoom">${handSize}%</output></div>
+    <div class="theme-row"><h3>${esc(t('setTable'))}</h3><span class="theme-next" role="status">${esc(themeNote())}</span></div><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
     <div class="sw-row cloths">${CLOTHS.map(swatch).join('')}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
     <h3>${esc(t('setBack'))}</h3><div class="sw-row back-row">${backs}</div>
@@ -1440,6 +1486,17 @@ function placeHint() {
     // 放不下就先折成两行窄条再试；还是只能压到按钮、名牌或顶栏，就不显示（老大 12-14：568×320 英文整条顶到顶栏、盖住音乐音效）
     h.classList.remove('wrap'); h.hidden = false;
     h.style.bottom = bottom;
+    if (root.dataset.handRows === '2') {
+      // 两排大牌的上方是牌河，把新手提示放在左下空处，放不下就让出牌桌。
+      const left = ($('.me')?.getBoundingClientRect().left ?? 0) + 6;
+      const plate = $('.me > .plate')?.getBoundingClientRect();
+      const width = r.left - left - 12;
+      if (!plate || width < 145) { h.hidden = true; return; }
+      h.classList.add('wrap');
+      h.style.cssText = `left:${left}px;transform:none;max-width:${width}px;bottom:${sc.bottom - plate.top + 10}px`;
+      if (h.getBoundingClientRect().top < r.top || !avoidControls(h, sc)) h.hidden = true;
+      return;
+    }
     if (!avoidControls(h, sc) && root.dataset.orient === 'landscape') { h.classList.add('wrap'); h.style.bottom = bottom; if (!avoidControls(h, sc)) h.hidden = true; } // 竖屏照旧
   }
 }
@@ -1690,7 +1747,8 @@ function render() {
   restoreScroll();
   if (beforeSwap || S.view?.swapReq) syncSwapFocus(app);
   placeEmotePick();
-  if (meFixed() > meFixedUsed + 1) layout(); // 名牌第一次画出来比估的宽：同一帧重算手牌大小
+  const measured = meFixed();
+  if (measured && Math.abs(measured - meFixedUsed) > 1) layout(); // 名牌、花和副露变化时同一帧重算
   fitTopRow();
   fitSides();
   const up = meUpNow();
@@ -2321,6 +2379,13 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
     }
     $('.set-panel [data-act="closeOverlay"]')?.focus({ preventScroll: true });
   },
+  setHandSize(el) {
+    const next = readHandSize(el.dataset.v);
+    if (next === handSize) return;
+    handSize = next;
+    store('mj-hand-size', el.dataset.v);
+    render();
+  },
   setRiver(el) { const v = el.dataset.v === 'nat' ? 'nat' : 'tidy'; root.dataset.river = v; store('mj-river', v); render(); },
   setSkin(el) {
     const v = el.dataset.v!;
@@ -2709,6 +2774,11 @@ function passInput() {
 }
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
+  if (el.id === 'hand-zoom') {
+    handSize = readHandSize(el.value);
+    store('mj-hand-size', String(handSize));
+    render();
+  }
   if (el.id === 'pass') passInput();
   if (el.id === 'theme-wish') editWish(el.value, rid);
 });

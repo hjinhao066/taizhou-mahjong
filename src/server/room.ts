@@ -499,10 +499,11 @@ export class Room {
       }
       case 'auto': {
         // 自己点「托管」：电脑替你打（单人局不再自动进托管，想挂着就自己点，老大 12-12）
-        // 系统托管中再点「托管」：改成自己托管（电脑可以替他胡）
+        // 系统托管中再点「托管」：改成自己托管。已能胡时不能用托管反复续时。
         if ((seat.auto && seat.autoBy === 'self') || this.d.stage !== 'playing') return null;
-        seat.auto = true; seat.autoBy = 'self';
         const g = this.d.game;
+        if (g && this.canWinNow(g, s)) return null;
+        seat.auto = true; seat.autoBy = 'self';
         if (g && waitingOn(g).includes(s)) this.deadlines[s] = this.io.now() + this.delayFor(s, g);
         this.touch(false);
         return null;
@@ -901,6 +902,12 @@ export class Room {
     this.broadcast();
   }
 
+  private canWinNow(g: Game, s: number): boolean {
+    if (!waitingOn(g).includes(s)) return false;
+    const L = legal(g, s);
+    return !!(L.hu || L.claim?.hu);
+  }
+
   /** 给在等的人定时：电脑思考、掉线托管、真人超时托管 */
   private schedule() {
     this.clearTimer();
@@ -933,7 +940,15 @@ export class Room {
       this.deadlineKey = key;
     }
     let due = Infinity;
-    for (const s of waitingOn(g)) due = Math.min(due, this.deadlines[s] || now);
+    for (const s of waitingOn(g)) {
+      // 在线主动托管遇到自摸、接炮或抢杠，先归还操作，再广播正常的胡/过按钮。
+      const seat = this.d.seats[s]!;
+      if (!seat.bot && seat.online && seat.auto && seat.autoBy === 'self' && this.canWinNow(g, s)) {
+        this.manual(seat);
+        this.deadlines[s] = now + this.humanDelay(s, g);
+      }
+      due = Math.min(due, this.deadlines[s] || now);
+    }
     if (due === Infinity) {
       // 没有定时器（只剩一个真人在线、在等他出牌或决定吃碰）：Durable Object 可能睡过去、内存清空，
       // 先存一个暂停点，醒来接着这一手打，不作废重发
@@ -1037,7 +1052,7 @@ export class Room {
         seat.timeouts++;
         seat.auto = true; seat.autoBy = 'system';
       }
-      // 系统替真人托管（超时、掉线、离桌）只出牌、回应一律过，胡必须本人点；电脑和自己点托管的照旧（老大 12-14）
+      // 系统替真人托管（超时、掉线、离桌）只出牌、回应一律过，胡必须本人点；在线主动托管的胡牌决定已在 schedule 交还本人
       const passive = this.passive(s);
       const a = passive ? decidePassive(g, s, this.persona(s)) : decide(g, s, this.persona(s)); // 人设只当偏好：每把自己选求胡或做大（ai.ts）
       // 系统替他过的胡（被动托管、超时）不是他本人选的：不记过胡不胡，回来照常能胡别人打的牌；自己开托管替他过的照旧上锁（老大 12-14）

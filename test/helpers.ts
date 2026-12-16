@@ -72,6 +72,14 @@ export function fakeIO(seed = 1) {
   return { io, run, log, now: () => now, pending: () => timers.length };
 }
 
+/** 单人局的测试玩家在托管暂停后亲自点胡，让后续结算断言走真实操作路径。 */
+export function confirmWin(r: Room, pid: string) {
+  const s = r.seatOf(pid);
+  if (s < 0 || r.d.stage !== 'playing' || r.d.seats[s]?.auto) return;
+  const L = (r.view(s) as any).game?.legal;
+  if (L?.hu || (L?.claim?.hu && !L.responded)) r.handle(pid, { t: 'act', a: { type: 'hu' } });
+}
+
 /** 四个真人：能胡就胡、别人打的一律过、摸什么打什么；打 hands 局 */
 export function playHumans(hands: number, seed = 1, wrap?: (f: ReturnType<typeof fakeIO>) => void, onStep?: (r: Room) => void) {
   const f = fakeIO(seed);
