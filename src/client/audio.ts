@@ -25,7 +25,7 @@ function ensure(): AudioContext | null {
   if (ctx) return ctx;
   const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
   if (!AC) return null;
-  ctx = new AC() as AudioContext;
+  try { ctx = new AC() as AudioContext; } catch { return null; }
   master = ctx.createGain();
   master.gain.value = 1;
   master.connect(ctx.destination);
@@ -66,9 +66,40 @@ function syncKeepAlive() {
  * 切到后台、来电话以后声音也会被挂起，要下一次点击再叫醒。
  */
 export function unlock() {
+  wake(true);
+}
+
+// Safari 中断后可能一直不完成 resume，或仍显示 running 而播放时钟已停。
+// 只在真实点按里替换坏掉的输出，连续 touchend / click 复用同一套节点。
+let clock = -1, observedAt = 0;
+function resetOutput() {
+  const old = ctx;
+  if (!old) return;
+  stopMusic();
+  stopVoice();
+  phraseUntil = 0;
+  ctx = master = musicBus = sfxBus = nb = null;
+  clock = -1;
+  unlocked = false;
+  if (old.state !== 'closed') void old.close().catch(() => {});
+}
+function wake(gesture: boolean) {
+  if (document.hidden || !(prefs.sound || prefs.music)) return;
+  const now = performance.now();
+  if (gesture && ctx && (ctx.state === 'closed' ||
+      (now - observedAt > 500 && ctx.currentTime === clock))) resetOutput();
   const c = ensure();
   if (!c) return;
-  if (c.state === 'running' && unlocked) return;
+  if (c.currentTime !== clock) {
+    clock = c.currentTime;
+    observedAt = now;
+  }
+  if (c.state === 'running' && unlocked) {
+    if (!gesture || keepAlive?.paused) syncKeepAlive();
+    if (prefs.music) startMusic();
+    flushPending();
+    return;
+  }
   try { (navigator as any).audioSession && ((navigator as any).audioSession.type = 'playback'); } catch { /* 老系统没有 */ }
   syncKeepAlive();
   // 放一段静音，iOS 才算真解锁
@@ -80,8 +111,9 @@ export function unlock() {
     s.start(0);
   } catch { /* 忽略 */ }
   const done = () => {
-    if (c.state !== 'running') return;
-    if (!unlocked) { unlocked = true; if (prefs.music) startMusic(); }
+    if (ctx !== c || document.hidden || c.state !== 'running' || !(prefs.sound || prefs.music)) return;
+    unlocked = true;
+    if (prefs.music) startMusic();
     flushPending();
   };
   c.resume().then(done, () => {});
@@ -91,9 +123,19 @@ export function unlock() {
 export const state = () => ctx?.state ?? 'none';
 export const isUnlocked = () => unlocked;
 
+// 苹果设备可能连时钟也正常但输出已无声，手动重开作为强制恢复入口。
+function reenable() {
+  if (typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)) {
+    resetOutput();
+    keepAlive?.pause();
+  }
+  unlock();
+}
+
 export function setSound(on: boolean) {
+  const enabling = on && !prefs.sound;
   prefs.sound = on;
-  syncKeepAlive();
+  if (enabling) reenable(); else syncKeepAlive();
   store('mj-sound2', on ? '1' : '0');
   if (sfxBus && ctx) sfxBus.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
   if (!on) cancelVoice();
@@ -107,10 +149,13 @@ export function cancelVoice() {
   stopVoice();
 }
 export function setMusic(on: boolean) {
+  const enabling = on && !prefs.music;
   prefs.music = on;
-  syncKeepAlive();
+  if (enabling && !prefs.sound) reenable();
+  else if (enabling) unlock();
+  else syncKeepAlive();
   store('mj-music', on ? '1' : '0');
-  if (on) { if (unlocked) startMusic(); } else stopMusic();
+  if (!on) stopMusic();
 }
 
 // ---------- 音效（合成） ----------
@@ -255,11 +300,11 @@ export async function sayMany(lang: Lang, voice: string, parts: { key: string; t
   if (!prefs.sound || !parts.length) return;
   voice = voiceId(voice);
   logPush(voiceLog.asked, parts.map((p) => p.key).join('+'));
-  const c = ensure();
-  if (!c) return;
+  const initial = ensure();
+  if (!initial) return;
   const tileOnly = parts.length === 1 && parts[0].key.startsWith('t-');
   // 快捷语正在放或者正在加载：报牌名让路，也不去顶掉它
-  if (tileOnly && (phraseUntil > c.currentTime || Date.now() < phraseLoadingUntil)) return;
+  if (tileOnly && (phraseUntil > initial.currentTime || Date.now() < phraseLoadingUntil)) return;
   const isPhrase = parts.some((p) => /^p\d/.test(p.key));
   // 新发言即刻取代解锁前的旧句。只有当前这句能让报牌名等待，慢网也至多等四秒。
   pending = null;
@@ -276,10 +321,13 @@ export async function sayMany(lang: Lang, voice: string, parts: { key: string; t
   if (!prefs.sound || gen !== voiceGen || Date.now() - askedAt >= PENDING_MS) return;
   const have = bufs.filter((b): b is AudioBuffer => !!b);
   if (!have.length || !sfxBus) return;
+  // 等待网络期间可能重建了输出，最新的有效录音交给当前通道。
+  const c = ctx;
+  if (!c) return;
   if (!unlocked || c.state !== 'running') {
     // 还没解锁或被挂起：记下这句，解锁 / 回到前台后补播（不再交给浏览器机器音）
     pending = { lang, voice, parts, at: askedAt }; // 过时按「要求说」的时刻算，不按文件拉完的时刻
-    if (unlocked) c.resume().then(() => { if (c.state === 'running') flushPending(); }, () => {});
+    if (unlocked && !document.hidden) c.resume().then(() => { if (c === ctx && !document.hidden && c.state === 'running') flushPending(); }, () => {});
     return;
   }
   if (tileOnly && phraseUntil > c.currentTime) return;
@@ -430,11 +478,13 @@ function stopMusic() {
   if (musicTimer !== undefined) { clearInterval(musicTimer); musicTimer = undefined; }
   if (ctx && musicBus) { musicBus.gain.cancelScheduledValues(ctx.currentTime); musicBus.gain.setTargetAtTime(0, ctx.currentTime, 0.15); }
 }
-// 切到后台停音乐，回来再接着放
+// 页面缓存恢复不一定触发 visibilitychange。未点过屏幕时不主动开声音。
+function foreground() {
+  if (!document.hidden && unlocked) wake(false);
+}
 document.addEventListener('visibilitychange', () => {
-  if (keepAlive || !document.hidden) { if (document.hidden) keepAlive?.pause(); else if (unlocked) syncKeepAlive(); }
-  // 切回前台：被系统挂起的声音叫醒（iPad 上可能要等下一次点屏幕，unlock() 会再试），叫醒了就补播刚才那句
-  if (!document.hidden && unlocked && ctx && ctx.state !== 'running') ctx.resume().then(() => { if (ctx?.state === 'running') flushPending(); }, () => {});
-  if (document.hidden) stopMusic();
-  else if (prefs.music && unlocked) startMusic();
+  if (document.hidden) { keepAlive?.pause(); stopMusic(); }
+  else foreground();
 });
+window.addEventListener?.('pageshow', foreground);
+window.addEventListener?.('focus', foreground);
