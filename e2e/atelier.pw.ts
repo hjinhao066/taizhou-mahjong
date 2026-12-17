@@ -149,7 +149,7 @@ test('键盘打开设置后直接选牌，关闭回到原按钮', async ({page})
   await expect(page.locator('.set-panel [data-act=closeOverlay]')).toBeFocused();
   await page.keyboard.press('Tab');
   // 手牌大小三档和自定义滑杆排在桌景前，必须都能用键盘访问。
-  for (const selector of ['small', 'normal', 'large'].map(v => `[data-act=setHandSize][data-v=${v}]`).concat('#hand-zoom')) {
+  for (const selector of ['small', 'normal', 'large'].map(v => `[data-act=setHandSize][data-v=${v}]`).concat('#hand-zoom', '#music-settings')) {
     await expect(page.locator(selector)).toBeFocused();
     await page.keyboard.press('Tab');
   }

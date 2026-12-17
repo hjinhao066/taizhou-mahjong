@@ -276,6 +276,34 @@ describe('观战、快捷语、大模型 AI', () => {
     expect(r.d.seats[0]!.timeouts).toBe(0);
   });
 
+  it('六万一筒双碰加花是20，南位明杠西加花是40。观众明细不含暗杠', () => {
+    const f = fakeIO(11);
+    const r = Room.create('55555', f.io);
+    r.connect('p1', 'Tester');
+    r.handle('p1', { t: 'start' });
+    const g = r.d.game!;
+    const south = (g.dealer + 1) % 4, west = (g.dealer + 2) % 4;
+    const meld = (type: 'peng' | 'mgang' | 'agang', kind: number) => ({
+      type, kind, tiles: Array.from({length:type === 'peng' ? 3 : 4}, (_, i) => kind * 4 + i),
+      from: type === 'agang' ? -1 : g.dealer, claimed: type === 'agang' ? -1 : kind * 4,
+    });
+    g.p[west].melds = [meld('peng',5), meld('peng',18), meld('agang',31)];
+    g.p[west].flowers = [132];
+    g.p[south].melds = [meld('mgang',29)];
+    g.p[south].flowers = [133];
+    const v = r.view(-1).game!;
+    expect(v.pub[west]).toBe(20);
+    expect(v.pub[south]).toBe(40);
+    expect(v.pubDetails[west]).toMatchObject({ hu:10, fan:1, raw:20, points:20, items:[
+      {k:'meld:peng',t:5,hu:2}, {k:'meld:peng',t:18,hu:4}, {k:'flower',hu:4,fan:1}
+    ] });
+    expect(v.pubDetails[south]).toMatchObject({hu:20, fan:1, raw:40, points:40});
+    g.p[west].flowers = [];
+    expect(r.view(-1).game!.pubDetails[west]).toMatchObject({hu:6, fan:0, raw:6, points:10});
+    g.p[west].melds = [meld('agang',31)];
+    expect(r.view(-1).game!.pubDetails[west]).toBeNull();
+  });
+
   it('明面牌点只算亮出的碰杠和花：暗杠不算、吃不算', () => {
     const f = fakeIO(11);
     const r = Room.create('55555', f.io);

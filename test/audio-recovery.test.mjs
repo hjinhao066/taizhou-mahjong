@@ -142,3 +142,18 @@ test('恢复中下载完成的最新报牌使用新通道', async () => {
   expect(contexts).toHaveLength(2);
   expect(audio.voiceLog.played).toEqual(['peng']);
 });
+test('背景音乐独立调节，零音量关掉，重新开启恢复上一次音量', () => {
+  const output = audio.sfxOut();
+  audio.setMusicVolume(35);
+  expect(audio.prefs.music).toBe(true);
+  expect(audio.musicVolume()).toBe(35);
+  audio.setMusicVolume(0);
+  expect(audio.prefs.music).toBe(false);
+  expect(audio.musicVolume()).toBe(0);
+  audio.setMusic(true);
+  expect(audio.musicVolume()).toBe(35);
+  audio.setMusicVolume(NaN);
+  expect(audio.musicVolume()).toBe(35);
+  expect(audio.sfxOut()).toEqual(output);
+  expect(vi.getTimerCount()).toBe(1);
+});

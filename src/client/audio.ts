@@ -21,6 +21,24 @@ export const prefs = {
   music: store('mj-music') !== '0',
 };
 
+// 单击关音乐保留最后一个非零档位。80% 对应旧版音量，给偏轻的设备留一点余量。
+const savedLevel = Number(store('mj-music-volume'));
+let level = Number.isInteger(savedLevel) && savedLevel >= 1 && savedLevel <= 100 ? savedLevel : 80;
+export const musicVolume = () => prefs.music ? level : 0;
+const musicGain = () => level * 0.002;
+export function setMusicVolume(value: number) {
+  if (!Number.isFinite(value)) return;
+  const next = Math.max(0, Math.min(100, Math.round(value)));
+  if (next === 0) { if (prefs.music) setMusic(false); return; }
+  level = next;
+  store('mj-music-volume', String(level));
+  if (!prefs.music) setMusic(true);
+  else if (musicBus && ctx && musicTimer !== undefined) {
+    musicBus.gain.cancelScheduledValues(ctx.currentTime);
+    musicBus.gain.setTargetAtTime(musicGain(), ctx.currentTime, 0.025);
+  }
+}
+
 function ensure(): AudioContext | null {
   if (ctx) return ctx;
   const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
@@ -464,7 +482,7 @@ function startMusic() {
   const c = ensure();
   if (!c || musicTimer !== undefined || !musicBus) return;
   musicBus.gain.cancelScheduledValues(c.currentTime);
-  musicBus.gain.setTargetAtTime(0.16, c.currentTime, 0.4);
+  musicBus.gain.setTargetAtTime(musicGain(), c.currentTime, 0.4);
   nextT = c.currentTime + 0.1;
   musicTimer = window.setInterval(() => {
     while (nextT < c.currentTime + 0.6) {

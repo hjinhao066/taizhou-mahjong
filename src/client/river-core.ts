@@ -87,6 +87,10 @@ export function overlap(a: Pt[], b: Pt[]): number {
 /** 这块地方合法吗：四个角和四条边中点都在桌内、在自己扇区内；四条边上每一点离方位盘都至少 PAD（方位盘的圆角会顶进牌的平边，所以边上多取几个点） */
 function inside(side: Side, board: { w: number; h: number }, cs: Pt[]): boolean {
   const ox = board.w / 2, oy = board.h / 2, span = halfSpan(side, board);
+  // 旋转后的包围框也要让开方位盘；小屏上圆角处的牌会碰到盘边和倒计时。
+  const limit = DIAL_HALF + 0.10;
+  if (!cs.every(([x]) => x < ox - limit) && !cs.every(([x]) => x > ox + limit) &&
+      !cs.every(([, y]) => y < oy - limit) && !cs.every(([, y]) => y > oy + limit)) return false;
   const pts = cs.concat(cs.map((p, i) => [(p[0] + cs[(i + 1) % 4][0]) / 2, (p[1] + cs[(i + 1) % 4][1]) / 2] as Pt));
   for (const [x, y] of pts) {
     if (x < EDGE || y < EDGE || x > board.w - EDGE || y > board.h - EDGE) return false;

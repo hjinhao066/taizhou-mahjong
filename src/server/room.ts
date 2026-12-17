@@ -1256,15 +1256,15 @@ export class Room {
   }
 
   /** 明面上的牌点：只算亮出来的碰、明杠、补杠和花；暗杠、手里的暗刻不算（别人看不到） */
-  private publicPoints(): number[] {
+  private publicScores() {
     const g = this.d.game;
-    if (!g) return [0, 0, 0, 0];
+    if (!g) return [null, null, null, null];
     const R = { ...g.rules, loserCountsConcealed: false };
     return [0, 1, 2, 3].map((s) => {
       const p = g.p[s];
       const melds = p.melds.filter((m) => m.type !== 'agang' && m.type !== 'chi').map((m) => ({ type: m.type, kind: m.kind }));
-      if (!melds.length) return 0; // 只有花不显示（人人开局都有花，没意思）；有碰杠了再把花一起算上
-      return scoreLoser({ seatWind: seatWind(s, g.dealer), melds, flowers: p.flowers.length, handKinds: [] }, R).points;
+      if (!melds.length) return null; // 只有花不显示（人人开局都有花，没意思）；有碰杠了再把花一起算上
+      return scoreLoser({ seatWind: seatWind(s, g.dealer), melds, flowers: p.flowers.length, handKinds: [] }, R);
     });
   }
 
@@ -1318,6 +1318,7 @@ export class Room {
     };
     if (!g) return { ...base, game: null };
     const over = g.phase === 'over';
+    const pubDetails = this.publicScores();
     const reveal = (s: number) => (!watcher && (s === me || over));
     const L = watcher ? null : legal(g, me);
     const waiting = waitingOn(g);
@@ -1351,7 +1352,8 @@ export class Room {
         // 暗杠是哪张牌别人看不到：事件里把牌去掉
         evs: g.events.slice(-6).map((e) => (e.type === 'agang' && (watcher || e.seat !== me) ? { type: e.type, seat: e.seat, n: e.n } : e)),
         tenpai: over ? [false, false, false, false] : this.tenpaiNow(),
-        pub: this.publicPoints(),
+        pub: pubDetails.map(sc => sc?.points ?? 0), // 兼容旧客户端
+        pubDetails,
         result,
       },
     };

@@ -100,6 +100,7 @@ const ib = (icon: string, label: string, act: string, extra = '') =>
 // ---------- 状态 ----------
 type View = any;
 const S = {
+  pointSeat: -1,
   screen: 'home' as 'home' | 'room',
   view: null as View,
   conn: null as Conn | null,
@@ -425,6 +426,7 @@ function layout() {
   const g = S.view?.game;
   const P = g?.players?.[me()];
   const handN = P ? P.handCount : 16;
+  let fullTr = 0;
   if (!portrait) {
     v.top = clamp(44, H * 0.075, 64);
     // 始终保留摸牌位和 .45 张的分隔。吃进来的横牌宽 4/3，副露牌间 1px、组间 4px。
@@ -464,7 +466,7 @@ function layout() {
     // 横屏上下牌河一行 12 张、两行；左右牌河一列 6 张（app.css 的 --rn / --cn），高度只要 12.2 张牌宽
     const trOf = (h: number) => Math.min((h - 14) / ((H < 520 ? 12.1 : 12.6) + frame), (W - 2 * v.side - 20) / (16.6 + frame), 56);
     // 我的名牌（和挨着它的聊天按钮、花）比底下一行高、往上伸：伸到牌桌底下那段让出来（meUp 由 render 后实测，见 meUpNow）
-    const tr0 = trOf(midH);
+    const tr0 = fullTr = trOf(midH);
     bwFull = tr0 * 6 + 2 * (tr0 * (H < 520 ? 0.2 : 0.45) + 3 * tr0 * 4 / 3 + 6);
     v.tr = Math.max(tr0 * 0.55, trOf(midH - meUp)); // 最多让到原来的 55%，矮屏不会算出负的牌河
     v.meup = meUp;
@@ -500,25 +502,34 @@ function layout() {
     const height = H - v.top - v.toprow - v.bottom - meUp;
     const width = W - 2 * (v.side + 54);
     if (root.dataset.river === 'tidy') {
-      const offset = v.tr * 2.275 + 7; // finishes.css 方位盘半径和外沿
       const across = Math.min(12, count), down = Math.min(6, count);
       const bands = Math.ceil(count / across), stacks = Math.ceil(count / down);
-      const face = Math.min(
-        v.tr * (1 + (root.dataset.handRows === '2' || v.tr < 16 ? 1.46 : 0.91) * Math.max(0, 1 - (count - 3) / 16)),
-        ((height / 2 - offset - 3) / bands - 2) / 1.44,
-        (height - 8) / down - 2,
-        (width - 16 - 2 * across - 4 * stacks) / (across + 8 * stacks / 3),
-        (width / 2 - offset - 2 * stacks) / (stacks * 4 / 3), 72);
-      v.riverFace = Math.max(6, Math.floor(face * 10) / 10);
+      // 名牌、聊天按钮让位之前也算一次实际牌河宽度，不能再用固定的 14 张牌宽估算。
+      const fit = (tr: number, h: number) => {
+        const offset = tr * 2.275 + 7;
+        const face = Math.min(
+          tr * (1 + (root.dataset.handRows === '2' || tr < 16 ? 1.46 : 0.91) * Math.max(0, 1 - (count - 3) / 16)),
+          ((h / 2 - offset - 3) / bands - 2) / 1.44,
+          (h - 8) / down - 2,
+          (width - 16 - 2 * across - 4 * stacks) / (across + 8 * stacks / 3),
+          (width / 2 - offset - 2 * stacks) / (stacks * 4 / 3), 72);
+        const w = Math.max(6, Math.floor(face * 10) / 10);
+        const x = Math.max(offset, (across * (w + 2) - 1) / 2 + 4);
+        return { w, x, offset, bw: 2 * (x + stacks * (w * 4 / 3 + 2)) };
+      };
+      const actual = fit(v.tr, height);
+      bwFull = fit(fullTr, height + meUp).bw;
+      v.riverFace = actual.w;
       v.riverSpan = across * (v.riverFace + 2) - 1;
       v.riverStack = down * (v.riverFace + 2) - 1;
-      v.riverY = offset;
-      v.riverX = Math.max(offset, v.riverSpan / 2 + 4);
-      v.bw = 2 * (v.riverX + stacks * (v.riverFace * 4 / 3 + 2));
-      v.bh = Math.max(v.riverStack, 2 * (offset + bands * (v.riverFace * 1.44 + 2)));
+      v.riverY = actual.offset;
+      v.riverX = actual.x;
+      v.bw = actual.bw;
+      v.bh = Math.max(v.riverStack, 2 * (actual.offset + bands * (v.riverFace * 1.44 + 2)));
     } else {
       // 扇区多利用横屏左右空位，给写实模式开局的大牌留足旋转空间。
       v.bw = Math.max(v.bw, Math.min(width, 19 * v.tr));
+      bwFull = Math.max(bwFull, Math.min(width, 19 * fullTr));
     }
   }
   boardTr = { w: v.bw / v.tr, h: v.bh / v.tr };
@@ -584,7 +595,7 @@ function plate(s: number, turnSeats: number[], withFl = true): string {
   const rename = t('rename') + ' · ' + nameOf(s) + (lang === 'en' ? ' ' + windWord(w) : '');
   return `<div class="plate${turnSeats.includes(s) ? ' turn' : ''}" data-seat="${p}">${av}
     <div class="pi"><span class="nm">${isMe && !S.watch ? `<button type="button" class="nmbtn" data-act="renameOpen" aria-label="${esc(rename)}" title="${esc(t('rename'))}">${nm}</button>` : `<span>${nm}</span>`}${withFl ? flowersOf(s) : ''}${tags}</span>
-    <span class="sc ${(x?.score ?? 0) >= 0 ? 'pos' : 'neg'}">${fmt(x?.score ?? 0)}</span>${pubChip(s)}</div>${isMe && !S.watch ? chatBtn() : ''}</div>`;
+    <span class="sc ${(x?.score ?? 0) >= 0 ? 'pos' : 'neg'}" title="${esc(t('totalScore'))}"><small>${esc(t('tableScore'))}</small> ${fmt(x?.score ?? 0)}</span>${pubChip(s)}</div>${isMe && !S.watch ? chatBtn() : ''}</div>`;
 }
 /** 快捷语按钮：紧挨着自己的名牌（老大 12-12：原来在顶栏，每次要把手伸到屏幕顶上） */
 const chatBtn = () => ib('chat', t('chat'), 'chat', `aria-expanded="${S.overlay === 'chat'}" data-chatb="1"`).replace('class="ib"', 'class="ib chatb"');
@@ -593,7 +604,32 @@ function pubChip(s: number): string {
   const g = S.view.game;
   const n = g && g.phase !== 'over' ? g.pub?.[s] ?? 0 : 0;
   if (!n) return '';
-  return `<span class="pub" title="${esc(t('pubTip'))}" aria-label="${esc(t('pubTip') + ' ' + n)}">${esc(t('pub'))}<b>${n}</b></span>`;
+  const label = `${esc(t('pub'))} <b>${n}</b>`;
+  if (!g.pubDetails?.[s]) return `<span class="pub">${label}</span>`;
+  return `<button type="button" class="pub" data-act="tilePoints" data-v="${s}" aria-expanded="${S.pointSeat === s}" title="${esc(t('pubTip'))}" aria-label="${esc(nameOf(s) + ' · ' + t('pubHeading') + ' ' + n)}">${label}</button>`;
+}
+
+// 数字和算式都来自服务器同一次公开计分，绝不从手牌推算。
+function pointPeek(): string {
+  const g = S.view?.game, seat = S.pointSeat;
+  const sc = g?.pubDetails?.[seat];
+  if (S.overlay || !sc || S.view?.stage !== 'playing' || !g.pub?.[seat]) { S.pointSeat = -1; return ''; }
+  const rows = sc.items.map((it: Item) => `<div><span>${esc(itemText(it))}</span><b>+${it.hu ?? 0}${it.fan ? ' · +' + it.fan + (lang === 'zh' ? ' 番' : ' Fan') : ''}</b></div>`).join('');
+  const sum = sc.items.map((it: Item) => it.hu ?? 0).join(' + ');
+  const round = sc.liezi ? t('capped') : sc.points !== sc.raw ? t('pubRound') : '';
+  return `<section class="point-peek" aria-label="${esc(t('pubHeading'))}" data-key="point-peek">
+    <header><strong>${esc(nameOf(seat))} · ${esc(t('pubHeading'))}</strong>${ib('close', t('close'), 'hidePoints')}</header>
+    ${rows}<div class="point-eq">(${sum}) × ${2 ** sc.fan} = ${sc.raw}${round ? ` → ${sc.points}` : ''}</div>
+    ${round ? `<small>${esc(round)}</small>` : ''}<p>${esc(t('pubNote'))}</p></section>`;
+}
+function placePoints() {
+  const panel = $('.point-peek'), trigger = $(`[data-act=tilePoints][data-v="${S.pointSeat}"]`);
+  if (!panel || !trigger) return;
+  const r = trigger.getBoundingClientRect(), safe = safeInsets();
+  const x = r.left + r.width / 2 - panel.offsetWidth / 2;
+  const y = r.top > panel.offsetHeight + 12 ? r.top - panel.offsetHeight - 6 : r.bottom + 6;
+  panel.style.left = clamp((safe.l + 8), x, innerWidth - panel.offsetWidth - (safe.r + 8)) + 'px';
+  panel.style.top = clamp((safe.t + 8), y, innerHeight - panel.offsetHeight - (safe.b + 8)) + 'px';
 }
 /** 亮出的花：一张花牌 + 张数 */
 function flowersOf(s: number): string {
@@ -771,9 +807,16 @@ function actions(): string {
 }
 
 /** 右上角两个开关：背景音乐、打牌声音（音效 + 配音），各管各的 */
+function musicSlider(id: string): string {
+  const value = audio.musicVolume();
+  return `<div class="music-volume"><label for="${id}">${esc(t('musicVolume'))}</label>
+    <input id="${id}" type="range" min="0" max="100" value="${value}" aria-valuetext="${value}%">
+    <output for="${id}">${value}%</output></div>`;
+}
+let musicDismissed = false;
 function soundBtns(): string {
   const m = audio.prefs.music, s = audio.prefs.sound;
-  return `<button type="button" class="ib snd${m ? ' on' : ''}" data-act="music" aria-pressed="${m}" aria-label="${esc(m ? t('musicOff') : t('musicOn'))}" title="${esc(m ? t('musicOff') : t('musicOn'))}">${svg(m ? 'music' : 'musicOff')}</button>`
+  return `<div class="music-dock${musicDismissed ? ' dismissed' : ''}"><button type="button" class="ib snd${m ? ' on' : ''}" data-act="music" aria-pressed="${m}" aria-label="${esc(m ? t('musicOff') : t('musicOn'))}" aria-controls="music-pop">${svg(m ? 'music' : 'musicOff')}</button><div class="music-fly" id="music-pop">${musicSlider('music-quick')}</div></div>`
     + `<button type="button" class="ib snd${s ? ' on' : ''}" data-act="sound" aria-pressed="${s}" aria-label="${esc(s ? t('soundOff') : t('soundOn'))}" title="${esc(s ? t('soundOff') : t('soundOn'))}">${svg(s ? 'sound' : 'mute')}</button>`;
 }
 function header(turn: number[]): string {
@@ -1236,6 +1279,7 @@ function settingsPanel(): string {
     <div class="hand-custom"><label for="hand-zoom">${esc(t('handCustom'))}</label>
       <input type="range" id="hand-zoom" min="80" max="150" step="1" value="${handSize}">
       <output for="hand-zoom">${handSize}%</output></div>
+    ${musicSlider('music-settings')}
     <div class="theme-row"><h3>${esc(t('setTable'))}</h3><span class="theme-next" role="status">${esc(themeNote())}</span></div><div class="sw-row scenes">${SCENES.map(swatch).join('')}</div>
     <div class="sw-row cloths">${CLOTHS.map(swatch).join('')}</div>
     <h3>${esc(t('setTiles'))}</h3><div class="fin-row">${fins}</div>
@@ -1775,6 +1819,7 @@ function render() {
     else if (v.stage === 'result' && v.game?.result && Date.now() >= S.holdSettle) html += settleSheet();
     if (S.overlay === 'chat' && !S.watch) html += chatPanel();
     if (S.overlay === 'settings') html += settingsPanel();
+    html += pointPeek();
     html += emotePick();
     html += swapAsk();
     if (S.status !== 'open') html += `<div class="netbar" role="status">${esc(S.status === 'connecting' ? t('reconnecting') : t('err_noRoom'))}</div>`;
@@ -1802,6 +1847,7 @@ function render() {
   const autoPlay = syncHand(tv, S.watch); // 吃碰高亮、预打（handplay.ts）
   syncCue(tv, S.watch, autoPlay); // 轮到你提示（turncue.ts）
   placeChat();
+  if (S.pointSeat >= 0) placePoints();
 }
 
 /** 横屏左右两家（老大 12-14 第二、三张截图）：副露和暗牌放在名牌内侧（CSS 绝对定位，左家在名牌右边、右家在名牌左边）。
@@ -1827,7 +1873,13 @@ function fitSides() {
     const board = $('.board')?.getBoundingClientRect(), c = cols.getBoundingClientRect();
     if (board && c.width) {
       const room = left ? board.left - 4 - c.left : c.right - (board.right + 4);
-      if (room < c.width) cols.style.setProperty('--cs', String(Math.max(.4, room / c.width).toFixed(3)));
+      // 矮屏副露换列后可能伸出 flex 容器，按最外侧那张牌的边界缩放。
+      let extent = c.width;
+      for (const tile of cols.querySelectorAll('.meld .t')) {
+        const r = tile.getBoundingClientRect();
+        extent = Math.max(extent, left ? r.right - c.left : c.right - r.left);
+      }
+      if (room < extent) cols.style.setProperty('--cs', String(Math.max(.4, room / extent).toFixed(3)));
     }
     return floor - c.top;
   };
@@ -2364,6 +2416,17 @@ const ACTS: Record<string, (el: HTMLElement) => void> = {
   seats() { S.overlay = 'seats'; render(); },
   chat() { S.overlay = S.overlay === 'chat' ? '' : 'chat'; S.emoteAt = -1; render(); },
   sound() { audio.unlock(); audio.setSound(!audio.prefs.sound); render(); if (audio.prefs.sound) { audio.clack(); if (S.view?.game) preloadVoices(); } },
+  tilePoints(el) {
+    const seat = Number(el.dataset.v);
+    S.pointSeat = S.pointSeat === seat ? -1 : seat;
+    render();
+  },
+  hidePoints() {
+    const seat = S.pointSeat;
+    S.pointSeat = -1;
+    render();
+    $(`[data-act=tilePoints][data-v="${seat}"]`)?.focus({preventScroll:true});
+  },
   music() { audio.unlock(); audio.setMusic(!audio.prefs.music); render(); },
   keepPortrait() { S.keepPortrait = true; render(); },
   tutOff() { S.tutOff = !S.tutOff; render(); },
@@ -2747,6 +2810,11 @@ document.addEventListener('pointercancel', pointerUp);
 const CLOSE_ON_VEIL = new Set(['rules', 'tut', 'acct', 'me', 'rename', 'legend']);
 document.addEventListener('click', (e) => {
   const target = e.target as Element;
+  if (S.pointSeat >= 0 && !target.closest('.point-peek,[data-act=tilePoints]')) {
+    S.pointSeat = -1;
+    $('.point-peek')?.remove();
+    $('[data-act=tilePoints][aria-expanded=true]')?.setAttribute('aria-expanded','false');
+  }
   const a = target.closest<HTMLElement>('[data-act]');
   if (a) {
     if ((a as HTMLButtonElement).disabled) return;
@@ -2769,6 +2837,21 @@ const chiHl = (el: Element | null) => {
 };
 document.addEventListener('pointerover', (e) => { if (S.chiOpen) chiHl(e.target as Element); });
 document.addEventListener('focusin', (e) => { if (S.chiOpen) chiHl(e.target as Element); });
+document.addEventListener('pointerout', e => {
+  const dock = (e.target as Element).closest('.music-dock');
+  if (dock && e.pointerType === 'mouse' && !e.buttons && !dock.contains(e.relatedTarget as Node | null) &&
+      dock.contains(document.activeElement) && !document.activeElement?.matches(':focus-visible')) {
+    (document.activeElement as HTMLElement).blur();
+  }
+});
+// Esc 收起音量条，下一次指针进入或键盘重新聚焦时允许打开。
+for (const event of ['pointerover','focusin']) document.addEventListener(event, e => {
+  const dock = (e.target as Element).closest('.music-dock.dismissed');
+  if (dock && !dock.contains((e as FocusEvent).relatedTarget as Node | null)) {
+    musicDismissed = false;
+    dock.classList.remove('dismissed');
+  }
+});
 document.addEventListener('keydown', (e) => {
   const el = e.target as HTMLElement;
   const modal = document.querySelector<HTMLElement>('.swapask');
@@ -2808,6 +2891,13 @@ document.addEventListener('keydown', (e) => {
   }
   // Esc 关教程也要记住「下次不再显示」
   if (e.key === 'Escape' && S.overlay === 'tut') { ACTS.tutClose(el); return; }
+  if (e.key === 'Escape' && S.pointSeat >= 0) { ACTS.hidePoints(el); return; }
+  if (e.key === 'Escape' && el.closest('.music-dock')) {
+    $('[data-act=music]')?.focus();
+    musicDismissed = true;
+    el.closest('.music-dock')?.classList.add('dismissed');
+    return;
+  }
   if (e.key === 'Escape' && (S.overlay || S.emoteAt >= 0) && S.overlay !== 'dice') ACTS.closeOverlay(el);
   if (e.key === 'Enter' && el.id === 'code') { e.preventDefault(); ACTS.join(el); }
   if (e.key === 'Enter' && el.id === 'pass') { e.preventDefault(); ACTS.unlock(el); }
@@ -2820,6 +2910,18 @@ function passInput() {
 }
 document.addEventListener('input', (e) => {
   const el = e.target as HTMLInputElement;
+  if (el.matches('.music-volume input')) {
+    const wasOn = audio.prefs.music;
+    audio.setMusicVolume(el.valueAsNumber);
+    if (wasOn !== audio.prefs.music) render();
+    // 拖动时只更新两个滑杆，不重排牌桌。
+    for (const input of document.querySelectorAll<HTMLInputElement>('.music-volume input')) {
+      input.value = String(audio.musicVolume());
+      input.setAttribute('aria-valuetext', input.value + '%');
+      input.nextElementSibling!.textContent = input.value + '%';
+    }
+    return;
+  }
   if (el.id === 'hand-zoom') {
     handSize = readHandSize(el.value);
     store('mj-hand-size', String(handSize));
