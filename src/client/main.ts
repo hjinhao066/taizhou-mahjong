@@ -504,11 +504,11 @@ function layout() {
       const across = Math.min(12, count), down = Math.min(6, count);
       const bands = Math.ceil(count / across), stacks = Math.ceil(count / down);
       const face = Math.min(
-        v.tr * (1 + (v.tr < 16 ? 1.12 : 0.65) * Math.max(0, 1 - (count - 3) / 16)),
+        v.tr * (1 + (root.dataset.handRows === '2' || v.tr < 16 ? 1.46 : 0.91) * Math.max(0, 1 - (count - 3) / 16)),
         ((height / 2 - offset - 3) / bands - 2) / 1.44,
         (height - 8) / down - 2,
         (width - 16 - 2 * across - 4 * stacks) / (across + 8 * stacks / 3),
-        (width / 2 - offset - 2 * stacks) / (stacks * 4 / 3), 64);
+        (width / 2 - offset - 2 * stacks) / (stacks * 4 / 3), 72);
       v.riverFace = Math.max(6, Math.floor(face * 10) / 10);
       v.riverSpan = across * (v.riverFace + 2) - 1;
       v.riverStack = down * (v.riverFace + 2) - 1;
@@ -547,7 +547,7 @@ function home(): string {
     ? `<button type="button" class="plate acct" data-act="me" aria-label="${esc(t('myRecord') + ' · ' + S.user.name)}" title="${esc(t('myRecord'))}"><b class="nm">${esc(S.user.name)}</b><span class="sc num">${S.user.score > 0 ? '+' : ''}${S.user.score}</span></button>`
     : `<button type="button" class="plate gname" data-act="renameOpen" aria-label="${esc(t('rename') + ' · ' + seatName(ensureName()))}" title="${esc(t('rename'))}"><b class="nm">${esc(seatName(ensureName()))}</b>${svg('edit')}</button><button type="button" class="btn ghost acct-in" data-act="acct" data-short="${esc(t('login'))}">${esc(t('acctEntry'))}</button>`;
   // 选游戏（DDZ.md 4.1）：麻将 / 斗地主。放在标题上面，不挤顶栏（顶栏竖屏已经放满）
-  const games = `<nav class="games" aria-label="${esc(lang === 'zh' ? '选游戏' : 'Choose a game')}"><a href="/" aria-current="page"><img class="brand-tile" src="/mahjong.svg" alt="">${esc(lang === 'zh' ? '麻将' : 'Mahjong')}</a><a href="/ddz">${esc(lang === 'zh' ? '斗地主' : 'Dou Dizhu')}</a></nav>`;
+  const games = `<nav class="games" aria-label="${esc(lang === 'zh' ? '选游戏' : 'Choose a game')}"><a href="/" aria-current="page"><img class="brand-mark" src="/mahjong.svg?v=tide" alt="">${esc(lang === 'zh' ? '麻将' : 'Mahjong')}</a><a href="/ddz">${esc(lang === 'zh' ? '斗地主' : 'Dou Dizhu')}</a></nav>`;
   const avBtn = `<button type="button" class="avpick" data-act="avatarOpen" aria-label="${esc(t('avatarPick'))}" title="${esc(t('avatarPick'))}"><img src="${esc(myAvSrc())}" alt=""></button>`;
   return `<div class="home coast"><div class="bar">${avBtn}${who}${ib('rule', t('rules'), 'rules')}${langBtn()}${refreshBtn()}</div>
     <div class="hero">${games}<h1 class="logo-h wordmark">${logo}</h1>
@@ -661,7 +661,7 @@ function board(turn: number[]): string {
     // 写实：每张牌按「房间号:局号:座位」和牌 id 算位置、角度（river-core.ts），DOM 顺序仍按出牌先后（读屏顺序不变）
     // 第二版：整张牌桌是一层，四家各占自己那一侧的扇区，顺着方位盘外沿铺成一圈（river-core.ts ring）
     const P = nat ? ring(d, `${S.view.code}:${S.view.handNo}:${s}`, p as Side, boardTr,
-      root.dataset.orient === 'landscape' ? (root.dataset.handRows === '2' ? 1.92 : 1.56) : 1) : null;
+      root.dataset.orient === 'landscape' ? (root.dataset.handRows === '2' ? 2.12 : 1.72) : 1) : null;
     const tiles = d.map((id, i) => {
       const isLast = last && last.seat === s && i === d.length - 1;
       // 每家刚打的那张都点个小光点，全桌最新的一张再加箭头

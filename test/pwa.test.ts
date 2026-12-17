@@ -72,7 +72,7 @@ describe('主屏幕全屏：manifest 和 meta', () => {
     // 它单用会让视图短一截（经验库 bugfix G10），要配 pwa.css 里主屏幕应用的根元素至少 100vh，两样缺一不可
     expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">/);
     expect(readFileSync(root + 'public/app.css', 'utf8')).toMatch(/@media ?\(display-mode: ?standalone\) ?\{ ?html, ?body ?\{ ?min-height: ?100vh/);
-    expect(html).toMatch(/<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png">/);
+    expect(html).toMatch(/<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png\?v=tide">/);
     expect(html).toMatch(/viewport-fit=cover/);
     const build = html.match(/window\.BUILD="(\d{14})"/)?.[1];
     expect(build).toBeTruthy();
@@ -90,7 +90,7 @@ describe('主屏幕全屏：manifest 和 meta', () => {
     expect(sizes).toContain('512x512');
     expect(man.icons.some((i: any) => i.purpose === 'maskable')).toBe(true);
     for (const ic of [...man.icons, { src: 'icons/apple-touch-icon.png', sizes: '180x180' }]) {
-      const f = root + 'public/' + ic.src;
+      const f = root + 'public/' + ic.src.split('?')[0];
       expect(existsSync(f)).toBe(true);
       const b = readFileSync(f);
       expect(b.subarray(1, 4).toString()).toBe('PNG');

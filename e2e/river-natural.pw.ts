@@ -184,8 +184,9 @@ test('新手直接开局，单排和双排开局弃牌清晰，牌多后缩小',
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets:{left:62, right:62, bottom:20, top:0}});
   }
   await page.goto('/?lang=en');
-  await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveAttribute('href','/mahjong.svg');
-  await expect.poll(() => page.locator('.brand-tile').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveAttribute('href','/mahjong.svg?v=tide');
+  await expect.poll(() => page.locator('.brand-mark').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.screenshot({path:info.outputPath('home.png'),scale:'css'});
   await page.click('[data-act=quick]');
   const start = page.locator('[data-act=start]');
   await expect(start).toBeInViewport();
@@ -213,10 +214,13 @@ test('新手直接开局，单排和双排开局弃牌清晰，牌多后缩小',
   await page.click('[data-act=setHandSize][data-v=large]');
   await page.click('.set-panel [data-act=closeOverlay]');
   const big = await width();
+  const label = await page.locator('.river .t .tl').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  console.log('size:', { initial, big, label });
+  expect.soft(label).toBeGreaterThanOrEqual(phone ? 8 : 10);
   expect(await clear()).toBe(true);
   await page.screenshot({path:info.outputPath('two.png'), scale:'css'});
-  expect.soft(initial).toBeGreaterThanOrEqual(phone ? 29 : 42);
-  expect.soft(big).toBeGreaterThanOrEqual(phone ? 20 : 32);
+  expect.soft(initial).toBeGreaterThanOrEqual(phone ? 36 : 45);
+  expect.soft(big).toBeGreaterThanOrEqual(phone ? 25 : 35);
   await push(page, 16);
   expect(await clear()).toBe(true);
   expect.soft(await width()).toBeLessThan(big);

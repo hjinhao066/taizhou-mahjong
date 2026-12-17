@@ -1035,6 +1035,9 @@ body:has(#app .veil) .predis { display: none; }
 .t .tl { position: absolute; left: 7%; top: 4%; z-index: 2; padding: 0 .18em; border-radius: .25em; pointer-events: none;
   font: 700 max(7px, calc(var(--w) * .2))/1.15 var(--num); letter-spacing: .01em; color: #1D2A55; background: rgba(255, 253, 246, .9); }
 .t .tl.tl-w { font-size: max(6.5px, calc(var(--w) * .16)); letter-spacing: 0; }
+/* 牌河小牌缩短角标的留白，给字号腾地方。密集排列时限制在牌宽以内。 */
+.river .t .tl { left: 4%; top: 2%; padding: 0 .1em; font-size: min(calc(var(--w) * .36), max(8.5px, calc(var(--w) * .25))); }
+.river .t .tl.tl-w { font-size: min(calc(var(--w) * .31), max(8px, calc(var(--w) * .21))); }
 .t.bk .tl { display: none; }
 /* 长按看全名的小气泡 */
 .tname { position: fixed; z-index: 70; padding: 6px 10px; border-radius: 8px; background: #FBF5E6; color: #2B2014; font: 600 14px/1.2 var(--font);
@@ -1258,7 +1261,7 @@ body:has(#app .veil) .predis { display: none; }
 
 /* 先开局，换座和规则都是可选项。房号跟邀请入口放在一起。 */
 .home.coast .games a[aria-current] { display: inline-flex; align-items: center; gap: 6px; }
-.brand-tile { width: 25px; height: 28px; }
+.brand-mark { width: 26px; height: 26px; }
 .lobby.hosting .sh-head .go { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
   min-width: 170px; height: 44px; padding: 0 20px; font: 700 19px/1 var(--font); letter-spacing: 0; }
 .lobby.hosting .go::before { content: ""; border: 7px solid transparent; border-left: 11px solid currentColor; border-right: none; }
