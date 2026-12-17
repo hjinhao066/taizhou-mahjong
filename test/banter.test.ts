@@ -58,6 +58,8 @@ describe('电脑主动说话', () => {
         const said = [0, 0, 0, 0];
         const handTalk = talk(f.log.slice(from));
         for (const x of handTalk) said[x.m.seat]++;
+        const ids = handTalk.filter(x => x.m.t === 'chat').map(x => x.m.p);
+        expect(new Set(ids).size).toBe(ids.length);
         const mem = handTalk.filter((x) => x.m.t === 'memory');
         if (mem.length) sawMemory = true;
         expect(mem.length, `seed ${seed} hand ${hand} memory`).toBeLessThanOrEqual(1); // 每局最多 1 条记忆气泡
@@ -82,7 +84,8 @@ describe('电脑主动说话', () => {
     r.d.picked = ['p1']; // 固定坐东位：这条测的不是随机座位（老大 12-13 单人房随机座位）
     r.handle('p1', { t: 'start' });
     r.handle('p1', { t: 'auto' }); // 单人局不再自动托管，改成真的点「托管」（老大 12-12）
-    for (let i = 0; i < 4000 && r.d.stage === 'playing'; i++) f.run(1000);
+    for (let i = 0; i < 4000 && r.d.stage === 'playing'; i++) { f.run(1000); confirmWin(r, 'p1'); }
+    expect(r.d.stage).toBe('result');
     f.run(60_000);
     const at = talk(f.log).map((x) => x.at);
     expect(at.length).toBeGreaterThanOrEqual(6);
@@ -157,5 +160,68 @@ it('三句新接话只进入电脑池，按事件可选且中英文都能显示'
   for (const i of picked) {
     expect(PHRASES[i]).toMatch(/[一-龥]/);
     expect(PHRASES_EN[i]).toMatch(/[a-z]/);
+  }
+});
+
+it('48 桌实局开场有多种配音，前三巡不集体抱怨，同桌不复读', () => {
+  const lines = new Set<number>();
+  const complaints: number[] = [], repeats: number[] = [];
+  for (let seed = 1; seed <= 48; seed++) {
+    const f = fakeIO(seed);
+    const r = Room.create(String(61000 + seed), f.io);
+    r.connect('p1', 'Guest');
+    r.handle('p1', { t: 'start' });
+    r.handle('p1', { t: 'auto' });
+    for (let t = 0; t < 60 && r.d.stage === 'playing' && r.d.game!.p.every(p => p.discards.length <= 3); t++) f.run(250);
+    if (r.d.stage !== 'playing') continue;
+    const ids: number[] = talk(f.log).filter(x => x.m.t === 'chat').map(x => x.m.p);
+    if (ids.some(p => p === 2 || p === 15)) complaints.push(seed);
+    if (new Set(ids).size !== ids.length) repeats.push(seed);
+    for (const p of ids) if ([3, 5, 7, 11, 12, 21, 24].includes(p)) lines.add(p);
+  }
+  expect(complaints).toEqual([]);
+  expect(repeats).toEqual([]);
+  expect(lines.size).toBeGreaterThanOrEqual(5);
+});
+
+it('两人排同一句只留一份，过期没说过的能重排', () => {
+  const b = new Banter(() => 0);
+  b.newHand([null, '', '', '']);
+  b.enqueue({ seat: 1, kind: 'say', p: 12 }, 0, 100);
+  b.enqueue({ seat: 2, kind: 'say', p: 12 }, 0, 100);
+  expect(b.queue).toHaveLength(1);
+  expect(b.next(101)).toBeNull();
+  b.enqueue({ seat: 3, kind: 'say', p: 12 }, 102, 200);
+  expect(b.next(102)).toMatchObject({ seat: 3, p: 12 });
+});
+
+it('同桌连打避开最近三句开场白，即使随机数不变也能轮换；没有新句子就停', () => {
+  const b = new Banter(() => 0);
+  const last: number[] = [];
+  for (let round = 0; round < 10; round++) {
+    b.newHand([null, '冷面高手', '激进赌徒', '稳健老手']);
+    const p = b.pick(1, '冷面高手', 'opening');
+    expect(LINES.opening).toContain(p);
+    expect(last.slice(-3)).not.toContain(p);
+    last.push(p);
+    b.spoke(round * 10000, { seat: 1, kind: 'say', p, opening: true });
+    b.enqueue({ seat: 2, kind: 'say', p }, 0, Infinity);
+    expect(b.queue).toHaveLength(0);
+  }
+  for (const p of LINES.hurry) b.spoke(120000, { seat: 2, kind: 'say', p });
+  const p = b.pick(3, '稳健老手', 'hurry');
+  b.enqueue({ seat: 3, kind: 'say', p }, 0, Infinity);
+  expect(b.queue).toHaveLength(0);
+});
+
+it('真人仍能手动发送两句抱怨', () => {
+  const f = fakeIO(5);
+  const r = Room.create('61888', f.io);
+  r.connect('p1', 'Guest');
+  r.handle('p1', { t: 'start' });
+  for (const p of [2, 15]) {
+    expect(r.handle('p1', { t: 'say', p })).toBeNull();
+    expect(talk(f.log).at(-1)?.m).toMatchObject({ t: 'chat', p });
+    f.run(4000);
   }
 });

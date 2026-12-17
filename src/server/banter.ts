@@ -1,7 +1,7 @@
 // 电脑主动说话：嘲讽、鼓励、起哄（老大 12-12：要斗地主那种热闹劲）。
 // 只用既定的快捷语和表情（PHRASES / EMOTES），按事件触发 + 随机 + 性格偏好。
 // 限流：每个电脑每局 2–3 句（表情也算一句），全桌两句之间至少隔 6–8 秒，语音不叠。
-// 不泄露牌情：「手气太差」这类是开局随机虚张声势，不看真实手牌；只对亮出来的东西（碰、杠、白板）起哄。
+// 不泄露牌情：普通开场白不看真实手牌；只对亮出来的东西（碰、杠、白板）起哄。
 
 import { MEMORY_FIRST } from '../engine/chat';
 import { isTenpai, type Game } from '../engine/game';
@@ -41,8 +41,8 @@ export function wildOpening(g: Game, bots: boolean[], rnd: () => number): { seat
 export const LINES = {
   envy: [14, 8],              // 你的牌也太好了吧 / 你这牌打得太精了
   envyKong: [20, 14, 22],         // 又开杠，发财了啊 / 你的牌也太好了吧
-  bad: [15, 2],               // 手气太差了 / 这把牌太臭了（开局虚张声势，不一定真）
-  bluff: [21, 5, 11],         // 这把我要翻身了 / 手气来了挡都挡不住 / 财神快到我这里来
+  opening: [3, 5, 7, 11, 12, 21, 24], // 约牌、讨彩头、开玩笑；抱怨只留给点炮后的本人
+  wrapUp: [3, 12, 13, 24],    // 结算时不再要牌、催牌
   filler: [7, 12, 11, 9, 24],     // 打一张好牌嘛 / 和你们打牌真开心 / 财神快到 / 稍等，我想想
   hurry: [0, 16],             // 快点吧，我等到花儿都谢了 / 快点啊，别磨蹭了
   zimoCheer: [17, 8, 23],         // 好家伙，自摸了！ / 你这牌打得太精了
@@ -69,9 +69,9 @@ export interface Persona {
 /** 按性格分（PERSONAS 见 src/server/ai/catalog.ts）。表格同时写进 README 的「电脑说话」一节 */
 export const PERSONA_TALK: Record<string, Persona> = {
   话痨阿姨: { quota: [3, 3], talk: 1.4, prefer: { filler: [12, 7, 24], hurry: [0], console: [19], envy: [14] }, emotes: [1, 4, 2, 9] },
-  激进赌徒: { quota: [2, 3], talk: 1.1, prefer: { dealtIn: [18, 4], envyKong: [20, 22], bluff: [21, 5], iWon: [1] }, emotes: [6, 2, 5, 7] },
+  激进赌徒: { quota: [2, 3], talk: 1.1, prefer: { dealtIn: [18, 4], envyKong: [20, 22], iWon: [1] }, emotes: [6, 2, 5, 7] },
   稳健老手: { quota: [2, 2], talk: 0.8, prefer: { zimoCheer: [23], envy: [8], filler: [9, 7], console: [19] }, emotes: [0, 4] },
-  冷面高手: { quota: [2, 2], talk: 0.6, prefer: { hurry: [16], envy: [8], bad: [2] }, emotes: [3, 4, 8] },
+  冷面高手: { quota: [2, 2], talk: 0.6, prefer: { hurry: [16], envy: [8] }, emotes: [3, 4, 8] },
 };
 const DEFAULT: Persona = { quota: [2, 3], talk: 1, prefer: {}, emotes: [0, 2] };
 
@@ -80,7 +80,7 @@ export const GAP_MIN_MS = 6000, GAP_MAX_MS = 8000;
 export const NAG_MIN_MS = 12000, NAG_MAX_MS = 14000;
 
 /** mem：上局记忆那一句（hand-memory.ts）。只有带 mem 的才能用 MEMORY_FIRST 以后的编号，别的来源（闲聊、大模型）一律挡掉 */
-export type Utter = { seat: number; kind: 'say'; p: number; mem?: true } | { seat: number; kind: 'emote'; e: number; to: number };
+export type Utter = { seat: number; kind: 'say'; p: number; mem?: true; opening?: boolean } | { seat: number; kind: 'emote'; e: number; to: number };
 
 /** 一局里的说话状态（不进存档：DO 重启后这局最多少说几句，无所谓） */
 export class Banter {
@@ -92,6 +92,8 @@ export class Banter {
   gap = GAP_MIN_MS;
   /** 排着队等限流的话（同一时间最多留几句，过期就扔） */
   queue: { at: number; u: Utter; until: number }[] = [];
+  private spoken = new Set<number>();
+  private recentOpenings: number[] = []; // 同桌跨局，只记真正播出的普通开场白
   private envied = new Set<string>();
 
   constructor(public rnd: () => number) {}
@@ -102,6 +104,7 @@ export class Banter {
     this.said = [0, 0, 0, 0];
     this.queue = [];
     this.envied.clear();
+    this.spoken.clear();
     this.quota = bots.map((p) => {
       if (p === null) return 0;
       const [a, b] = this.persona(p).quota;
@@ -111,9 +114,16 @@ export class Banter {
 
   left(s: number) { return this.quota[s] - this.said[s]; }
 
-  pick(s: number, persona: string | undefined, cat: Cat): number {
-    const pref = this.persona(persona).prefer[cat];
-    const pool: readonly number[] = pref && this.rnd() < 0.7 ? pref : LINES[cat];
+  private used(p: number) {
+    return this.spoken.has(p) || this.queue.some(({ u }) => u.kind === 'say' && u.p === p);
+  }
+
+  /** 先排除全桌已说和待说的句子，再看性格偏好。这个场景没新话时就不说。 */
+  pick(_s: number, persona: string | undefined, cat: Cat): number {
+    const available: number[] = LINES[cat].filter(p => !this.used(p) && (cat !== 'opening' || !this.recentOpenings.includes(p)));
+    if (!available.length) return -1;
+    const pref = this.persona(persona).prefer[cat]?.filter(p => available.includes(p));
+    const pool = pref?.length && this.rnd() < 0.7 ? pref : available;
     return pool[Math.floor(this.rnd() * pool.length)];
   }
 
@@ -121,10 +131,15 @@ export class Banter {
   canSpeak(now: number) { return now - this.lastAt >= this.gap; }
 
   /** 真的出声了（电脑或真人）：记时间，下一句的间隔重新随机 */
-  spoke(now: number, botSeat = -1) {
+  spoke(now: number, u?: Utter) {
     this.lastAt = now;
     this.gap = GAP_MIN_MS + Math.floor(this.rnd() * (GAP_MAX_MS - GAP_MIN_MS));
-    if (botSeat >= 0) this.said[botSeat]++;
+    if (!u) return;
+    this.said[u.seat]++;
+    if (u.kind === 'say') {
+      this.spoken.add(u.p);
+      if (u.opening) this.recentOpenings = [...this.recentOpenings.slice(-2), u.p];
+    }
   }
 
   /** 按概率决定开不开口：base × 性格倍数；配额用完就不说 */
@@ -137,6 +152,7 @@ export class Banter {
 
   /** 放进队列：等到 at 以后、满足间隔再说；过了 until 还没说就算了 */
   enqueue(u: Utter, at: number, until: number, stack = false) {
+    if (u.kind === 'say' && (u.p < 0 || this.used(u.p))) return;
     if (u.kind === 'say' && (u.p >= MEMORY_FIRST) !== !!u.mem) return; // 记忆专用编号只给记忆句用，记忆句也只能用专用编号
     if (!stack && this.queue.some((q) => q.u.seat === u.seat)) return; // 打牌中一个人别排两句（结算页补话可以叠）
     if (this.left(u.seat) - this.queue.filter((q) => q.u.seat === u.seat).length <= 0) return;

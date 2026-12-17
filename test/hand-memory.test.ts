@@ -275,8 +275,9 @@ describe('记忆句表：独立于原快捷语，一处定义', () => {
     expect(b.next(50)).toBeNull();
     b.enqueue({ seat: 2, kind: 'say', p: 3 }, 200, 5000);
     expect(b.wakeAt(hold)).toBe(200);
-    expect(b.next(300, hold)).toMatchObject({ seat: 2, p: 3 }); // 普通句不被记忆句挡住
-    b.spoke(300, 2);
+    const ordinary = b.next(300, hold);
+    expect(ordinary).toMatchObject({ seat: 2, p: 3 }); // 普通句不被记忆句挡住
+    b.spoke(300, ordinary!);
     expect(b.next(10_000, hold)).toBeNull(); // 过了有效期就算了
     b.enqueue({ seat: 1, kind: 'say', p: MEMORY_FIRST, mem: true }, 0, 20_000);
     b.enqueue({ seat: 3, kind: 'say', p: 9 }, 0, 20_000);

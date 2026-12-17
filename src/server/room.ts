@@ -3,7 +3,7 @@
 import { DEFAULT_RULES, DEFAULT_TIMING, capOf, divOf, PACES, VARIANTS, rulesFor, type Pace, type RuleConfig, type TimingConfig, type Variant } from '../engine/config';
 import { decide, decidePassive } from '../engine/ai';
 import { CHAT_COOLDOWN_MS, EMOTES, MEMORY_FIRST, PHRASES, WILD_IDS, isQuick } from '../engine/chat';
-import { Banter, NAG_MAX_MS, NAG_MIN_MS, type Cat, type Utter, wildOpening } from './banter';
+import { Banter, LINES, NAG_MAX_MS, NAG_MIN_MS, type Cat, type Utter, wildOpening } from './banter';
 import { MEM_DELAY_MS, MEM_HOLD_MS, memorySeed, plan as planMemory, sameTable, snapshot, type Prev } from './hand-memory';
 import { GREEN, RED, mulberry32 } from '../engine/tiles';
 import { act, canHuWith, isTenpai, legal, newGame, waitingOn, type Action, type Game } from '../engine/game';
@@ -627,7 +627,7 @@ export class Room {
   private sayLater(s: number, cat: Cat, base: number, holdMs = 20000) {
     if (s < 0 || !this.banter.roll(s, this.persona(s), base)) return;
     const now = this.io.now();
-    this.banter.enqueue({ seat: s, kind: 'say', p: this.banter.pick(s, this.persona(s), cat) }, now, now + holdMs);
+    this.banter.enqueue({ seat: s, kind: 'say', p: this.banter.pick(s, this.persona(s), cat), opening: cat === 'opening' }, now, now + holdMs);
   }
   private emoteLater(s: number, to: number, base: number) {
     if (s < 0 || !this.banter.roll(s, this.persona(s), base)) return;
@@ -646,8 +646,10 @@ export class Room {
       if (s < 0) continue;
       if (e.type === 'discard' && this.d.seats[s]?.bot) {
         const mine = g.p[s].discards.length;
-        // 开局几巡：虚张声势（手气太差 / 这把要翻身），不看真实手牌
-        if (mine <= 3) this.sayLater(s, this.banter.rnd() < 0.5 ? 'bad' : 'bluff', 0.22);
+        // 前三巡每人至多一次普通开场，给吃碰杠等现场反应留出配额。
+        if (mine <= 3) {
+          if (!this.banter.said[s]) this.sayLater(s, 'opening', 0.22, 8000);
+        }
         // 中后段还没说够的，找机会说一句
         else if (this.banter.said[s] < 2) this.sayLater(s, 'filler', mine >= 6 ? 0.3 : 0.1);
       } else if (human(s) && (e.type === 'peng' || e.type === 'gang' || e.type === 'chi')) {
@@ -669,6 +671,8 @@ export class Room {
   }
   /** 一局打完：起哄、安慰；没说够 2 句的电脑在结算页补上 */
   private banterSettle(g: Game) {
+    // 局中没来得及说的台词到此过期，换成对实际结果的反应。
+    this.banter.queue = [];
     const r = g.result!;
     const human = (i: number | null) => i !== null && !!this.d.seats[i] && !this.d.seats[i]!.bot;
     const bot = (i: number | null) => i !== null && !!this.d.seats[i]?.bot;
@@ -689,7 +693,11 @@ export class Room {
     const now = this.io.now();
     for (const i of this.bots()) {
       let need = 2 - this.banter.said[i] - this.banter.queue.filter((q) => q.u.seat === i).length;
-      while (need-- > 0) this.banter.enqueue({ seat: i, kind: 'say', p: this.banter.pick(i, this.persona(i), this.banter.rnd() < 0.5 ? 'console' : 'filler') }, now, now + hold, true);
+      while (need-- > 0) {
+        const p = this.banter.pick(i, this.persona(i), 'wrapUp');
+        const u: Utter = p >= 0 ? { seat: i, kind: 'say', p } : { seat: i, kind: 'emote', e: 0, to: r.winner ?? i };
+        this.banter.enqueue(u, now, now + hold, true);
+      }
     }
   }
   /** 说队列里到点的那句，然后排下次醒来（队列、催促） */
@@ -712,7 +720,7 @@ export class Room {
     if (u) {
       if (u.kind === 'say') this.chat(u.seat, { t: u.p >= MEMORY_FIRST ? 'memory' : 'chat', seat: u.seat, p: u.p }, true); // 记忆句走专用消息，旧客户端会忽略
       else this.chat(u.seat, { t: 'emote', seat: u.seat, e: u.e, to: u.to }, true);
-      this.banter.spoke(now, u.seat);
+      this.banter.spoke(now, u);
     }
     const at = Math.min(this.banter.wakeAt(this.holdMem), this.nagAt);
     if (at < Infinity) this.chatTimer = this.io.setTimer(Math.max(50, at - now), () => { this.chatTimer = null; this.pumpChat(); });
@@ -1096,7 +1104,12 @@ export class Room {
         } else {
           this.log(s, shown ?? null, res.reply!.why, res.reply!.whyEn, false);
           const say = res.reply!.say;
-          if (say >= 0 && say < PHRASES.length && !(WILD_IDS as readonly number[]).includes(say)) { const now = this.io.now(); this.banter.enqueue({ seat: s, kind: 'say', p: say }, now, now + 15000); }
+          // 模型也不能在开场固定抱怨。前三巡的普通闲聊统一由出牌事件挑选。
+          if (g.p[s].discards.length > 3 && say >= 0 && say < PHRASES.length &&
+              !WILD_IDS.some(p => p === say) && !LINES.iDealt.some(p => p === say)) {
+            const now = this.io.now();
+            this.banter.enqueue({ seat: s, kind: 'say', p: say }, now, now + 15000);
+          }
         }
         this.afterAction();
       });
