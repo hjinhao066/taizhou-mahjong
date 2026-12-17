@@ -143,11 +143,11 @@ for (const n of [5, 14, 24]) {
     const last = page.locator('.river .t.last');
     await expect(last).toHaveCount(1);
     expect(await last.getAttribute('data-id')).toBe(String(d.left[n - 1]));
-    expect(await last.evaluate((e) => getComputedStyle(e, '::after').borderTopColor)).toBe('rgb(232, 78, 16)');
-    // 别家各自刚打的那张：弱化成小米白点，不是橙红
+    expect(await last.evaluate((e) => getComputedStyle(e, '::after').backgroundColor)).toBe('rgb(255, 89, 0)');
+    // 别家各自刚打的那张同样标橙点，只有全桌最后一张加亮框
     const rec = page.locator('.river .t.recent');
     expect(await rec.count()).toBeGreaterThan(0);
-    for (const bg of await rec.evaluateAll((els) => els.map((e) => getComputedStyle(e, '::after').backgroundColor))) expect(bg).not.toBe('rgb(232, 78, 16)');
+    for (const bg of await rec.evaluateAll((els) => els.map((e) => getComputedStyle(e, '::after').backgroundColor))) expect(bg).toBe('rgb(255, 89, 0)');
     expect(await last.evaluate((e) => { const z = (x: Element) => Number(getComputedStyle(x).zIndex) || 0; return [...e.parentElement!.children].every((s) => s === e || z(s) < z(e)); })).toBe(true);
     // 牌多了换档（缩小、换格子）时滑过去，不一下跳：位置、角度、--k 都有过渡；层级不比听牌条（29）高
     const tr = await last.evaluate((e) => ({ t: getComputedStyle(e).transitionProperty, r: getComputedStyle(e.parentElement!).transitionProperty, z: Number(getComputedStyle(e).zIndex) }));
@@ -175,6 +175,20 @@ test('截图：整齐 vs 写实（iPad 横屏、手机横屏）', async ({ page 
   }
 });
 
+async function checkMarkers(page: Page) {
+  const marks = await page.locator('.river .t:is(.recent,.last)').evaluateAll(tiles => tiles.map(el => {
+    const style = getComputedStyle(el, '::after');
+    const n = (v: string) => parseFloat(v);
+    const label = el.querySelector<HTMLElement>('.tl');
+    return {
+      orange: style.backgroundColor === 'rgb(255, 89, 0)',
+      inside: n(style.right) >= 0 && n(style.top) >= 0 && n(style.top) + n(style.height) <= el.clientHeight,
+      clear: n(style.left) > (label ? label.offsetLeft + label.offsetWidth : 0),
+    };
+  }));
+  expect(marks).toEqual(Array(4).fill({orange:true, inside:true, clear:true}));
+}
+
 test('新手直接开局，单排和双排开局弃牌清晰，牌多后缩小', async ({page}, info) => {
   test.skip(info.project.name === 'phone-portrait');
   const phone = info.project.name === 'phone-landscape';
@@ -184,7 +198,7 @@ test('新手直接开局，单排和双排开局弃牌清晰，牌多后缩小',
     await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets:{left:62, right:62, bottom:20, top:0}});
   }
   await page.goto('/?lang=en');
-  await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveAttribute('href','/mahjong.svg?v=tide');
+  await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveAttribute('href','/mahjong.svg?v=trio');
   await expect.poll(() => page.locator('.brand-mark').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await page.screenshot({path:info.outputPath('home.png'),scale:'css'});
   await page.click('[data-act=quick]');
@@ -201,6 +215,7 @@ test('新手直接开局，单排和双排开局弃牌清晰，牌多后缩小',
   const width = () => page.locator('.r-b .t').first().evaluate(e => (e as HTMLElement).offsetWidth);
   await page.evaluate(async () => { await Promise.all([...document.querySelectorAll<HTMLImageElement>('.me img,.river img')].map(img => img.decode())); });
   const initial = await width();
+  await checkMarkers(page);
   const clear = () => page.locator('.river .t').evaluateAll(tiles => {
     const avoid = [...document.querySelectorAll('.dial,.me .hand,.scene > .hint:not([hidden])')].map(e => e.getBoundingClientRect());
     return tiles.every(t => {
@@ -214,6 +229,7 @@ test('新手直接开局，单排和双排开局弃牌清晰，牌多后缩小',
   await page.click('[data-act=setHandSize][data-v=large]');
   await page.click('.set-panel [data-act=closeOverlay]');
   const big = await width();
+  await checkMarkers(page);
   const label = await page.locator('.river .t .tl').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
   console.log('size:', { initial, big, label });
   expect.soft(label).toBeGreaterThanOrEqual(phone ? 8 : 10);
@@ -227,6 +243,7 @@ test('新手直接开局，单排和双排开局弃牌清晰，牌多后缩小',
   await push(page, 2);
   await setNat(page, true);
   await settled(page);
+  await checkMarkers(page);
   await page.screenshot({path:info.outputPath('natural.png'), scale:'css'});
   expect.soft(await width()).toBeGreaterThanOrEqual(phone ? 17 : 27);
   expect(await geometry(page)).toEqual([]);

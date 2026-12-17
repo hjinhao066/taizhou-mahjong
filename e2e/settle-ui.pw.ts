@@ -171,6 +171,11 @@ for (const lang of ['zh', 'en'] as const) {
     await push(page, ex2);
     const zh = lang === 'zh';
 
+    await expect(page.locator('.sheet.settle [data-act="next"]')).toHaveText(zh ? '下一局' : 'Next round');
+    if (!zh) {
+      await expect(page.locator('.sheet.settle .who').first()).toContainText('discarded the winning tile');
+      await expect(page.locator('.st-xfer h3')).toHaveText('Who paid whom');
+    }
     // 1. 胡家的牌：亮出的组 → 顺子刻子 → 将；组和组之间留空隙；得在它顶替的位置标「当 三条」
     const hand = page.locator('.st-grid > .sh-hand.grouped');
     const labels = await hand.locator('.grp.lab .gl').allInnerTexts();
@@ -197,7 +202,7 @@ for (const lang of ['zh', 'en'] as const) {
     // 1b. 牌点一列：没胡的人里只有西家手里有暗刻（333z），只有他那一格标「含暗刻」；胡家不标
     const cp = page.locator('table.pay .cpung');
     await expect(cp).toHaveCount(1);
-    await expect(cp).toHaveText(zh ? '含暗刻' : 'incl. concealed');
+    await expect(cp).toHaveText(zh ? '含暗刻' : 'Concealed pung');
     if (zh) await expect(page.locator('tr.st-row:has(.cpung) .st-nm')).toContainText('西');
 
     // 2. 胡家明细：番名能点
@@ -225,9 +230,9 @@ for (const lang of ['zh', 'en'] as const) {
       "Winner's points 110 ÷ 10 = 11",
       "Winner's points 110 ÷ 20 (both non-dealers) = 5.5 → 6",
       "Winner's points 110 ÷ 20 (both non-dealers) = 5.5 → 6",
-      'West 20 − East 10 = 10, ÷ 10 (Dealer involved) = 1',
-      'East 10 − North 0 = 10, ÷ 10 (Dealer involved) = 1',
-      'West 20 − North 0 = 20, ÷ 20 (both non-dealers) = 1',
+      '(20 − 10) ÷ 10 = 1 (dealer rate)',
+      '(10 − 0) ÷ 10 = 1 (dealer rate)',
+      '(20 − 0) ÷ 20 = 1 (both non-dealers)',
     ], ['11', '6', '6', '1', '1', '1']));
 
     // 4. 每家明细：窄屏点名字展开，宽屏直接全开
@@ -297,7 +302,7 @@ for (const lang of ['zh', 'en'] as const) {
     expect(m1.slice(0, 3)).toEqual(Array(3).fill(zh ? '胡家牌点 130 ÷ 10 = 13，+ 扔弹 15 = 28 | 28' : "Winner's points 130 ÷ 10 = 13, + streak bonus 15 = 28 | 28"));
     expect(m1.slice(3).sort()).toEqual(withMoney(zh
       ? ['西 40 − 南 10 = 30，÷ 20（两家都是闲家）= 1.5 → 2', '西 40 − 北 0 = 40，÷ 20（两家都是闲家）= 2', '南 10 − 北 0 = 10，÷ 20（两家都是闲家）= 0.5 → 1']
-      : ['West 40 − South 10 = 30, ÷ 20 (both non-dealers) = 1.5 → 2', 'West 40 − North 0 = 40, ÷ 20 (both non-dealers) = 2', 'South 10 − North 0 = 10, ÷ 20 (both non-dealers) = 0.5 → 1'], ['2', '2', '1']));
+      : ['(40 − 10) ÷ 20 = 1.5 → 2 (both non-dealers)', '(40 − 0) ÷ 20 = 2 (both non-dealers)', '(10 − 0) ÷ 20 = 0.5 → 1 (both non-dealers)'], ['2', '2', '1']));
     for (const [name, w, h] of VPS) {
       await fitViewport(page, w, h);
       const r = await nextOnFirstScreen(page);

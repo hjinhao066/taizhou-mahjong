@@ -58,7 +58,7 @@ for (const lang of ['zh', 'en'] as const) {
     expect(left).toBeGreaterThan(8 * 60_000);
     // 顶部提醒：把作废时刻挪到 30 秒后看提示（真等 9 分钟太久）
     await page.evaluate(() => { (window as any).__mj.voidAt = Date.now() + 30_000; });
-    await expect(page.locator('#voidbar')).toContainText(lang === 'zh' ? '再不出牌这局就结束了' : 'Play now or this hand ends');
+    await expect(page.locator('#voidbar')).toContainText(lang === 'zh' ? '再不出牌这局就结束了' : 'Play now or the round ends');
     // 自己点托管
     await page.click(`.icons [data-act="autoOn"]`);
     await expect(page.locator('.autobar .auto-note')).toHaveText(T.note);

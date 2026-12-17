@@ -41,7 +41,7 @@ for (const lang of ['zh', 'en'] as const) {
     // 设置里能重新打开开局提示，写明管的是什么
     await page.locator('.top [data-act="settings"]').click();
     await expect(page.locator('.set-panel [data-wildtip-on]')).toBeVisible();
-    await expect(page.locator('.set-panel')).toContainText(lang === 'zh' ? '开局提示' : 'Hand start');
+    await expect(page.locator('.set-panel')).toContainText(lang === 'zh' ? '开局提示' : 'Round start');
     await expect(page.locator('.set-panel label:has([data-wildtip-on])')).toContainText(lang === 'zh' ? '白板' : 'White Dragon');
   });
 }

@@ -974,13 +974,16 @@ body:has(#app .veil) .predis { display: none; }
   .hand .t.cl-can img, .hand .t.cl-opt img { animation: none; box-shadow: 0 0 0 3px #FFE08A, 0 0 10px 2px rgba(255,214,110,.7); }
 }
 
-/* ===== 上一张打的牌标得更醒目（老大 12-13）=====
-   原来的小金点在米白牌面上对比度只有 1.1:1，几乎看不见。换成橙红 #E84E10（对牌面 3.3:1、色相和萬字的暗红分得开），
-   外面一圈白边再一圈深色描边，骑在牌的左上角，压在桌布上那半边也清楚；全桌最新那张的箭头和外圈同色。 */
-.river .t.recent::after { content: ""; position: absolute; z-index: 3; left: -10%; top: -8%; width: clamp(3px, calc(var(--w) * .21), 8px); aspect-ratio: 1; border-radius: 50%;
-  background: #E84E10; box-shadow: 0 0 0 1px #FFF8EC, 0 0 0 1.5px rgba(60,14,2,.55); }
+/* 四家各自最新的弃牌。右上角内收，左上角留给英文牌号。全桌最后一张另有外框。 */
+.board .river .t:is(.recent,.last)::after {
+  content: ""; position: absolute; z-index: 3; pointer-events: none;
+  left: auto; right: 7%; top: 7%; transform: none; filter: none; border: 0;
+  width: clamp(3px, calc(var(--w) * .23), 14px); aspect-ratio: 1; border-radius: 50%;
+  background: #ff5900; box-shadow: 0 0 0 1px #fff, 0 0 0 1.7px #722500;
+}
+.board .river .t:is(.recent,.last):has(.de)::after { top: auto; bottom: 9%; }
+.sheet.settle table.pay small.cpung { color: inherit; font: 500 11px/1.2 var(--font); display: block; }
 .river .t.last img { box-shadow: 0 0 0 2.5px #E84E10, 0 0 12px 3px rgba(232,78,16,.55); }
-.t.last::after { border-top-color: #E84E10; filter: drop-shadow(0 0 1px #FFF8EC) drop-shadow(0 0 4px rgba(232,78,16,.7)); }
 /* 正在等吃碰的那张保持原来的金色光圈（它另有「上家打出 X」提示），点也照样在 */
 .river .t.last.claim img { box-shadow: 0 0 0 2px rgba(255,224,138,.95), 0 0 12px 3px rgba(255,214,110,.6); }
 
@@ -1232,8 +1235,6 @@ body:has(#app .veil) .predis { display: none; }
 .hand-size .seg { min-width: 48px; padding-inline: 10px; }
 .hand-size .segs, .set-river { display: inline-flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(0,0,0,.06); }
 .hand-size .seg, .set-river .seg { min-height: 44px; }
-/* 写实牌河里只有全桌最新那张醒目（橙红外圈 + 箭头）；别家各自刚打的那张只留一个小的米白点、深色细描边、不发光，不和真正的最后一张抢眼 */
-[data-river="nat"] .river .t.recent::after { left: -6%; top: -5%; width: clamp(3px, calc(var(--w) * .2), 7px); background: #F3E7C9; box-shadow: 0 0 0 1.5px rgba(40,26,8,.6); opacity: .85; }
 /* 侧边两家名字（12-13：390 竖屏英文「Xiao Ling」只剩「Xiac」、「Ah Fu」只剩「h Fu」，没有省略号）：
    竖屏名牌放宽（旁边是空的天空），名字和风位各自一行，放不下用省略号，不再从两头被裁 */
 [data-orient="portrait"] .opp-side .pi { max-width: min(120px, 30vw); }

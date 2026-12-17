@@ -176,9 +176,9 @@ function xferText(x: any, points: number[], who: (s: number) => string): string 
   } else if (m.kind === 'win') {
     s = L(`胡家牌点 ${m.toPts} ${op(m.div)}${halfWhy}${eq(halfWhy)}${round(m.exact, m.core)}`, `Winner's points ${m.toPts} ${op(m.div)}${halfWhy} = ${round(m.exact, m.core)}`);
   } else {
-    const why = x.half ? L('（两家都是闲家）', ' (both non-dealers)') : L('（有庄家）', ' (Dealer involved)');
+    const why = x.half ? L('（两家都是闲家）', ' (both non-dealers)') : L('（有庄家）', ' (dealer rate)');
     s = L(`${who(x.to)} ${m.toPts} − ${who(x.from)} ${m.fromPts} = ${m.base}，${op(m.div)}${why}${eq(why)}${round(m.exact, m.core)}`,
-      `${who(x.to)} ${m.toPts} − ${who(x.from)} ${m.fromPts} = ${m.base}, ${op(m.div)}${why} = ${round(m.exact, m.core)}`);
+      `(${m.toPts} − ${m.fromPts}) ${op(m.div)} = ${round(m.exact, m.core)}${why}`);
   }
   if (m.rengDan) {
     const rd = L(`扔弹 ${m.rengDan}`, `streak bonus ${m.rengDan}`);
@@ -215,7 +215,7 @@ export function settleSheet(): string {
     const w = r.winner;
     const P = r.players[w];
     const how = t(('how_' + r.how) as Key);
-    const from = r.how === 'discard' && r.from !== null ? ` · ${esc(t('dealtIn', { who: windWord(windOf(r.from)) + ' ' + nameOf(r.from) }))}` : '';
+    const from = r.how === 'discard' && r.from !== null ? ` · ${esc(t('dealtIn', { who: lang === 'en' ? nameOf(r.from) : windWord(windOf(r.from)) + ' ' + nameOf(r.from) }))}` : '';
     const title = r.how === 'zimo' && lang === 'zh'
       ? `<img class="zimo-art" src="assets/zimo.webp" alt=""><span>${esc(how)}</span>` : esc(how);
     head = `<h2${r.how === 'zimo' ? ' class="self-draw"' : ''}>${title}</h2><span class="who">${seatLbl(w)}${from}</span>${C.headExtra ? C.headExtra(r, nameOf) : ''}`;
@@ -258,7 +258,7 @@ export function settleSheet(): string {
       : `<span class="st-tog st-static">${av}<span class="st-nm">${lbl}</span></span>`;
     const detail = open ? `<tr class="dt" id="st-dt-${s}"><td colspan="6"><div class="st-detail">${scoreBlock(P.score, null, s)}</div></td></tr>` : '';
     return `<tr class="st-row${s === myRow ? ' mine' : ''}${s === r.winner ? ' wr' : ''}${open ? ' open' : ''}" data-seat="${s}"><td class="who"><div>${name}${rdyLine(s)}</div></td>
-      <td>${pts}${P?.score.liezi ? ` <small>${esc(t('capped'))}</small>` : ''}${cpung(s) ? ` <small class="cpung">${esc(L('含暗刻', 'incl. concealed'))}</small>` : ''}</td>
+      <td>${pts}${P?.score.liezi ? ` <small>${esc(t('capped'))}</small>` : ''}${cpung(s) ? ` <small class="cpung">${esc(L('含暗刻', 'Concealed pung'))}</small>` : ''}</td>
       <td class="${tw > 0 ? 'pos' : tw < 0 ? 'neg' : ''}">${tw ? fmt(tw) : '—'}</td>
       <td class="${mu > 0 ? 'pos' : mu < 0 ? 'neg' : ''}">${mu ? fmt(mu) : '—'}</td>
       <td class="tot ${r.money[s] > 0 ? 'pos' : r.money[s] < 0 ? 'neg' : ''}">${fmt(r.money[s])}</td>

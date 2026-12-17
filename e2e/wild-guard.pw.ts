@@ -193,7 +193,7 @@ test('这局很快就打完：开局提示跟着收起，不盖在结算页上�
   if (vp && vp.height > vp.width && vp.width < 600) await page.click('[data-act="keepPortrait"]');
   const tip = page.locator('.wildtip');
   await expect(tip).toBeVisible({ timeout: 6000 });
-  expect.soft(await tip.getAttribute('aria-label')).toMatch(/^Wild this hand: /);
+  expect.soft(await tip.getAttribute('aria-label')).toMatch(/^Wild tile this round: /);
   // 停住真消息，注入同一局的「已经胡了」
   await page.evaluate(() => {
     const w = window as any;

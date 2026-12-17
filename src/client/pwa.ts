@@ -5,7 +5,7 @@ import { lang } from './i18n';
 
 export const PWA_TEXT = {
   zh: { upd: '有新版本，打完这局刷新', updNow: '现在刷新', refresh: '刷新', refreshNew: '刷新（有新版本）' },
-  en: { upd: 'New version — refreshes after this hand', updNow: 'Refresh now', refresh: 'Refresh', refreshNew: 'Refresh (new version)' },
+  en: { upd: 'Update available. The game will refresh after this round.', updNow: 'Refresh now', refresh: 'Refresh', refreshNew: 'Refresh (new version)' },
 };
 
 export interface Health { version?: string; build?: string | null }

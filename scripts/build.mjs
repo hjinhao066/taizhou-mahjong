@@ -63,8 +63,8 @@ writeFileSync(out + 'ddz.html', `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#1E5E44">
 <title>斗地主</title>
-<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=tide">
-<link rel="icon" type="image/svg+xml" sizes="any" href="/mahjong.svg?v=tide">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=trio">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/mahjong.svg?v=trio">
 <link rel="stylesheet" href="ddz.css?v=${version}">
 </head>
 <body>
@@ -96,10 +96,10 @@ writeFileSync(out + 'index.html', `<!doctype html>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="椒江麻将">
 <title>台州椒江麻将</title>
-<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=tide">
-<link rel="icon" type="image/svg+xml" sizes="any" href="/mahjong.svg?v=tide">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png?v=trio">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/mahjong.svg?v=trio">
 ${EARLY_WS}<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=tide">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=trio">
 <link rel="preload" as="script" href="app.js?v=${version}">
 <link rel="stylesheet" href="app.css?v=${version}">
 </head>

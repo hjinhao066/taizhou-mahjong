@@ -72,7 +72,7 @@ describe('主屏幕全屏：manifest 和 meta', () => {
     // 它单用会让视图短一截（经验库 bugfix G10），要配 pwa.css 里主屏幕应用的根元素至少 100vh，两样缺一不可
     expect(html).toMatch(/<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">/);
     expect(readFileSync(root + 'public/app.css', 'utf8')).toMatch(/@media ?\(display-mode: ?standalone\) ?\{ ?html, ?body ?\{ ?min-height: ?100vh/);
-    expect(html).toMatch(/<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png\?v=tide">/);
+    expect(html).toMatch(/<link rel="apple-touch-icon" href="icons\/apple-touch-icon\.png\?v=trio">/);
     expect(html).toMatch(/viewport-fit=cover/);
     const build = html.match(/window\.BUILD="(\d{14})"/)?.[1];
     expect(build).toBeTruthy();

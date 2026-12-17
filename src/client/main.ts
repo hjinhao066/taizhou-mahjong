@@ -558,7 +558,7 @@ function home(): string {
     ? `<button type="button" class="plate acct" data-act="me" aria-label="${esc(t('myRecord') + ' · ' + S.user.name)}" title="${esc(t('myRecord'))}"><b class="nm">${esc(S.user.name)}</b><span class="sc num">${S.user.score > 0 ? '+' : ''}${S.user.score}</span></button>`
     : `<button type="button" class="plate gname" data-act="renameOpen" aria-label="${esc(t('rename') + ' · ' + seatName(ensureName()))}" title="${esc(t('rename'))}"><b class="nm">${esc(seatName(ensureName()))}</b>${svg('edit')}</button><button type="button" class="btn ghost acct-in" data-act="acct" data-short="${esc(t('login'))}">${esc(t('acctEntry'))}</button>`;
   // 选游戏（DDZ.md 4.1）：麻将 / 斗地主。放在标题上面，不挤顶栏（顶栏竖屏已经放满）
-  const games = `<nav class="games" aria-label="${esc(lang === 'zh' ? '选游戏' : 'Choose a game')}"><a href="/" aria-current="page"><img class="brand-mark" src="/mahjong.svg?v=tide" alt="">${esc(lang === 'zh' ? '麻将' : 'Mahjong')}</a><a href="/ddz">${esc(lang === 'zh' ? '斗地主' : 'Dou Dizhu')}</a></nav>`;
+  const games = `<nav class="games" aria-label="${esc(lang === 'zh' ? '选游戏' : 'Choose a game')}"><a href="/" aria-current="page"><img class="brand-mark" src="/mahjong.svg?v=trio" alt="">${esc(lang === 'zh' ? '麻将' : 'Mahjong')}</a><a href="/ddz">${esc(lang === 'zh' ? '斗地主' : 'Dou Dizhu')}</a></nav>`;
   const avBtn = `<button type="button" class="avpick" data-act="avatarOpen" aria-label="${esc(t('avatarPick'))}" title="${esc(t('avatarPick'))}"><img src="${esc(myAvSrc())}" alt=""></button>`;
   return `<div class="home coast"><div class="bar">${avBtn}${who}${ib('rule', t('rules'), 'rules')}${langBtn()}${refreshBtn()}</div>
     <div class="hero">${games}<h1 class="logo-h wordmark">${logo}</h1>

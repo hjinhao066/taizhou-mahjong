@@ -53,6 +53,9 @@ async function playOut(page: Page, tick: (ms: number) => void) {
   await expect(settle).toBeHidden(); // 上一局的结算页必须已关，不然会把它当成这局打完了
   for (let i = 0; i < 800; i++) {
     if (await settle.isVisible()) return;
+    // 托管遇到胡牌会交还本人。模拟真人点击确认，不能让虚拟时钟直接走到超时。
+    const win = page.locator('.actions [data-act=hu]');
+    if (await win.isVisible()) await win.click();
     tick(2500);
     await page.waitForTimeout(12);
   }
@@ -103,7 +106,7 @@ for (const [w, h, lang] of [[390, 844, 'zh'], [844, 390, 'en']] as const) {
     await expect(page.locator('.hand .t').first()).toBeVisible();
 
     for (let n = 1; n <= 4; n++) {
-      await expect(page.locator('.top .room b').first()).toHaveText(z ? `第 ${n}/5 局` : `Hand ${n}/5`);
+      await expect(page.locator('.top .room b').first()).toHaveText(z ? `第 ${n}/5 局` : `Round ${n}/5`);
       await playOut(page, s.tick);
       // 第 1–4 局：紧凑赛况，不出成绩单；点开看榜；主按钮还是「下一局」且没被挡住
       const strip = page.locator('.five-strip .fs-tog');
@@ -113,7 +116,7 @@ for (const [w, h, lang] of [[390, 844, 'zh'], [844, 390, 'en']] as const) {
       await expect(strip).toContainText(z ? /你第 \d 名/ : /You: No\. \d/);
       expect(await inView(page, '.five-strip .fs-tog')).toBe(true);
       expect(await inView(page, '.settle [data-act=next]')).toBe(true);
-      await expect(page.locator('.settle [data-act=next]')).toHaveText(z ? '下一局' : 'Next hand');
+      await expect(page.locator('.settle [data-act=next]')).toHaveText(z ? '下一局' : 'Next round');
       if (n === 2) {
         await strip.click();
         await expect(page.locator('#five-board .fr-row')).toHaveCount(4);
@@ -126,7 +129,7 @@ for (const [w, h, lang] of [[390, 844, 'zh'], [844, 390, 'en']] as const) {
     }
 
     // 第 5 局：成绩单
-    await expect(page.locator('.top .room b').first()).toHaveText(z ? '第 5/5 局' : 'Hand 5/5');
+    await expect(page.locator('.top .room b').first()).toHaveText(z ? '第 5/5 局' : 'Round 5/5');
     await playOut(page, s.tick);
     const rep = page.locator('.five-report');
     await expect(rep).toBeVisible();
@@ -135,7 +138,7 @@ for (const [w, h, lang] of [[390, 844, 'zh'], [844, 390, 'en']] as const) {
     await expect(rep.locator('.fr-row.mine')).toHaveCount(1);
     await expect(rep.locator('.fr-row.mine .fr-sc .sc')).toHaveCount(5);
     await expect(rep.locator('.fr-seal')).toContainText(z ? /第 \d 名/ : /No\. \d/);
-    await expect(rep.locator('.fr-note')).toContainText(z ? '不含房间累计分' : 'only this five-hand match');
+    await expect(rep.locator('.fr-note')).toContainText(z ? '不含房间累计分' : 'Only these five rounds count toward your match score.');
     await expect(rep.locator('.fr-note')).not.toContainText('not the room');
     await expect(page.locator('.settle [data-act=next]')).toHaveText(z ? '再赛五局' : 'Play 5 more');
     // 首屏：成绩单在 .st-body 最上面，分享和主按钮都看得到、够大
@@ -209,7 +212,7 @@ for (const [w, h, lang] of [[390, 844, 'zh'], [844, 390, 'en']] as const) {
 
     // 再赛五局：原桌新赛，局号回到 1/5，赛况清零（第 1 局的五局分就是这局输赢）；不会自动开第六局
     await nextHand(page);
-    await expect(page.locator('.top .room b').first()).toHaveText(z ? '第 1/5 局' : 'Hand 1/5');
+    await expect(page.locator('.top .room b').first()).toHaveText(z ? '第 1/5 局' : 'Round 1/5');
     await playOut(page, s.tick);
     await expect(page.locator('.five-strip .fs-n')).toHaveText('1/5');
     await expect(page.locator('.five-report')).toHaveCount(0);

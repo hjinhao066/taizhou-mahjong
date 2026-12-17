@@ -26,7 +26,7 @@ describe('局号和大厅分段', () => {
     expect(ui.fiveNo({ five: five({ count: 5 }), stage: 'playing' })).toBe(5);
     expect(ui.fiveHandLabel({ five: five({ count: 1, done: false }), stage: 'playing' })).toBe('第 2/5 局');
     setLang('en');
-    expect(ui.fiveHandLabel({ five: five({ count: 1, done: false }), stage: 'playing' })).toBe('Hand 2/5');
+    expect(ui.fiveHandLabel({ five: five({ count: 1, done: false }), stage: 'playing' })).toBe('Round 2/5');
   });
   it('房主能点（data-act=five，data-v 0/1），别人只看当前值；普通桌默认散局', () => {
     setLang('zh');
@@ -165,7 +165,7 @@ describe('第 5 局成绩单', () => {
     expect(ui.fiveReport(tie_en(), o)).toContain('Joint champions');
     // 有本人：标题和说明都不变
     const mine = ui.fiveReport(five(), o);
-    expect(mine).toContain('<h3>Five-hand report</h3>');
+    expect(mine).toContain('<h3>Match results</h3>');
     expect(mine).not.toContain('not in this match');
     setLang('zh');
     const e = ui.fiveReport(five({ rows: [] }), o);
@@ -226,7 +226,7 @@ describe('补充 C：离线未准备者不锁房间', () => {
     const h = ui.fiveReport(five(), { svg, rawOpen: false, busy: false });
     expect(h).toMatch(/data-act="shareFive"[^>]*aria-label="Share anonymously/);
     expect(h).toMatch(/<\/svg>Share<\/button>/);
-    expect(h).toContain('only this five-hand match');
+    expect(h).toContain('Only these five rounds count toward your match score.');
     expect(h).not.toContain('not the room');
   });
   it('成绩单只在五局终局的结算显示时算「正在显示」（此时不要求转横）', () => {

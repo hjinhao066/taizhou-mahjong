@@ -114,7 +114,7 @@ test('四个真人坐满：第五个人只能观战排队，不报满', async ({
   }
   await expect(page.locator('.seat-row .who')).toHaveCount(4);
   const e = await joiner(browser, code, 'Evan', 'en');
-  await expect(e.p.locator('.netbar.queue')).toHaveText("You'll join next hand");
+  await expect(e.p.locator('.netbar.queue')).toHaveText("You’ll join the next round");
   expect(await e.p.locator('#toast').count()).toBe(0);
   expect(await e.p.evaluate(() => (window as any).__mj.view?.me)).toBe(-1);
   // 有人点离开（掉线的座位留着等他回来，不算走）：Evan 入座

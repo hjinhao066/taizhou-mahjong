@@ -59,9 +59,9 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_1
     `<p>东家是庄家（Dealer），出牌顺序东 → 南 → 西 → 北。每局重新洗牌。</p>
      <p><b>掷骰开牌</b>：庄家掷两颗骰子得 N，从庄家数起数到第 N 家；那家再掷得 S，在他门前从右数 N + S 墩开口。${t13 ? '每人每次抓 4 张，抓 3 轮共 12 张；庄家再「跳牌」隔一墩拿上面那张、再拿下一墩上面那张，另外三家各拿 1 张：庄家 14 张，其他人 13 张。' : '每人每次抓 4 张，抓 4 轮共 16 张；庄家再隔一墩「跳牌」抓 1 张凑 17 张。'}${nw ? '无赖子局不翻得（赖子），' : '然后从牌墙尾翻得（赖子），'}按东南西北的顺序补花，庄家先出牌。</p>
      <p>庄家胡就连庄；闲家胡或流局，下一家做庄。</p>`,
-    `<p>East is the Dealer (Zhuangjia); everyone else is a Non-dealer (Xianjia). Play goes East → South → West → North. Tiles are reshuffled every hand.</p>
+    `<p>East is the Dealer (Zhuangjia); everyone else is a Non-dealer (Xianjia). Play goes East → South → West → North. The tiles are shuffled before each round.</p>
      <p><b>Opening the wall.</b> The Dealer rolls two dice for N and counts N seats starting from the Dealer. That player rolls again for S and the wall opens N + S stacks from the right of their wall. ${t13 ? 'Everyone takes 4 tiles at a time for 3 rounds (12 tiles); the Dealer then jumps one stack and takes 2 tiles (the top of that stack and the top of the next), and the other three take 1 each: 14 for the Dealer, 13 for everyone else.' : 'Everyone takes 4 tiles at a time for 4 rounds (16 tiles); the Dealer then jumps one stack and takes a 17th tile.'} ${nw ? 'No Wild is flipped; ' : 'The Wild is flipped from the tail, '}flowers are replaced in East, South, West, North order, and the Dealer discards first.</p>
-     <p>If the Dealer wins, they deal again. If a Non-dealer wins or the hand is a draw, the next seat deals.</p>`);
+     <p>If the Dealer wins, they deal again. If a Non-dealer wins or the round ends in a draw, the next seat deals.</p>`);
   const s3 = L(
     `<ul><li><b>吃</b>：只能吃上家打的万条筒，组成顺子；刚吃进的那种牌这一轮不能打。</li>
      <li><b>碰</b>：任何人打的都能碰；放过一次碰，到自己下次摸牌前不能再碰同一张。</li>
@@ -111,7 +111,7 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_1
     ]),
     [N('杠上开花', 'Win on kong replacement', 'fan-kongbloom', '杠了以后从牌墙尾补的那张正好自摸胡（补白板摸到的不算）。', 'After a kong, the replacement tile from the tail completes your hand (not a replacement for a flower).'), f.kongBloom],
     [N('抢杠胡', 'Robbing the kong', 'fan-robkong', '别人补杠的那张正好是你要胡的，抢过来胡。', 'Someone adds a fourth tile to a pung and it is the tile you need; you take it and win.'), f.robKong],
-    [N('海底捞月（最后一张自摸）', 'Self-draw on the last tile', 'fan-lasttile', '流局前能摸的最后一张，自己摸到胡。', 'You self-draw the very last tile before the hand would be a draw.'), f.lastTile],
+    [N('海底捞月（最后一张自摸）', 'Self-draw on the last tile', 'fan-lasttile', '流局前能摸的最后一张，自己摸到胡。', 'You self-draw the very last tile before the round would end in a draw.'), f.lastTile],
     [N('大吊车（只剩 1 张单钓）', 'Big hook (one tile left in hand)', 'fan-bighook', '其他牌全吃碰杠亮在桌上，手里只剩 1 张，单钓胡。', 'Everything else is exposed as melds; you win on your one remaining tile.'), f.bigHook],
     ...(nw ? [] : [[N('自摸得（赖子）', 'Self-drawn Wild', 'fan-selfdrawwild', '自己摸到一张得（赖子），正好胡。', 'The tile you draw to win is a Wild.'), f.selfDrawWild]]),
     [N('四风会齐', 'Four winds', 'fan-fourwinds', '胡的手里东南西北四种风都有（可以用得（赖子）顶），直接封顶。', 'Your winning hand holds all four winds (Wilds may fill in); it goes straight to the cap.'), `${f.fourWinds} (${L('封顶', 'cap')})`],
@@ -156,9 +156,9 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_1
     ], 'rt-pay')}
     <p>${L(`净输赢：庄 ${sgn(ex.money[0])}，南 ${sgn(ex.money[1])}，西 ${sgn(ex.money[2])}，北 ${sgn(ex.money[3])}。`, `Net: Dealer ${sgn(ex.money[0])}, South ${sgn(ex.money[1])}, West ${sgn(ex.money[2])}, North ${sgn(ex.money[3])}.`)}</p>
     ${R.rengDanStep ? `<h3>${L('5.6 连庄和扔弹', '5.6 Dealer streak and streak bonus')}</h3>
-    <ul><li>${L('庄家胡了接着坐庄，叫连庄；闲家胡了或者流局，庄家下庄，连庄数清零。', 'If the Dealer wins, they stay Dealer (a streak). If anyone else wins or the hand is a draw, the deal passes on and the streak resets.')}</li>
-    <li>${L(`扔弹 = ${R.rengDanStep} × 连庄数：这一把每家付给胡家的钱都另加扔弹（封顶的 ${capMoney} 也加），未胡家之间互算不加。`, `Streak bonus = ${R.rengDanStep} × streak: this hand, everyone pays the winner the bonus on top (even the capped ${capMoney}); payments between the other players are unchanged.`)}</li>
-    <li>${L(`例：庄家连庄 3 把，第 4 把扔弹 ${R.rengDanStep * 3}。南家胡：庄家付全额 + ${R.rengDanStep * 3}，西、北各付半额 + ${R.rengDanStep * 3}。`, `Example: after a 3-hand streak the bonus is ${R.rengDanStep * 3}. If South wins, the Dealer pays the full amount + ${R.rengDanStep * 3}; West and North each pay half + ${R.rengDanStep * 3}.`)}</li></ul>` : ''}`;
+    <ul><li>${L('庄家胡了接着坐庄，叫连庄；闲家胡了或者流局，庄家下庄，连庄数清零。', 'If the Dealer wins, they stay Dealer (a streak). If anyone else wins or the round ends in a draw, the deal passes on and the streak resets.')}</li>
+    <li>${L(`扔弹 = ${R.rengDanStep} × 连庄数：这一把每家付给胡家的钱都另加扔弹（封顶的 ${capMoney} 也加），未胡家之间互算不加。`, `Streak bonus = ${R.rengDanStep} × streak. This round, everyone pays the winner the bonus on top (even the capped ${capMoney}); payments between the other players are unchanged.`)}</li>
+    <li>${L(`例：庄家连庄 3 把，第 4 把扔弹 ${R.rengDanStep * 3}。南家胡：庄家付全额 + ${R.rengDanStep * 3}，西、北各付半额 + ${R.rengDanStep * 3}。`, `Example: after three dealer wins in a row the bonus is ${R.rengDanStep * 3}. If South wins, the Dealer pays the full amount + ${R.rengDanStep * 3}; West and North each pay half + ${R.rengDanStep * 3}.`)}</li></ul>` : ''}`;
   const fanNote = L('<p class="note">胡数（Hu points）相加，番（Fan）每 1 番乘 2。</p>', '<p class="note">Hu points are added; each Fan doubles the total.</p>');
   return `<h2>${L('1. 牌', '1. Tiles')}</h2>${s1}
     <h2>${L('2. 座位、发牌', '2. Seats and dealing')}</h2>${s2}
@@ -171,17 +171,17 @@ export function rulesHTML(tiles: 13 | 16 = 16, wilds = true, sub13 = WHITE_SUB_1
      <li>胡牌：4 组加 1 对将，胡的时候 14 张。</li>
      <li>白板不当花：没有花牌，也没有满贯。白板固定当作得（赖子）原来那张牌（不是万能牌）；清一色里白板做将、刻、杠只算混一色。得（赖子）正好是白板时，剩下的白板是得（赖子）；无赖子版白板是普通字牌。</li>
      <li>照样牌墙剩 ${R.reserveTiles} 张流局；起手少抓 12 张，能摸的牌更多。</li></ul>`,
-    `<p>${t13 ? '<b>This table plays the 13-tile version.</b> ' : ''}The host picks "16 tiles (Jiaojiang)" or "13 tiles (quick)" in the room; 16 is the default, and it can't change mid-hand. Only these differ; everything else (Wilds, claims, Hu points, Fan, payment) is the same:</p>
+    `<p>${t13 ? '<b>This table plays the 13-tile version.</b> ' : ''}The host picks "16 tiles (Jiaojiang)" or "13 tiles (quick)" in the room; 16 is the default, and it can't change during a round. Only these differ; everything else (Wilds, claims, Hu points, Fan, payment) is the same:</p>
      <ul><li>13 tiles each, 14 for the Dealer (3 rounds of 4; the Dealer jumps for 2, the others take 1 each).</li>
      <li>Win with 4 sets plus 1 pair, 14 tiles in total.</li>
      <li>White is not a flower: no flowers and no four-flower win. White always plays as the Wild's original tile (not a joker); in a full flush, a White in a pair, pung or kong makes it only a half flush. If White is flipped as the Wild, the other Whites are Wilds. Without Wilds, White is an ordinary honor tile.</li>
-     <li>The hand is still a draw at ${R.reserveTiles} tiles left; with 12 fewer tiles dealt, there are more draws to go round.</li></ul>`)}
+     <li>The round still ends in a draw at ${R.reserveTiles} tiles left; with 12 fewer tiles dealt, there are more draws to go round.</li></ul>`)}
     <h2>${L('7. 无赖子版', '7. No-wilds version')}</h2>${L(
     `<p>${nw ? '<b>这桌打的就是无赖子版。</b>' : ''}房主在房间里选「得（赖子）：有／无」，默认有；和 16／13 张互不影响，一局中间不能换。选「无」时：</p>
      <ul><li>不翻得（赖子），每张牌只当它自己用。</li>
      <li>白板固定当花（16 张版；13 张版白板是普通字牌），红中是普通牌。</li>
      <li>跟得（赖子）有关的番和胡都不算：${R.noWildsFan ? '' : '手里无得（赖子）、'}2 张得（赖子）、3 张得（赖子）、得（赖子）还原、自摸得（赖子）、未胡家 3 张得（赖子）${R.noWildsFan ? `；「无得（赖子）」照算 ${R.noWildsFan} 番` : ''}。其他番照旧。</li></ul>`,
-    `<p>${nw ? '<b>This table plays without Wilds.</b> ' : ''}The host picks "Wilds (De): On / Off" in the room; On is the default. It is independent of 16/13 tiles and can't change mid-hand. With Wilds off:</p>
+    `<p>${nw ? '<b>This table plays without Wilds.</b> ' : ''}The host picks "Wilds (De): On / Off" in the room; On is the default. It is independent of 16/13 tiles and can't change during a round. With Wilds off:</p>
      <ul><li>No Wild is flipped; every tile stands only for itself.</li>
      <li>White is always the flower (16 tiles; in the 13-tile version White is an ordinary honor tile); Red is an ordinary tile.</li>
      <li>Every Wild-related Hu point and Fan is dropped: ${R.noWildsFan ? '' : 'No Wilds, '}2 or 3 Wilds in hand, Wild used as itself, Self-drawn Wild, and 3 Wilds in a non-winner's hand${R.noWildsFan ? `; "No Wilds" still gives ${R.noWildsFan} Fan` : ''}. All other Fan stay.</li></ul>`)}`;

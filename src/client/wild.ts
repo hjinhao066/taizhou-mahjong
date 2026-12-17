@@ -19,15 +19,15 @@ export const WILD_TEXT = {
   },
   en: {
     ban: "Wilds can't be discarded",
-    tip: 'Wild this hand',
-    tipMore: 'Stands in for any tile in a winning hand; cannot be discarded',
-    noWild: 'No Wilds this hand',
+    tip: 'Wild tile this round',
+    tipMore: 'Can replace any tile in a winning hand. You can’t discard it.',
+    noWild: 'No wilds this round',
     noWildMore: 'Every tile stands only for itself',
     noMore: "Don't show again",
-    noMoreHint: 'Turn it back on in Settings → Hand start',
+    noMoreHint: 'Turn it back on in Settings → Round start',
     close: 'Close',
-    setHead: 'Hand start',
-    setTip: 'Hand-start popup: the wild tile and your White Dragons',
+    setHead: 'Round start',
+    setTip: 'Show the wild tile and your White Dragons at the start of each round',
   },
 };
 const KEY = 'mj-wildtip-off';
