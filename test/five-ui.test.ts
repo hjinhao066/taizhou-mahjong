@@ -39,7 +39,7 @@ describe('局号和大厅分段', () => {
     expect(guest).not.toContain('data-act');
     expect(guest).toContain('<b>五局赛</b>');
   });
-  it('已有计数（作废一局回大厅）：房主也只读，显示已打几局；英文是 5 hands 不是 Best of 5', () => {
+  it('已有计数（作废一局回大厅）：房主也只读，显示已打几局；英文是 5 rounds 不是 Best of 5', () => {
     setLang('zh');
     const locked = ui.fiveSeg({ stage: 'lobby', five: { count: 2, done: false, rows: [] } }, true);
     expect(locked).not.toContain('data-act');
@@ -47,7 +47,7 @@ describe('局号和大厅分段', () => {
     expect(locked).toContain('已打 2/5 局');
     expect(ui.fiveSeg({ five: { count: 0, done: false, rows: [] } }, true)).toContain('data-act="five"');
     setLang('en');
-    expect(ui.fiveSeg({ five: { count: 1, done: false, rows: [] } }, true)).toContain('<b>5 hands</b>');
+    expect(ui.fiveSeg({ five: { count: 1, done: false, rows: [] } }, true)).toContain('<b>5 rounds</b>');
     expect(ui.fiveSeg({}, true)).not.toContain('Best of');
   });
   it('分享入口说明匿名（按钮提示）', () => {

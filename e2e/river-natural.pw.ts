@@ -174,3 +174,56 @@ test('截图：整齐 vs 写实（iPad 横屏、手机横屏）', async ({ page 
     }
   }
 });
+
+test('新手直接开局，单排和双排开局弃牌清晰，牌多后缩小', async ({page}, info) => {
+  test.skip(info.project.name === 'phone-portrait');
+  const phone = info.project.name === 'phone-landscape';
+  if (phone) {
+    await page.setViewportSize({width:956, height:440});
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets:{left:62, right:62, bottom:20, top:0}});
+  }
+  await page.goto('/?lang=en');
+  await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveAttribute('href','/mahjong.svg');
+  await expect.poll(() => page.locator('.brand-tile').evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await page.click('[data-act=quick]');
+  const start = page.locator('[data-act=start]');
+  await expect(start).toBeInViewport();
+  await expect(start).toHaveText('Start game');
+  await expect(page.locator('.fill-note')).toContainText('Bots fill open seats');
+  await expect(page.locator('[data-act=five][data-v="1"]')).toHaveText('5 rounds');
+  await page.screenshot({path:info.outputPath('lobby.png'), scale:'css'});
+  await start.click();
+  await page.locator('.hand .t').first().waitFor();
+  await push(page, 3);
+  await page.locator('.callout').first().waitFor({state:'hidden'});
+  const width = () => page.locator('.r-b .t').first().evaluate(e => (e as HTMLElement).offsetWidth);
+  await page.evaluate(async () => { await Promise.all([...document.querySelectorAll<HTMLImageElement>('.me img,.river img')].map(img => img.decode())); });
+  const initial = await width();
+  const clear = () => page.locator('.river .t').evaluateAll(tiles => {
+    const avoid = [...document.querySelectorAll('.dial,.me .hand,.scene > .hint:not([hidden])')].map(e => e.getBoundingClientRect());
+    return tiles.every(t => {
+      const b = t.getBoundingClientRect();
+      return avoid.every(a => b.right <= a.left || a.right <= b.left || b.bottom <= a.top || a.bottom <= b.top);
+    });
+  });
+  expect(await clear()).toBe(true);
+  await page.screenshot({path:info.outputPath('one.png'), scale:'css'});
+  await page.click('.top [data-act=settings]');
+  await page.click('[data-act=setHandSize][data-v=large]');
+  await page.click('.set-panel [data-act=closeOverlay]');
+  const big = await width();
+  expect(await clear()).toBe(true);
+  await page.screenshot({path:info.outputPath('two.png'), scale:'css'});
+  expect.soft(initial).toBeGreaterThanOrEqual(phone ? 29 : 42);
+  expect.soft(big).toBeGreaterThanOrEqual(phone ? 20 : 32);
+  await push(page, 16);
+  expect(await clear()).toBe(true);
+  expect.soft(await width()).toBeLessThan(big);
+  await push(page, 2);
+  await setNat(page, true);
+  await settled(page);
+  await page.screenshot({path:info.outputPath('natural.png'), scale:'css'});
+  expect.soft(await width()).toBeGreaterThanOrEqual(phone ? 17 : 27);
+  expect(await geometry(page)).toEqual([]);
+});

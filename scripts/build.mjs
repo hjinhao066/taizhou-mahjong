@@ -22,6 +22,13 @@ writeFileSync(out + 'app.css', (await transform(styles, { loader: 'css', minify:
 
 if (existsSync(p('design/tiles'))) cpSync(p('design/tiles'), out + 'tiles', { recursive: true, filter: (f) => !f.endsWith('.html') });
 buildTileInk(p('design/tiles/'), out + 'tiles/ink/');
+// 网站入口沿用牌桌的红中，方形画布内保留象牙侧面和绿色牌底，小标签页也能识别。
+const redDragon = readFileSync(out + 'tiles/dr.svg', 'utf8').replace('<svg ', '<svg x="4" y="1" width="64" height="70" preserveAspectRatio="none" ');
+writeFileSync(out + 'mahjong.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 80">
+  <rect x="4" y="7" width="64" height="72" rx="8" fill="#096447"/>
+  <rect x="4" y="4" width="64" height="71" rx="7" fill="#d7bf91"/>
+  ${redDragon}
+</svg>`);
 if (existsSync(p('design/assets'))) cpSync(p('design/assets'), out + 'assets', { recursive: true, filter: (f) => !f.endsWith('.md') });
 // 下架的牌材和图案牌背（12-14）留在 design/retired-finishes/ 备回滚，不发布；旧构建留在 public/ 的也清掉
 if (existsSync(p('design/retired-finishes'))) {
@@ -61,7 +68,8 @@ writeFileSync(out + 'ddz.html', `<!doctype html>
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#1E5E44">
 <title>斗地主</title>
-<link rel="icon" href="tiles/dr.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/mahjong.svg">
 <link rel="stylesheet" href="ddz.css?v=${version}">
 </head>
 <body>
@@ -93,7 +101,8 @@ writeFileSync(out + 'index.html', `<!doctype html>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="椒江麻将">
 <title>台州椒江麻将</title>
-<link rel="icon" href="tiles/dr.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/mahjong.svg">
 ${EARLY_WS}<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preload" as="script" href="app.js?v=${version}">

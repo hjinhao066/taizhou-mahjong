@@ -494,6 +494,33 @@ function layout() {
   const sideCols = portrait ? 2 : 3, rows = portrait ? 3 : 2;
   v.bw = v.tr * 6 + 2 * (rd + sideCols * v.tr * 4 / 3 + 6);
   v.bh = v.tr * 6 + 2 * (rd + rows * v.tr * 4 / 3 + 6);
+  if (!portrait && g) {
+    // 盘心与手牌不跟着弃牌数跳动。早期只需一行，牌多后逐步缩小并向外换行。
+    const count = Math.max(1, ...g.players.map((p: any) => p.discards.length));
+    const height = H - v.top - v.toprow - v.bottom - meUp;
+    const width = W - 2 * (v.side + 54);
+    if (root.dataset.river === 'tidy') {
+      const offset = v.tr * 2.275 + 7; // finishes.css 方位盘半径和外沿
+      const across = Math.min(12, count), down = Math.min(6, count);
+      const bands = Math.ceil(count / across), stacks = Math.ceil(count / down);
+      const face = Math.min(
+        v.tr * (1 + (v.tr < 16 ? 1.12 : 0.65) * Math.max(0, 1 - (count - 3) / 16)),
+        ((height / 2 - offset - 3) / bands - 2) / 1.44,
+        (height - 8) / down - 2,
+        (width - 16 - 2 * across - 4 * stacks) / (across + 8 * stacks / 3),
+        (width / 2 - offset - 2 * stacks) / (stacks * 4 / 3), 64);
+      v.riverFace = Math.max(6, Math.floor(face * 10) / 10);
+      v.riverSpan = across * (v.riverFace + 2) - 1;
+      v.riverStack = down * (v.riverFace + 2) - 1;
+      v.riverY = offset;
+      v.riverX = Math.max(offset, v.riverSpan / 2 + 4);
+      v.bw = 2 * (v.riverX + stacks * (v.riverFace * 4 / 3 + 2));
+      v.bh = Math.max(v.riverStack, 2 * (offset + bands * (v.riverFace * 1.44 + 2)));
+    } else {
+      // 扇区多利用横屏左右空位，给写实模式开局的大牌留足旋转空间。
+      v.bw = Math.max(v.bw, Math.min(width, 19 * v.tr));
+    }
+  }
   boardTr = { w: v.bw / v.tr, h: v.bh / v.tr };
   root.style.setProperty('--ui', ui.toFixed(3));
   for (const [k, val] of Object.entries(v)) root.style.setProperty('--' + k, val.toFixed(1) + 'px');
@@ -520,7 +547,7 @@ function home(): string {
     ? `<button type="button" class="plate acct" data-act="me" aria-label="${esc(t('myRecord') + ' · ' + S.user.name)}" title="${esc(t('myRecord'))}"><b class="nm">${esc(S.user.name)}</b><span class="sc num">${S.user.score > 0 ? '+' : ''}${S.user.score}</span></button>`
     : `<button type="button" class="plate gname" data-act="renameOpen" aria-label="${esc(t('rename') + ' · ' + seatName(ensureName()))}" title="${esc(t('rename'))}"><b class="nm">${esc(seatName(ensureName()))}</b>${svg('edit')}</button><button type="button" class="btn ghost acct-in" data-act="acct" data-short="${esc(t('login'))}">${esc(t('acctEntry'))}</button>`;
   // 选游戏（DDZ.md 4.1）：麻将 / 斗地主。放在标题上面，不挤顶栏（顶栏竖屏已经放满）
-  const games = `<nav class="games" aria-label="${esc(lang === 'zh' ? '选游戏' : 'Choose a game')}"><a href="/" aria-current="page">${esc(lang === 'zh' ? '麻将' : 'Mahjong')}</a><a href="/ddz">${esc(lang === 'zh' ? '斗地主' : 'Dou Dizhu')}</a></nav>`;
+  const games = `<nav class="games" aria-label="${esc(lang === 'zh' ? '选游戏' : 'Choose a game')}"><a href="/" aria-current="page"><img class="brand-tile" src="/mahjong.svg" alt="">${esc(lang === 'zh' ? '麻将' : 'Mahjong')}</a><a href="/ddz">${esc(lang === 'zh' ? '斗地主' : 'Dou Dizhu')}</a></nav>`;
   const avBtn = `<button type="button" class="avpick" data-act="avatarOpen" aria-label="${esc(t('avatarPick'))}" title="${esc(t('avatarPick'))}"><img src="${esc(myAvSrc())}" alt=""></button>`;
   return `<div class="home coast"><div class="bar">${avBtn}${who}${ib('rule', t('rules'), 'rules')}${langBtn()}${refreshBtn()}</div>
     <div class="hero">${games}<h1 class="logo-h wordmark">${logo}</h1>
@@ -633,7 +660,8 @@ function board(turn: number[]): string {
     const d: number[] = g.players[s].discards;
     // 写实：每张牌按「房间号:局号:座位」和牌 id 算位置、角度（river-core.ts），DOM 顺序仍按出牌先后（读屏顺序不变）
     // 第二版：整张牌桌是一层，四家各占自己那一侧的扇区，顺着方位盘外沿铺成一圈（river-core.ts ring）
-    const P = nat ? ring(d, `${S.view.code}:${S.view.handNo}:${s}`, p as Side, boardTr) : null;
+    const P = nat ? ring(d, `${S.view.code}:${S.view.handNo}:${s}`, p as Side, boardTr,
+      root.dataset.orient === 'landscape' ? (root.dataset.handRows === '2' ? 1.92 : 1.56) : 1) : null;
     const tiles = d.map((id, i) => {
       const isLast = last && last.seat === s && i === d.length - 1;
       // 每家刚打的那张都点个小光点，全桌最新的一张再加箭头
@@ -840,20 +868,21 @@ function seatsPanel(): string {
     ? `<button type="button" class="seg${wOn === on ? ' on' : ''}" data-act="wilds" data-v="${on ? 1 : 0}" aria-pressed="${wOn === on}">${esc(t(on ? 'wilds_on' : 'wilds_off'))}</button>`
     : wOn === on ? `<b>${esc(t(on ? 'wilds_on' : 'wilds_off'))}</b>` : '').join('');
   const wildsRow = `<div class="pace-row"><span class="muted">${esc(t('wildsOpt'))}</span><span class="segs" role="group" aria-label="${esc(t('wildsOpt'))}">${wl}</span></div>`;
-  const foot = inLobby
-    ? host ? `<button type="button" class="btn primary go" data-act="start">${esc(t('start'))}</button>`
-      : `<span class="muted">${esc(t('waitHost'))}</span>`
-    : '';
-  return `<div class="veil"><section class="sheet lobby" role="dialog" aria-label="${esc(t('seats'))}">
-    <div class="sh-head"><h2><span>${esc(t('room', { code: '' }))}</span>${esc(v.code)}</h2>${v.watchers ? `<span class="watching">${svg('eye')}<b class="num">${v.watchers}</b></span>` : ''}
+  const canStart = host && inLobby;
+  const fill = canStart && v.seats.includes(null);
+  const roomCode = `<h2><span>${esc(t('room', { code: '' }))}</span>${esc(v.code)}</h2>${v.watchers ? `<span class="watching">${svg('eye')}<b class="num">${v.watchers}</b></span>` : ''}`;
+  const start = `<button type="button" class="btn primary go" data-act="start">${esc(t('start'))}</button>
+    ${fill ? `<span class="muted fill-note">${esc(t('emptyAuto'))}</span>` : ''}`;
+  return `<div class="veil"><section class="sheet lobby${canStart ? ' hosting' : ''}" role="dialog" aria-label="${esc(t('seats'))}">
+    <div class="sh-head">${canStart ? start : roomCode}
       <span class="head-icons">${inLobby ? '' : ib('close', t('close'), 'closeOverlay')}${inLobby ? ib('rule', t('rules'), 'rules') + langBtn() + refreshBtn() + ib('exit', t('leave'), 'leave') : ''}</span></div>
     <div class="lobby-body" data-keep-scroll="lobby:${esc(v.code)}">
       ${qrPanel(link(false), v.code)}
-      <div class="seat-list">${rows}</div>
+      <div class="seat-list">${canStart ? `<h3 class="seat-title">${fill ? `<span class="seat-ready">${esc(t('emptyAuto'))}</span>` : ''}<span>${esc(t('seatOptions'))}</span></h3>` : ''}${rows}</div>
       <div class="lobby-options">
         ${inLobby ? `<button type="button" class="theme-entry" data-act="themeSettings">${svg('gear')}<span>${esc(t('themeEntry'))}</span></button>` : ''}${tilesRow}${wildsRow}${paceRow}${fiveSeg(v, host && inLobby)}${unlock}</div>
     </div>
-    <div class="sh-foot" data-key="lobby-foot">${links}${inLobby && host && v.seats.includes(null) ? `<span class="muted fill-note">${esc(t('emptyAuto'))}</span>` : ''}${foot}</div></section></div>`;
+    <div class="sh-foot" data-key="lobby-foot">${canStart ? roomCode : ''}${links}${inLobby && !host ? `<span class="muted">${esc(t('waitHost'))}</span>` : ''}</div></section></div>`;
 }
 
 // ---------- 结算（页面在 settle.ts，老大 12-12 重做） ----------
@@ -1488,7 +1517,7 @@ function placeHint() {
     h.style.bottom = bottom;
     if (root.dataset.handRows === '2') {
       // 两排大牌的上方是牌河，把新手提示放在左下空处，放不下就让出牌桌。
-      const left = ($('.me')?.getBoundingClientRect().left ?? 0) + 6;
+      const left = Math.max(safeInsets().l, ($('.me')?.getBoundingClientRect().left ?? 0)) + 6;
       const plate = $('.me > .plate')?.getBoundingClientRect();
       const width = r.left - left - 12;
       if (!plate || width < 145) { h.hidden = true; return; }
@@ -1496,6 +1525,18 @@ function placeHint() {
       h.style.cssText = `left:${left}px;transform:none;max-width:${width}px;bottom:${sc.bottom - plate.top + 10}px`;
       if (h.getBoundingClientRect().top < r.top || !avoidControls(h, sc)) h.hidden = true;
       return;
+    }
+    // 开局大牌可能伸到提示条下面，优先让出牌面。左右空处都放不下再收起。
+    if (root.dataset.orient === 'landscape') {
+      const hr = h.getBoundingClientRect();
+      const cards = [...document.querySelectorAll('.river .t')].map(el => el.getBoundingClientRect());
+      if (cards.some(b => b.bottom > hr.top && b.left < hr.right && b.right > hr.left)) {
+        const left = ($('.opp-left .cols')?.getBoundingClientRect().right ?? sc.left) + 8;
+        const width = Math.min(...cards.filter(b => b.bottom > hr.top - 55).map(b => b.left)) - left - 10;
+        if (width < 130) { h.hidden = true; return; }
+        h.classList.add('wrap');
+        h.style.cssText = `left:${left}px;transform:none;max-width:${width}px;bottom:${bottom}`;
+      }
     }
     if (!avoidControls(h, sc) && root.dataset.orient === 'landscape') { h.classList.add('wrap'); h.style.bottom = bottom; if (!avoidControls(h, sc)) h.hidden = true; } // 竖屏照旧
   }
@@ -2059,6 +2100,11 @@ function onMsg(m: any) {
       // 亲眼看着换局的（上一条是准备、结算或上一局）一定放；中途重连进来的只在还没人出牌时放
       const sawSwitch = !!prev && prev.code === m.code && (prev.stage !== 'playing' || changedHand);
       const fresh = g.players.every((p: any) => p.discards.length === 0 && p.melds.length === 0);
+      // 已经出牌就让出桌心，尤其是手机双排切换时，旧骰子位置会压住新牌。
+      if (!fresh) {
+        clearTimeout(diceTimer);
+        $('.callout.k-dice')?.remove();
+      }
       if (S.diceKey !== key) {
         S.diceKey = key;
         // 不再弹掷骰窗口挡着（老大：点了下一局就直接开打），只在牌桌中间闪一下骰子

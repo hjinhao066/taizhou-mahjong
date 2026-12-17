@@ -169,14 +169,20 @@ const memo = new Map<string, Pile>();
 const floors = new Map<string, number>(); // 「种子|方位|牌桌」→ 这一局这家用过的最小缩放（种子里有局号，换一局自然重来）
 const trim = <V>(m: Map<string, V>) => { if (m.size > 64) m.delete(m.keys().next().value!); };
 /** 一家的牌河：board 是整个牌桌的宽高（单位：牌宽 tr） */
-export function ring(ids: number[], seed: string, side: Side, board: { w: number; h: number }): Pile {
-  const fk = `${seed}|${side}|${board.w.toFixed(3)}x${board.h.toFixed(3)}`;
-  const floor = floors.get(fk) ?? 1;
+export function ring(ids: number[], seed: string, side: Side, board: { w: number; h: number }, initialScale = 1): Pile {
+  const fk = `${seed}|${side}|${initialScale}|${board.w.toFixed(3)}x${board.h.toFixed(3)}`;
+  const floor = floors.get(fk) ?? initialScale;
   if (!ids.length) return { k: floor, spots: [] };
   const key = `${fk}|${floor}|${ids.join(',')}`;
   const hit = memo.get(key);
   if (hit) return hit;
-  let k = floor, spots = place(ids, seed, side, board, k);
+  // 开局不为还没打出的五张牌预留位置。超过十张才进入原先的密集排列。
+  let k = Math.min(floor, ids.length > 10 ? 1 : initialScale);
+  let spots = place(ids, seed, side, board, k);
+  while (!spots && k > 1) {
+    k = Math.max(1, Math.round((k - 0.08) * 100) / 100);
+    spots = place(ids, seed, side, board, k);
+  }
   if (!spots) {
     // 一次缩到位：后面补 HEADROOM 张占位牌（id 不和真牌重）一起放得下的最大缩放；前面的牌只看更前面的，真牌的位置就是这一组的前 n 个
     const pad = ids.concat(Array.from({ length: HEADROOM }, (_, i) => 1000 + i));
@@ -186,7 +192,7 @@ export function ring(ids: number[], seed: string, side: Side, board: { w: number
       spots = all ? all.slice(0, ids.length) : null;
     }
     // 留不出余量（牌已经特别多）：只按真牌缩
-    if (!spots) { k = floor; while (!spots && k > K_MIN) { k = Math.round((k - 0.04) * 100) / 100; spots = place(ids, seed, side, board, k); } }
+    if (!spots) { k = Math.min(1, floor); while (!spots && k > K_MIN) { k = Math.round((k - 0.04) * 100) / 100; spots = place(ids, seed, side, board, k); } }
   }
   // 真放不下（0.6 倍还不够，实战不会有）：最后几张叠在最后一个落点上
   if (!spots) {
